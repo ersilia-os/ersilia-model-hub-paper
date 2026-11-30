@@ -167,6 +167,7 @@ def build_geography(
                     )
                 borders.append(border)
 
+    sea, sea_rings = build_sea(empty, grid, res, seed=seed)
     names = _place_names(label_country, label_province, cnames, keys, res)
     return {
         "countries": cnames,
@@ -178,7 +179,9 @@ def build_geography(
         "names": names,
         "res": res,
         "grid": grid,
-        "tiles": build_tiles(layout, grid, seed=seed),
+        "sea": sea_rings,
+        "sea_mask": sea,
+        "tiles": build_tiles(layout, keys, label_province, sea, grid, res, seed=seed),
     }
 
 
@@ -207,47 +210,134 @@ def _border_paths(lab, a, b, res, min_len=0.35):
     return paths
 
 
-def build_tiles(layout, grid, seed=42, jitter=0.17):
-    """Irregular (Voronoi) tiles: one per grid cell, centres jittered a little, polygons clipped to the sheet.
+def build_sea(empty, grid, res, seed=42, blur=0.3, amp=0.1, corr=0.6):
+    """Irregular "sea" for the cells that hold no endpoint, as a boolean fine raster plus outlines.
 
-    A purely cosmetic alternative to square cells: the endpoint of each cell keeps its cell but is
-    drawn as an irregular tile. Mirroring the centres across the four sides makes every tile a
-    finite polygon that ends exactly on the sheet edge.
+    The square empty cells are blurred and nudged by smooth noise, so they read as a coast, not as
+    missing squares. Returned outlines are closed rings in cell units (padded past the sheet edge
+    so a coast that meets the edge is closed outside the frame).
+
+    Returns
+    -------
+    tuple
+        ``(mask, rings)``: ``mask`` is ``(grid*res, grid*res)`` bool, ``rings`` a list of vertex lists.
+    """
+    size = grid * res
+    rng = np.random.default_rng(seed + 7)
+    field = gaussian_filter(
+        np.kron(empty.astype(float), np.ones((res, res))), blur * res, mode="nearest"
+    )
+    field = field + amp * _noise(rng, (size, size), corr * res)
+    mask = field > 0.5
+    pad = 3
+    padded = np.pad(field, pad, mode="edge")
+    gen = contourpy.contour_generator(
+        (np.arange(size + 2 * pad) - pad + 0.5) / res,
+        (np.arange(size + 2 * pad) - pad + 0.5) / res,
+        padded,
+        name="serial",
+        fill_type=contourpy.FillType.OuterCode,
+    )
+    polys, _ = gen.filled(0.5, np.inf)
+    rings = [np.asarray(p).round(3).tolist() for p in polys]
+    return mask, rings
+
+
+def build_tiles(layout, keys, label_province, sea, grid, res, seed=42, jitter=0.17, iters=3):
+    """Irregular endpoint tiles that stay inside their province.
+
+    Each endpoint gets a tile of its own province: pixels of a province go to the nearest tile
+    centre among that province's endpoints, so tile edges never cross a border. Centres start at the
+    jittered cell centres and are relaxed a few Lloyd steps towards the centroid of their pixels
+    (even, organic tiles). A tile broken into pieces by a winding border keeps its largest piece;
+    the rest goes to the neighbouring tile it touches most.
 
     Returns
     -------
     dict
-        ``centres`` (one jittered centre per cell, row-major, cell units), ``owner`` (index of the
-        endpoint in ``layout`` that sits in each cell, -1 for an empty cell) and ``polys`` (vertex
-        lists, counter-clockwise, rounded to 2 decimals).
+        ``centres``, ``owner`` (index in ``layout`` of the endpoint), ``province`` (index in
+        ``keys``) and ``polys`` (outline of each tile, cell units, closed ring without repeated end).
     """
-    from scipy.spatial import Voronoi
-
     rng = np.random.default_rng(seed)
-    cells = [(r, c) for r in range(grid) for c in range(grid)]
-    centres = np.array([(c + 0.5, r + 0.5) for r, c in cells]) + rng.normal(
-        0, jitter, (len(cells), 2)
-    )
-    centres = np.clip(centres, 0.08, grid - 0.08)
-    at = {
-        (int(r), int(c)): i
-        for i, (r, c) in enumerate(zip(layout["row"], layout["col"]))
-    }
-    owner = [at.get(cell, -1) for cell in cells]
-    mirrored = [centres]
-    for axis, side in ((0, 0), (0, grid), (1, 0), (1, grid)):
-        m = centres.copy()
-        m[:, axis] = 2 * side - m[:, axis]
-        mirrored.append(m)
-    vor = Voronoi(np.vstack(mirrored))
-    polys = []
-    for i in range(len(cells)):
-        v = vor.vertices[vor.regions[vor.point_region[i]]]
-        order = np.argsort(
-            np.arctan2(v[:, 1] - v[:, 1].mean(), v[:, 0] - v[:, 0].mean())
+    size = label_province.shape[0]
+    xs = (np.arange(size) + 0.5) / res
+    px = np.stack(np.meshgrid(xs, xs), axis=-1)  # (y, x, 2) -> [x, y]
+    country = layout["country"].to_numpy()
+    prov = layout["province"].fillna("").to_numpy()
+    tile = np.full((size, size), -1, dtype=int)
+    centres = {}
+    for ki, k in enumerate(keys):
+        idx = np.nonzero((country == k[0]) & (prov == k[1]))[0]
+        if not len(idx):
+            continue
+        c = np.array(
+            [
+                (layout["col"].iloc[i] + 0.5, layout["row"].iloc[i] + 0.5)
+                for i in idx
+            ]
+        ) + rng.normal(0, jitter, (len(idx), 2))
+        region = (label_province == ki) & ~sea
+        pts = px[region]
+        if len(pts) == 0:
+            continue
+        for _ in range(iters + 1):
+            d = ((pts[:, None, :] - c[None, :, :]) ** 2).sum(-1)
+            near = d.argmin(1)
+            new = c.copy()
+            for j in range(len(idx)):
+                if (near == j).any():
+                    new[j] = pts[near == j].mean(0)
+                else:  # a centre stranded outside the territory: restart it where the gap is widest
+                    new[j] = pts[d.min(1).argmax()]
+            c = new if _ < iters else c
+        tile[region] = idx[near]
+        for j, i in enumerate(idx):
+            centres[int(i)] = c[j]
+    # Keep each tile in one piece.
+    for i in np.unique(tile[tile >= 0]):
+        comp, n = label(tile == i)
+        if n < 2:
+            continue
+        sizes = np.bincount(comp.ravel())[1:]
+        for q in range(1, n + 1):
+            if q == 1 + int(sizes.argmax()):
+                continue
+            frag = comp == q
+            ring = distance_transform_edt(~frag) <= 1.5
+            around = tile[ring & ~frag & (tile != i) & (tile >= 0)]
+            if len(around):
+                tile[frag] = np.bincount(around).argmax()
+    owner, polys, province, cen = [], [], [], []
+    for i in sorted(centres):
+        mask = tile == i
+        if not mask.any():
+            continue
+        ys, xs_ = np.nonzero(mask)
+        y0, y1 = max(ys.min() - 1, 0), min(ys.max() + 2, size)
+        x0, x1 = max(xs_.min() - 1, 0), min(xs_.max() + 2, size)
+        sub = np.pad(mask[y0:y1, x0:x1].astype(float), 1)
+        gen = contourpy.contour_generator(
+            (np.arange(sub.shape[1]) + x0 - 1 + 0.5) / res,
+            (np.arange(sub.shape[0]) + y0 - 1 + 0.5) / res,
+            sub,
         )
-        polys.append(v[order].round(2).tolist())
-    return {"centres": centres.round(3).tolist(), "owner": owner, "polys": polys}
+        lines = [np.asarray(l) for l in gen.lines(0.5)]
+        if not lines:
+            continue
+        ring = max(lines, key=len)
+        if np.allclose(ring[0], ring[-1]):
+            ring = ring[:-1]
+        k = 7  # cyclic moving average: removes the pixel stair-steps of the raster
+        ker = np.ones(k) / k
+        ext = np.vstack([ring[-k:], ring, ring[:k]])
+        ring = np.stack(
+            [np.convolve(ext[:, d], ker, mode="same")[k:-k] for d in (0, 1)], axis=1
+        )
+        owner.append(int(i))
+        province.append(int(label_province[mask][0]))
+        polys.append(ring.round(3).tolist())
+        cen.append(np.round(centres[i], 3).tolist())
+    return {"centres": cen, "owner": owner, "province": province, "polys": polys}
 
 
 def _label_at(lab, xy, res):

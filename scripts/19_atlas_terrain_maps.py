@@ -182,7 +182,7 @@ def main():
 
     keep = {
         k: geo[k]
-        for k in ("countries", "provinces", "borders", "names", "res", "grid", "tiles")
+        for k in ("countries", "provinces", "borders", "names", "res", "grid", "tiles", "sea")
     }
     # For the interactive page: empty cells, and the province raster at 10 px per cell as one
     # base-36 character per pixel (index into ``provinces``), row by row.

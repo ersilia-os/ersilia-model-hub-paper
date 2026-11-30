@@ -2963,6 +2963,6 @@ molecules), against 78% for the soft maximum (98% for a hard maximum, which leav
 comparable. Contours every 2.5%, index lines every 10%, bold at 50%. The palette runs through saturated magenta
 and reaches white at 0.975, where the highest values peak, so only the true summits glow pale while high
 ground stays vivid (user decision, 2026-11-30). The palette has 4096 steps so the short ramp to white shows no banding.
-**Tiles:** `--tiles` draws irregular (jittered Voronoi, seeded) endpoint tiles as thin outlines; cosmetic only.
+**Tiles:** `--tiles` draws irregular endpoint tiles as thin outlines; cosmetic only. Each tile stays inside its own province (pixels go to the nearest centre among that province's endpoints; centres start jittered, seed 42, and are relaxed three Lloyd steps), so tile edges never cross a border. **Empty cells** (no endpoint) are drawn as an irregular hatched sea with a coastline (blurred cells plus smooth noise), not as square cells. The sheet frame is a thin ruler band, one bar per cell.
 **Output:** molecule maps are PNG only (hundreds of files); the base map and colour keys also get a PDF.
 Border and name placement are indicative, not data. Needs `stylia` (use `gradi`).

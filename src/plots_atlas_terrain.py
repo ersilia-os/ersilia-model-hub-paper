@@ -14,7 +14,8 @@ import numpy as np
 from matplotlib import patheffects
 from matplotlib.collections import LineCollection
 from matplotlib.colors import to_rgb
-from matplotlib.patches import Rectangle
+from matplotlib.patches import PathPatch, Rectangle
+from matplotlib.path import Path
 
 from plotting_base import BasePlot
 
@@ -71,20 +72,6 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
             interpolation="nearest",
             zorder=1,
         )
-    for r, c in zip(*np.nonzero(geo["empty"])):
-        ax.add_patch(
-            Rectangle(
-                (c, r),
-                1,
-                1,
-                facecolor=PAPER,
-                edgecolor=HATCH,
-                hatch="////",
-                linewidth=0,
-                zorder=2.5,  # above the terrain contours (zorder 2)
-            )
-        )
-
     if tiles and "tiles" in geo:
         from matplotlib.collections import PolyCollection
 
@@ -92,9 +79,9 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
             PolyCollection(
                 [np.asarray(p) for p in geo["tiles"]["polys"]],
                 facecolors="none",
-                edgecolors=(1, 1, 1, 0.5),
-                linewidths=0.4,
-                zorder=3,
+                edgecolors=(1, 1, 1, 0.42),
+                linewidths=0.35,
+                zorder=2.6,
             )
         )
     prov = [
@@ -160,6 +147,26 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
         )
     )
 
+    # Cells without an endpoint: an irregular hatched sea with a coastline, above the terrain and
+    # the borders so nothing is drawn in the water.
+    for ring in geo.get("sea", []):
+        path = Path(np.asarray(ring))
+        ax.add_patch(
+            PathPatch(
+                path,
+                facecolor=PAPER,
+                edgecolor=HATCH,
+                hatch="////",
+                linewidth=0,
+                zorder=6.5,
+            )
+        )
+        ax.add_patch(
+            PathPatch(
+                path, facecolor="none", edgecolor=INK, linewidth=0.7, zorder=6.6
+            )
+        )
+
     ppc = ax.figure.get_figwidth() * 72.0 / (grid + 2 * m)  # points per cell
     halo = [patheffects.withStroke(linewidth=2.2, foreground="white", alpha=0.9)]
     for nm in geo["names"]:
@@ -201,27 +208,33 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
                 zorder=7,
             )
 
-    # Map-sheet frame: double neat line and graticule ticks on every cell boundary.
-    for off, lw in ((0.0, 0.5), (-m, 1.1)):
+    # Map-sheet frame: a thin inner neatline, an alternating ruler band (one cell per bar) and a
+    # heavier outer line, as on a printed sheet.
+    band = 0.07
+    for t in range(grid):
+        if t % 2:
+            continue
+        for rect in (
+            (t, -band, 1, band),
+            (t, grid, 1, band),
+            (-band, t, band, 1),
+            (grid, t, band, 1),
+        ):
+            ax.add_patch(
+                Rectangle(rect[:2], rect[2], rect[3], facecolor=INK, edgecolor="none", zorder=9)
+            )
+    for off, lw in ((0.0, 0.4), (band, 0.4), (m, 0.9)):
         ax.add_patch(
             Rectangle(
-                (off, off),
-                grid - 2 * off,
-                grid - 2 * off,
+                (-off, -off),
+                grid + 2 * off,
+                grid + 2 * off,
                 fill=False,
                 edgecolor=INK,
                 linewidth=lw,
-                zorder=9,
+                zorder=9.5,
             )
         )
-    for t in range(grid + 1):
-        for a, b in (
-            ((t, 0), (t, -m)),
-            ((t, grid), (t, grid + m)),
-            ((0, t), (-m, t)),
-            ((grid, t), (grid + m, t)),
-        ):
-            ax.plot([a[0], b[0]], [a[1], b[1]], color=INK, linewidth=0.4, zorder=9)
 
 
 class BaseMapPlot(BasePlot):
