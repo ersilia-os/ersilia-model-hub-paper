@@ -1,0 +1,248 @@
+"""Step 19 figures — the endpoints atlas drawn as a map: winding territories, borders, names, frame.
+
+Reads the geography built by ``atlas_geography.build_geography`` (fine territory rasters, border
+polylines, name placements). The base map tints each territory with its pale category colour; the
+terrain of a molecule is drawn over the same geography by the molecule maps (added in a later pass).
+
+Map conventions (after the molecular-map session): countries have a white casing and a dark dash-dot
+line, provinces a fine dotted line; names in spaced capitals (countries) and italic letterspaced
+(provinces) set along each territory's main axis; cells holding no endpoint are hatched paper; a
+double neat line with graticule ticks closes the sheet.
+"""
+
+import numpy as np
+from matplotlib import patheffects
+from matplotlib.collections import LineCollection
+from matplotlib.colors import to_rgb
+from matplotlib.patches import Rectangle
+
+from plotting_base import BasePlot
+
+PAPER = "#F7F4EE"
+HATCH = "#D8CFBE"
+INK = "#50285A"  # Ersilia plum: borders, names, frame
+MARGIN = 0.5  # sheet margin around the grid, in cells
+
+
+def pale(colour, amount=0.68):
+    """Blend ``colour`` towards white by ``amount`` (0 = unchanged, 1 = white)."""
+    return tuple(c + (1.0 - c) * amount for c in to_rgb(colour))
+
+
+def draw_sheet(ax, geo, tint=None):
+    """Draw hatched paper, optional territory tint, borders, names and the map-sheet frame.
+
+    Parameters
+    ----------
+    ax : matplotlib Axes
+        Axis to draw on; its limits and aspect are set here.
+    geo : dict
+        From :func:`atlas_geography.build_geography`.
+    tint : dict or None
+        ``{(country, province): colour}``; when given, territories are filled with the pale colour.
+    """
+    grid = geo["grid"]
+    m = MARGIN
+    ax.set_xlim(-m, grid + m)
+    ax.set_ylim(grid + m, -m)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    ax.add_patch(
+        Rectangle(
+            (-m, -m),
+            grid + 2 * m,
+            grid + 2 * m,
+            facecolor="white",
+            edgecolor="none",
+            zorder=0,
+        )
+    )
+
+    if tint is not None:
+        table = np.array([pale(tint[k]) for k in geo["provinces"]])
+        ax.imshow(
+            table[geo["label_province"]],
+            extent=(0, grid, grid, 0),
+            interpolation="nearest",
+            zorder=1,
+        )
+    for r, c in zip(*np.nonzero(geo["empty"])):
+        ax.add_patch(
+            Rectangle(
+                (c, r),
+                1,
+                1,
+                facecolor=PAPER,
+                edgecolor=HATCH,
+                hatch="////",
+                linewidth=0,
+                zorder=2.5,  # above the terrain contours (zorder 2)
+            )
+        )
+
+    prov = [
+        np.asarray(p)
+        for b in geo["borders"]
+        if b["kind"] == "province"
+        for p in b["paths"]
+    ]
+    cty = [
+        np.asarray(p)
+        for b in geo["borders"]
+        if b["kind"] == "country"
+        for p in b["paths"]
+    ]
+    # Province borders: fine dotted line on a light casing.
+    ax.add_collection(
+        LineCollection(prov, colors="white", linewidths=1.6, zorder=3, capstyle="round")
+    )
+    ax.add_collection(
+        LineCollection(
+            prov,
+            colors=INK,
+            linewidths=0.5,
+            linestyles=(0, (0.6, 2.2)),
+            zorder=4,
+            capstyle="round",
+        )
+    )
+    # Country borders: white casing, dark dash-dot line.
+    ax.add_collection(
+        LineCollection(cty, colors="white", linewidths=3.4, zorder=5, capstyle="round")
+    )
+    ax.add_collection(
+        LineCollection(
+            cty, colors=INK, linewidths=1.0, linestyles=(0, (5, 1.6, 1, 1.6)), zorder=6
+        )
+    )
+
+    ppc = ax.figure.get_figwidth() * 72.0 / (grid + 2 * m)  # points per cell
+    halo = [patheffects.withStroke(linewidth=2.2, foreground="white", alpha=0.9)]
+    for nm in geo["names"]:
+        if nm["kind"] == "country":
+            text = " ".join(nm["text"].upper())
+            fs = float(
+                np.clip(0.8 * nm["length"] * ppc / (len(nm["text"]) * 0.95), 4.5, 9.0)
+            )
+            ax.text(
+                nm["x"],
+                nm["y"],
+                text,
+                ha="center",
+                va="center",
+                rotation=nm["angle"],
+                fontsize=fs,
+                fontweight="bold",
+                color=INK,
+                path_effects=halo,
+                zorder=8,
+            )
+        else:
+            text = " ".join(nm["text"])
+            fs = 0.75 * nm["length"] * ppc / (len(nm["text"]) * 0.7)
+            if fs < 3.2:  # territory too small to carry its name legibly
+                continue
+            fs = min(fs, 6.2)
+            ax.text(
+                nm["x"],
+                nm["y"],
+                text,
+                ha="center",
+                va="center",
+                rotation=nm["angle"],
+                fontsize=fs,
+                fontstyle="italic",
+                color=INK,
+                path_effects=halo,
+                zorder=7,
+            )
+
+    # Map-sheet frame: double neat line and graticule ticks on every cell boundary.
+    for off, lw in ((0.0, 0.5), (-m, 1.1)):
+        ax.add_patch(
+            Rectangle(
+                (off, off),
+                grid - 2 * off,
+                grid - 2 * off,
+                fill=False,
+                edgecolor=INK,
+                linewidth=lw,
+                zorder=9,
+            )
+        )
+    for t in range(grid + 1):
+        for a, b in (
+            ((t, 0), (t, -m)),
+            ((t, grid), (t, grid + m)),
+            ((0, t), (-m, t)),
+            ((grid, t), (grid + m, t)),
+        ):
+            ax.plot([a[0], b[0]], [a[1], b[1]], color=INK, linewidth=0.4, zorder=9)
+
+
+class BaseMapPlot(BasePlot):
+    """The atlas geography on its own: tinted territories, borders, names, frame."""
+
+    def __init__(self, geo, tint, ax=None, cells=(4, 4)):
+        BasePlot.__init__(self, ax=ax, cells=cells)
+        self.name = "19_basemap"
+        draw_sheet(self.ax, geo, tint)
+
+
+#: Contour hierarchy on the stretched field: thin every 2.5%, index every 10%, bold at 50%.
+CONTOUR_STEP = 0.025
+INDEX_STEP = 0.10
+
+
+def draw_terrain(ax, t, rgb, grid):
+    """Draw the lit terrain and its contour hierarchy under the territory borders.
+
+    Parameters
+    ----------
+    t : numpy.ndarray
+        Stretched field in (0, 1), shape ``(grid*res, grid*res)``.
+    rgb : numpy.ndarray
+        Lit colours from ``atlas_terrain.relief_rgb``.
+    """
+    ax.imshow(rgb, extent=(0, grid, grid, 0), interpolation="bilinear", zorder=1)
+    size = t.shape[0]
+    xs = (np.arange(size) + 0.5) / size * grid
+    thin = np.arange(CONTOUR_STEP, 1.0, CONTOUR_STEP)
+    index = np.arange(INDEX_STEP, 1.0, INDEX_STEP)
+    ax.contour(
+        xs, xs, t, levels=thin, colors="#5A3A2E", linewidths=0.12, alpha=0.30, zorder=2
+    )
+    ax.contour(
+        xs, xs, t, levels=index, colors="#5A3A2E", linewidths=0.28, alpha=0.55, zorder=2
+    )
+    ax.contour(
+        xs, xs, t, levels=[0.5], colors="#3E2418", linewidths=0.55, alpha=0.85, zorder=2
+    )
+
+
+class TerrainMapPlot(BasePlot):
+    """One molecule's terrain on the atlas geography."""
+
+    def __init__(self, geo, t, rgb, name, ax=None, cells=(4, 4)):
+        BasePlot.__init__(self, ax=ax, cells=cells)
+        self.name = name
+        draw_sheet(self.ax, geo, tint=None)
+        draw_terrain(self.ax, t, rgb, geo["grid"])
+
+
+class TerrainKeyPlot(BasePlot):
+    """Colour key: the terrain palette from low to high."""
+
+    def __init__(self, low, high, name, ax=None, cells=(1, 4)):
+        BasePlot.__init__(self, ax=ax, cells=cells)
+        self.name = name
+        from atlas_terrain import TERRAIN_CMAP
+
+        self.ax.imshow(
+            TERRAIN_CMAP(np.linspace(0, 1, 256))[None, :, :3],
+            aspect="auto",
+            extent=(0, 1, 0, 1),
+        )
+        self.ax.set_yticks([])
+        self.ax.set_xticks([0.0, 1.0])
+        self.ax.set_xticklabels([low, high])

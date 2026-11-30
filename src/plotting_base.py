@@ -172,14 +172,15 @@ class BasePlot:
         """Mark the panel as having no data to draw (``save`` becomes a no-op)."""
         self.is_available = False
 
-    def save(self, output_dir):
+    def save(self, output_dir, pdf=True):
         """Save this plot as a standalone figure into ``output_dir``.
 
         Writes both a raster preview (``output_dir/png/<name>.png``, 600 dpi) and a vector
         copy for Illustrator (``output_dir/pdf/<name>.pdf``, fonts embedded), then closes the
         figure. Only meaningful when the plot built its own figure (``ax=None``); a builder
         that composes a shared figure saves the whole figure itself. No-op when the plot is
-        not applicable.
+        not applicable. ``pdf=False`` skips the vector copy (only for a step that explicitly
+        waives it, e.g. hundreds of per-molecule terrain maps).
         """
         if not self.is_available:
             return
@@ -188,12 +189,14 @@ class BasePlot:
         png_dir = os.path.join(output_dir, "png")
         pdf_dir = os.path.join(output_dir, "pdf")
         os.makedirs(png_dir, exist_ok=True)
-        os.makedirs(pdf_dir, exist_ok=True)
+        if pdf:
+            os.makedirs(pdf_dir, exist_ok=True)
         # Make THIS plot's figure current so stylia.save_figure targets it, regardless of how
         # many other figures are open (plots may be constructed before any are saved).
         plt.figure(self.fig.number)
         stylia.save_figure(os.path.join(png_dir, self.name + ".png"))
-        stylia.save_figure(os.path.join(pdf_dir, self.name + ".pdf"))
+        if pdf:
+            stylia.save_figure(os.path.join(pdf_dir, self.name + ".pdf"))
         plt.close(self.fig)
 
 

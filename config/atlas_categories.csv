@@ -1,0 +1,130 @@
+model_id,column_name,country,province,note
+eos11sm,,Antibacterial,Broad-spectrum,multi-organism or organism-agnostic; per-endpoint rows override where an organism is known
+eos12x7,,Drug-likeness and synthesis,Synthetic accessibility,
+eos157v,,ADMET,Absorption and solubility,
+eos18ie,,Antibacterial,Gram-positive,
+eos19dk,,Excluded,Projection,chemical-space projection coordinates; not on the atlas for now (user decision 2026-11-30)
+eos1af5,,ADMET,Absorption and solubility,
+eos1amr,,ADMET,Metabolism and distribution,
+eos1klk,,Excluded,Projection,chemical-space projection coordinates; not on the atlas for now (user decision 2026-11-30)
+eos1n4b,,Human targets,,
+eos1pu1,,ADMET,Cardiotoxicity,
+eos1vms,,Unassigned,,PCA-only model with no clear category; to review
+eos21dr,,Antibacterial,Gram-negative,
+eos22io,,ADMET,Metabolism and distribution,
+eos24jm,,Antibacterial,Mycobacteria (acid-fast),
+eos26a4,,Excluded,Projection,chemical-space projection coordinates; not on the atlas for now (user decision 2026-11-30)
+eos2b6f,,ADMET,Absorption and solubility,
+eos2db3,,Excluded,Projection,chemical-space projection coordinates; not on the atlas for now (user decision 2026-11-30)
+eos2e3s,,Antibacterial,Gram-negative,
+eos2egp,,Unassigned,,PCA-only model with no clear category; to review
+eos2fy6,,ADMET,General toxicity,
+eos2hbd,,ADMET,Absorption and solubility,
+eos2lqb,,ADMET,Metabolism and distribution,
+eos2mhp,,Human targets,,
+eos2r5a,,Drug-likeness and synthesis,Synthetic accessibility,
+eos2ta5,,ADMET,Cardiotoxicity,
+eos30f3,,ADMET,Cardiotoxicity,
+eos30gr,,ADMET,Cardiotoxicity,
+eos31ve,,ADMET,Metabolism and distribution,
+eos3804,,Antibacterial,Gram-negative,
+eos39dp,,Unassigned,,PCA-only model with no clear category; to review
+eos3b5e,,Drug-likeness and synthesis,Basic physchem,
+eos3dys,,Antibacterial,Broad-spectrum,multi-organism or organism-agnostic; per-endpoint rows override where an organism is known
+eos3ev6,,ADMET,Metabolism and distribution,
+eos3f8h,,Antibacterial,Broad-spectrum,multi-organism or organism-agnostic; per-endpoint rows override where an organism is known
+eos3ujl,,Bacterial permeability and accumulation,,
+eos3xip,,Drug-likeness and synthesis,Basic physchem,
+eos42ez,,ADMET,General toxicity,
+eos43at,,ADMET,Cardiotoxicity,
+eos43d6,,Antibacterial,Mycobacteria (acid-fast),
+eos45di,,Excluded,Projection,chemical-space projection coordinates; not on the atlas for now (user decision 2026-11-30)
+eos46ev,,Antibacterial,Mycobacteria (acid-fast),
+eos481p,,ADMET,General toxicity,
+eos4an7,,Antiparasitic,Protozoa,
+eos4e40,,Antibacterial,Gram-negative,
+eos4n4d,,Bacterial permeability and accumulation,,
+eos4tcc,,ADMET,Cardiotoxicity,
+eos4zfy,,Antiparasitic,Protozoa,
+eos5505,,ADMET,Metabolism and distribution,
+eos5eya,,Antibacterial,Gram-negative,
+eos5gge,,ADMET,General toxicity,
+eos5jz9,,ADMET,Metabolism and distribution,
+eos5nqn,,Antibacterial,Gram-negative,
+eos5pt8,,Drug-likeness and synthesis,Basic physchem,
+eos5q52,,Antibacterial,Gram-positive,
+eos5qya,,Antibacterial,Gram-negative,
+eos5smc,,ADMET,General toxicity,
+eos5xng,,Antibacterial,Gram-negative,
+eos65rt,,ADMET,Absorption and solubility,
+eos69jj,,Antibacterial,Gram-negative,
+eos69p9,,ADMET,General toxicity,
+eos6ao8,,ADMET,Metabolism and distribution,
+eos6fza,,ADMET,General toxicity,
+eos6hy3,,Excluded,Antiviral,antivirals not in the atlas for now (user decision 2026-11-30)
+eos6m2k,,Antibacterial,Broad-spectrum,multi-organism or organism-agnostic; per-endpoint rows override where an organism is known
+eos6o0z,,Drug-likeness and synthesis,Basic physchem,
+eos6ojg,,Antibacterial,Broad-spectrum,multi-organism or organism-agnostic; per-endpoint rows override where an organism is known
+eos6oli,,ADMET,Absorption and solubility,
+eos6wb7,,Antibacterial,Gram-negative,
+eos74bo,,ADMET,Absorption and solubility,
+eos74km,,Antibacterial,Broad-spectrum,multi-organism or organism-agnostic; per-endpoint rows override where an organism is known
+eos77w8,,ADMET,General toxicity,
+eos7a45,,Drug-likeness and synthesis,Synthetic accessibility,
+eos7dg4,,Unassigned,,PCA-only model with no clear category; to review
+eos7iak,,Antibacterial,Gram-negative,
+eos7ike,,Bacterial permeability and accumulation,,
+eos7kpb,,Unassigned,,PCA-only model with no clear category; to review
+eos7m30,,ADMET,Multi-property,"admet-ai-exact spans all ADMET provinces; not in the agreed table, added here"
+eos7nno,,ADMET,Metabolism and distribution,
+eos7pw8,,Drug-likeness and synthesis,Synthetic accessibility,
+eos7s53,,Unassigned,,no Airtable record; to identify
+eos80ch,,Antiparasitic,Protozoa,
+eos81ew,,ADMET,Absorption and solubility,
+eos81zy,,Antibacterial,Gram-positive,
+eos8451,,ADMET,Absorption and solubility,
+eos85a3,,ADMET,Absorption and solubility,
+eos8bpb,,Unassigned,,no Airtable record; to identify
+eos8c0o,,Human targets,,
+eos8fth,,Excluded,Antiviral,antivirals not in the atlas for now (user decision 2026-11-30)
+eos8ioa,,Drug-likeness and synthesis,Natural-product likeness,
+eos8jx6,,Antifungal,,
+eos8lcw,,Antibacterial,Gram-positive,
+eos8lok,,Excluded,Antiviral,antivirals not in the atlas for now (user decision 2026-11-30)
+eos8ub5,,Excluded,Projection,chemical-space projection coordinates; not on the atlas for now (user decision 2026-11-30)
+eos8v1a,,Antiparasitic,Helminths,
+eos92sw,,ADMET,General toxicity,
+eos93h2,,Human targets,,
+eos96f4,,Drug-likeness and synthesis,Synthetic accessibility,
+eos96ia,,ADMET,Metabolism and distribution,
+eos9bpi,,Antibacterial,Gram-negative,
+eos9cvt,,ADMET,Absorption and solubility,
+eos9ei3,,Drug-likeness and synthesis,Synthetic accessibility,
+eos9eyo,,Antibacterial,Gram-negative,
+eos9f6t,,Excluded,Antiviral,antivirals not in the atlas for now (user decision 2026-11-30)
+eos9gg2,,Excluded,Projection,chemical-space projection coordinates; not on the atlas for now (user decision 2026-11-30)
+eos9n1s,,Antiparasitic,Protozoa,
+eos9p4a,,Drug-likeness and synthesis,Basic physchem,
+eos9tyg,,ADMET,Absorption and solubility,
+eos9x3z,,Bacterial permeability and accumulation,,
+eos9ym3,,ADMET,Absorption and solubility,
+eos9yui,,Drug-likeness and synthesis,Natural-product likeness,
+eos9yy1,,ADMET,Metabolism and distribution,
+eos3f8h,abaumannii,Antibacterial,Gram-negative,organism read from config/08
+eos3f8h,ecoli,Antibacterial,Gram-negative,organism read from config/08
+eos3f8h,kpneumoniae,Antibacterial,Gram-negative,organism read from config/08
+eos3f8h,paeruginosa,Antibacterial,Gram-negative,organism read from config/08
+eos3f8h,efaecalis,Antibacterial,Gram-positive,organism read from config/08
+eos3f8h,saureus,Antibacterial,Gram-positive,organism read from config/08
+eos3f8h,calbicans,Antifungal,,organism read from config/08
+eos60mw,leishmania_chemberta,Antiparasitic,Protozoa,organism read from config/08
+eos60mw,leishmania_mlp,Antiparasitic,Protozoa,organism read from config/08
+eos60mw,leishmania_rf,Antiparasitic,Protozoa,organism read from config/08
+eos60mw,coronavirus_chemberta,Excluded,Antiviral,organism read from config/08
+eos60mw,coronavirus_gb,Excluded,Antiviral,organism read from config/08
+eos60mw,coronavirus_gcn,Excluded,Antiviral,organism read from config/08
+eos74km,acid_fast,Antibacterial,Mycobacteria (acid-fast),organism read from config/08
+eos74km,gram_negative,Antibacterial,Gram-negative,organism read from config/08
+eos74km,gram_positive,Antibacterial,Gram-positive,organism read from config/08
+eos74km,fungi,Antifungal,,organism read from config/08
+eos60mw,,Excluded,Antiviral,model-level default; leishmania columns override

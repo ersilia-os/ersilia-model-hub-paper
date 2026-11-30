@@ -657,3 +657,56 @@ TRAINING_DATA_SUBDIR = "training_data_annotation"
 # model, i.e. ~1.5 h per model for the whole library. Same size the earlier eosquality run used. The
 # sample is IDENTICAL for every model (drawn once with RANDOM_SEED) so groups are directly comparable.
 EQ_TRAINING_QUERY_N = 10_000
+
+# ---------------------------------------------------------------------------
+# Step 17 — endpoints atlas (layout of every endpoint on a square grid)
+# ---------------------------------------------------------------------------
+# Pairwise endpoint correlations over the reference library, copied MANUALLY from the user's
+# Desktop/all.csv on 2026-11-30 (no automated source yet; see the NOTE in 00_download_data.py).
+ATLAS_CORRELATIONS_FILE = "endpoints_correlations.csv"
+
+# Endpoint affinities compared in step 17 (how strongly two endpoints agree across the reference
+# library). "spearman" = |Spearman| (global rank agreement); "tail_k<K>" = symmetrised log enrichment
+# of the top-K compounds of one endpoint inside the top-K of the other (see
+# eval_atlas_layout.load_tail_affinity). K = 1,000 / 10,000 / 100,000 of 1,355,109 compounds.
+ATLAS_AFFINITIES = ("spearman", "tail_k1000", "tail_k10000", "tail_k100000")
+
+# The affinity the atlas is built on (user sign-off 2026-11-30: top-tail enrichment, k = 10,000).
+ATLAS_PRIMARY_AFFINITY = "tail_k10000"
+
+# Arrangements: "free" = embedding snapped to the grid, categories ignored; "territories" =
+# contiguous country / province blobs (capacity-constrained assignment). A layout is named
+# "<affinity>_<arrangement>". Written: territories for every affinity, free for the primary one
+# and for spearman (the reference).
+ATLAS_FREE_AFFINITIES = ("spearman", "tail_k10000")
+
+# Diagnostics: |rho| lift is reported at grid distances 1..ATLAS_DECAY_MAX_DIST.
+ATLAS_DECAY_MAX_DIST = 8
+
+# Curated endpoint -> country / province mapping (model-level rows, endpoint-level overrides).
+ATLAS_CATEGORIES_FILE = "atlas_categories.csv"
+
+# Country whose endpoints are kept in the categories table but left off the atlas (currently the
+# antivirals and chemical-space projections, user decisions 2026-11-30).
+ATLAS_EXCLUDED_COUNTRY = "Excluded"
+
+# ---------------------------------------------------------------------------
+# Step 18 — example molecules drawn on the endpoints atlas
+# ---------------------------------------------------------------------------
+# Curated example molecules (ChEMBL approved drugs found in the reference library), built by
+# tools/select_atlas_molecules.py; committed because it is small and has no automated source.
+ATLAS_MOLECULES_FILE = "atlas_molecules.csv"
+
+# Layout whose cell positions the molecule maps are drawn on.
+ATLAS_MOLECULE_LAYOUT = "tail_k10000_territories"
+
+# Endpoint kinds left off the atlas for now (PCA components have no per-molecule values yet; user
+# decision 2026-11-30). They stay in the categories table, like the Excluded country.
+ATLAS_EXCLUDED_KINDS = ("pca",)
+
+# Smoothing scales (in grid cells) for the molecule-map distinguishability check; 0 = no smoothing
+# (layout-independent reference).
+ATLAS_CONTRAST_SIGMAS = (0.0, 1.0, 2.0)
+
+# Step 19 — terrain: Gaussian smoothing scale (in grid cells) turning endpoint values into a landscape.
+ATLAS_TERRAIN_SIGMA = 0.9

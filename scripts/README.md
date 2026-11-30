@@ -2917,3 +2917,43 @@ listed with the reason in `output/16_eosquality_training/16_groups_skipped.csv`.
 **Environment:** needs eosquality ≥ 0.2.1 (run here with the clone at commit `1432dff`, RDKit
 2026.03.1) — the `eosquality` conda env, **not** the pinned `paper` env (`requirements.txt` still pins
 the older reference-only commit used by `xx_eosquality.py`). Plotting needs `stylia`: use `gradi`.
+
+## 17_molecule_atlas_map.py
+Lays every endpoint (Model Hub output column) out on a square grid for the endpoints atlas. Endpoints that agree
+in their top-scoring compounds are placed close together; countries and provinces become contiguous territories.
+Writes the layouts, diagnostics, a coverage table and category maps.
+**Affinity:** top-tail agreement. For a pair, the mean of the two log enrichments of one endpoint's top-10,000
+compounds inside the other's, over the largest possible log enrichment (0 = chance, 1 = identical top sets).
+Chosen over |Spearman| because they barely agree (rank correlation about 0.1 across cross-model pairs) and only
+the top compounds matter in practice. **Cutoff:** k = 10,000 (0.7% of the 1,355,109 library); Spearman and
+k = 1,000 / 100,000 layouts are written for comparison.
+**Arrangement:** classical MDS of `1 - affinity`, then Hungarian assignment to cells; for the territory layout each
+country, then each province, gets exactly its endpoint count of cells, then a greedy swap repair makes every
+country one blob. Deterministic, no seed.
+**Source:** `data/raw/endpoints_correlations.csv`, copied unedited from a local `all.csv` on 2026-11-30 (no
+automated source).
+**Categories:** curated in `config/atlas_categories.csv` (country, province; blank `column_name` = whole model,
+endpoint rows override). Left off the atlas for now but kept in `17_endpoint_categories.csv` (user decisions,
+2026-11-30): antivirals, chemical-space projections and the 240 PCA components. 164 endpoints on a 13x13 grid.
+**Environment:** needs `stylia` (use `gradi`).
+
+## 18_molecule_atlas_maps.py
+Builds the molecule x endpoint matrix for the 214 example molecules in `config/atlas_molecules.csv`: each value is
+read from the local per-model prediction files (fetched from Isaura by step 00) and converted to a percentile
+against the full 1.35M-compound library. Also reports how distinguishable the molecule maps are on each candidate
+layout.
+**Molecules:** ChEMBL 37 (2026-05-01) approved small molecules found in the library by exact flat-SMILES match
+(the library is only read): all 154 anti-infectives (WHO ATC J01, J04, P01, J02/D01, P02), plus 30 random
+withdrawn-or-black-box and 30 random other approved drugs (seed 42). Built by `tools/select_atlas_molecules.py`.
+**Percentile:** raw (no direction flip, no threshold). `eos2b6f` has no local prediction file, so 2 of the 164
+endpoints have no values.
+
+## 19_atlas_terrain_maps.py
+Draws the atlas as a map: territories rebuilt on a fine raster with seeded noise so borders wind, borders traced once
+per pair of neighbours, names set along each territory's main axis, hatched out-of-bounds cells and a map-sheet
+frame. Then, per molecule, the endpoint values are smoothed into a landscape with a multi-hue palette, contours and
+soft-light relief, in two modes: raw percentile, and difference from the average example molecule.
+**Smoothing:** Gaussian, 0.9 cells (`ATLAS_TERRAIN_SIGMA`); one logistic stretch per mode, fitted on the 2nd to 98th
+percentile of all 214 smoothed maps so maps are comparable. Contours every 2.5%, index lines every 10%, bold at 50%.
+**Output:** molecule maps are PNG only (hundreds of files); the base map and colour keys also get a PDF.
+Border and name placement are indicative, not data. Needs `stylia` (use `gradi`).

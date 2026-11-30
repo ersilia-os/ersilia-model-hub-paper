@@ -377,6 +377,15 @@ SECTION1_SOURCES = [
 # 24 with `NOASSERTION`; do NOT `eosvc upload` data/raw/training_data_annotation to the public bucket
 # (access.json marks data/ as public) before that is cleared.
 
+# NOTE: config/atlas_molecules.csv (214 example molecules for the endpoints atlas, step 18) is committed, not
+# downloaded: it was built by tools/select_atlas_molecules.py from the ChEMBL REST API (ChEMBL_37, release
+# 2026-05-01) and the library keys, with seed 42. Re-run that tool to refresh it against a newer ChEMBL.
+
+# NOTE: data/raw/endpoints_correlations.csv (157 MB, 105,570 endpoint pairs, 460 endpoints, 116
+# columns: pearson/spearman/overlap/AUROC...) has no automated source yet. It was copied MANUALLY
+# (user-directed, 2026-11-30) from the user's Desktop/all.csv, unedited. Used by step 17. Too large
+# for git: eosvc-tracked like the rest of data/raw.
+
 # NOTE: the eosquality reference library (~2.2 GB: Morgan FP index, 50-NN self-neighbour
 # arrays, physchem/MACCS matrices, plus the library SMILES CSV) is NOT fetched here. It
 # lands in the ~/.eosquality/ PACKAGE CACHE, not in this repo's data/ tree — the same
