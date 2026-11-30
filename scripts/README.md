@@ -2799,3 +2799,38 @@ The ~2.2 GB reference library is fetched into the `~/.eosquality/` **package cac
 into `data/` — the same status as the ersilia models under `~/eos`, and the reason this is
 not routed through `00_download_data.py`. See the `NOTE:` in Section 1 of that script.
 **Run this script in the `paper` conda env** (which includes eosquality).
+
+## 16_eosquality_training.py
+Fits `eosquality` on each model's **training sets** and scores a seeded random sample of the Ersilia
+reference library against them: how far does the library sit from what each Figure-3 model was
+trained on? One group per (model, organism) of the pathogen-subset endpoints (rule of
+`eval_predictor_performance.pathogen_subset_endpoints`, re-derived from `config/08_endpoint_selection.csv`
+alone — 70 endpoints that way, vs the "59" in `src/default.py`; see the open question in the
+hand-over notes), plus the cytotoxicity
+models and `eos11sm` `abx_score`. Training data: `data/raw/training_data_annotation/` (placed manually
+from Drive, see the `NOTE:` in `00_download_data.py`). Writes per-molecule scores, a per-group
+summary (`16_summary.csv`) and, with `--plot-only`, five panels (`src/plots_eosquality_training.py`):
+`16_eosquality_training` (5 score columns × one row per endpoint group, 9 × 6 cells) and
+`16_eosquality_inner_outer` (Tanimoto similarity of the training set to itself, "inner", vs the
+reference-library sample to the training set, "outer"; rows sorted by the inner median, IQR boxes only,
+5 × 3 cells), its label-free variant `_nolabels` (2 × 2), the pathogen-activity-only dumbbell
+`16_eosquality_dumbbell` (2.6 × 3: medians joined by a line, IQR bands, dot area = training-set size, outer dot
+coloured by pathogen, model ids spread down the left with leader curves) and `16_eosquality_dumbbell_violin`
+(same, with smoothed distributions from `16_density.csv`, trimmed to the 1st–99th percentile, instead of IQR bands).
+`--per-column eos6m2k,eos3dys,eos5eya` deconvolutes multi-output models into one fit per training column
+(`16_columns.csv`: training rows, rows kept, inner and outer median). The inner values (`16_inner_summary.csv`) come from the leave-one-out distances stored in
+each fitted eosquality artifact; for groups with several columns they are pooled across columns, which
+is not eosquality's per-molecule 66th-percentile rule (that is only defined for query molecules).
+**Sample:** 10,000 library molecules (`EQ_TRAINING_QUERY_N`, seed `RANDOM_SEED` = 42), the same for
+every model. A sample, not the whole library, only for cost: `run` is ~4 s per 1,000 molecules per
+model (~1.5 h per model for 1.36M). Easy to raise.
+**Consensus models:** the consensus has no training set of its own, so its group uses the training
+sets of *all* sub-endpoints. eosquality summarises across them itself (at most 10 medoid columns;
+66th percentile of the per-column values). No extra aggregation rule is applied.
+**Scores:** `trn_tanimoto` (5-NN Morgan similarity, raw and percentile), `trn_physchem`, `trn_match`, `trn_scaffold`
+(eosquality docs/concepts.md, "Training modality"). No cutoff is applied or drawn.
+**Not covered:** endpoints with no training file (confidential / unreleased / not a fitted model),
+listed with the reason in `output/16_eosquality_training/16_groups_skipped.csv`.
+**Environment:** needs eosquality ≥ 0.2.1 (run here with the clone at commit `1432dff`, RDKit
+2026.03.1) — the `eosquality` conda env, **not** the pinned `paper` env (`requirements.txt` still pins
+the older reference-only commit used by `xx_eosquality.py`). Plotting needs `stylia`: use `gradi`.

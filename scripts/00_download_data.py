@@ -363,6 +363,14 @@ SECTION1_SOURCES = [
 # Section 1 — Repos / eosvc
 # =============================================================================
 
+# NOTE: the annotation models' TRAINING sets (data/raw/training_data_annotation/, ~590 MB, 114 model
+# folders + _manifest/_coverage/_blocked/_summary CSVs, generated 2026-10-05) have no automated source
+# yet. They were placed MANUALLY (user-directed, 2026-11-05) from the Ersilia shared Drive folder
+# `training_data_annotation` (zip download, extracted as-is, nothing edited). Used by step 16.
+# LICENCE WARNING: the folder's README lists 14 models with NonCommercial / NoDerivatives terms and
+# 24 with `NOASSERTION`; do NOT `eosvc upload` data/raw/training_data_annotation to the public bucket
+# (access.json marks data/ as public) before that is cleared.
+
 # NOTE: the eosquality reference library (~2.2 GB: Morgan FP index, 50-NN self-neighbour
 # arrays, physchem/MACCS matrices, plus the library SMILES CSV) is NOT fetched here. It
 # lands in the ~/.eosquality/ PACKAGE CACHE, not in this repo's data/ tree — the same
