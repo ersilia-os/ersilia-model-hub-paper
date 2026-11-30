@@ -7,7 +7,7 @@ import pandas as pd
 from default import AIRTABLE_METADATA_FILE, AIRTABLE_STATUS_REMAP
 
 root = os.path.dirname(os.path.abspath(__file__))
-AIRTABLE_METADATA_PATH = os.path.join(root, "..", "data", "raw", AIRTABLE_METADATA_FILE)
+AIRTABLE_METADATA_PATH = os.path.join(root, "..", "config", AIRTABLE_METADATA_FILE)
 
 
 def load_airtable_metadata(path: str = AIRTABLE_METADATA_PATH, verbose: bool = True) -> pd.DataFrame:

@@ -8,6 +8,11 @@ Stages all input data in five stages: companion repos (published data in the pub
 GitHub compound lists (Ersilia reference library, DrugBank), the dated Airtable snapshot, Isaura
 reference-library predictions, and a validation report. Skip-if-exists, so it is safe to re-run.
 `--skip-isaura` stops after the Airtable snapshot.
+**Airtable snapshot (2026-11-30):** committed to git as `config/airtable_metadata_{YYYYMMDD}.csv`, so
+every clone has the exact file the analysis used. Script 00 downloads a snapshot only when
+`AIRTABLE_SNAPSHOT_DATE` is today. If the file is missing on any other day, it stops with an error
+instead of saving a later state of Airtable under the pinned date. To take a new snapshot, set the
+date to today and re-run.
 **Isaura models:** every Ready Annotation model in the snapshot, plus `EXTRA_ISAURA_MODELS` in
 `src/default.py` (`eos4djh` physicochemical descriptors and `eos1klk` 2D projection, both
 Representation models). All go to one folder, `data/processed/isaura_preds_ref_library/`, as

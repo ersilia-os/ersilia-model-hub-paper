@@ -104,7 +104,7 @@ import csv, os, re, sys
 root, model = sys.argv[1], sys.argv[2]
 src = open(os.path.join(root, "src", "default.py")).read()
 date = re.search(r'AIRTABLE_SNAPSHOT_DATE\s*=\s*"([^"]+)"', src).group(1)
-path = os.path.join(root, "data", "raw", f"airtable_metadata_{date.replace('-', '')}.csv")
+path = os.path.join(root, "config", f"airtable_metadata_{date.replace('-', '')}.csv")
 with open(path, encoding="utf-8-sig") as fh:
     for row in csv.DictReader(fh):
         if row["Identifier"] == model and row["Release"].strip():
