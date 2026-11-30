@@ -2,7 +2,7 @@
 
 The foundation of the correlation analysis. Every annotation model was run on the SAME
 ~1.35M-compound reference library and staged by ``00_download_data.py`` as
-``data/processed/annotation_preds_ref_library/{model_id}_{version}.csv``, all aligned on ``key``, so
+``data/processed/isaura_preds_ref_library/{model_id}_{version}.csv``, all aligned on ``key``, so
 the predictions form a clean rectangular matrix with no compound alignment needed.
 
 Reads the raw prediction CSVs and derives the **named matrix** — the raw scores for every
@@ -67,11 +67,11 @@ import pandas as pd
 root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
-from default import ANNOTATION_PREDS_SUBDIR  # noqa: E402
+from default import ISAURA_PREDS_SUBDIR  # noqa: E402
 from eval_correlations import build_full_library_matrix, build_named_score_matrix, scale_matrix  # noqa: E402
 from plots_matrix_analyses import MeanRankDistributionPlot  # noqa: E402
 
-pred_dir = os.path.join(root, "..", "data", "processed", ANNOTATION_PREDS_SUBDIR)
+pred_dir = os.path.join(root, "..", "data", "processed", ISAURA_PREDS_SUBDIR)
 output_dir = os.path.join(root, "..", "output", "07_score_matrices")
 config_dir = os.path.join(root, "..", "config")
 os.makedirs(output_dir, exist_ok=True)

@@ -68,13 +68,19 @@ import pandas as pd
 root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
+from airtable_utils import prediction_version  # noqa: E402
 from default import (  # noqa: E402
-    PROJECTION_MODEL_ID, PROJECTION_PREDS_SUBDIR, PROJECTION_TOP_N,
+    ISAURA_PREDS_SUBDIR,
+    PROJECTION_MODEL_ID,
+    PROJECTION_TOP_N,
 )
 from eval_abx_enrichment import run_all as run_abx_enrichment  # noqa: E402
 from eval_abx_matrix import endpoint_highlights, load_umap  # noqa: E402
 from eval_property_matrix import property_endpoint_stats  # noqa: E402
-from plots_abx_enrichment import save_enrichment_bubble_figure, save_enrichment_figure  # noqa: E402
+from plots_abx_enrichment import (  # noqa: E402
+    save_enrichment_bubble_figure,
+    save_enrichment_figure,
+)
 from plots_abx_projection import save_abx_projection_figure  # noqa: E402
 
 config_dir = os.path.join(root, "..", "config")
@@ -88,7 +94,9 @@ pathogens_csv = os.path.join(config_dir, "pathogens_of_interest.csv")
 endpoint_selection_csv = os.path.join(config_dir, "08_endpoint_selection.csv")
 taxonomy_csv = os.path.join(config_dir, "organism_taxonomy.csv")
 projection_file = os.path.join(
-    root, "..", "data", "processed", PROJECTION_PREDS_SUBDIR, f"{PROJECTION_MODEL_ID}_v1.csv")
+    root, "..", "data", "processed", ISAURA_PREDS_SUBDIR,
+    f"{PROJECTION_MODEL_ID}_{prediction_version(PROJECTION_MODEL_ID)}.csv",
+)
 pathogen_top_csv = os.path.join(
     projection_output_dir, f"11_top{PROJECTION_TOP_N}_per_pathogen.csv")
 abx_named_path = os.path.join(property_matrices_dir, "08_abx_matrix_named.csv")

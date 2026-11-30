@@ -122,7 +122,7 @@ root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
 from default import (  # noqa: E402
-    ACTIVITY_BINARIZE_TOP_N, ANNOTATION_PREDS_SUBDIR, ORGANISM_CLASS_ORDER, PREDICTOR_CHANCE_LEVEL,
+    ACTIVITY_BINARIZE_TOP_N, ISAURA_PREDS_SUBDIR, ORGANISM_CLASS_ORDER, PREDICTOR_CHANCE_LEVEL,
     RANDOM_SEED,
 )
 from eval_correlations import (  # noqa: E402
@@ -163,7 +163,7 @@ MIN_ENDPOINTS = 6
 
 CUTOFF = 1000
 
-pred_dir = os.path.join(root, "..", "data", "processed", ANNOTATION_PREDS_SUBDIR)
+pred_dir = os.path.join(root, "..", "data", "processed", ISAURA_PREDS_SUBDIR)
 matrix_dir = os.path.join(root, "..", "output", "07_score_matrices")
 output_dir = os.path.join(root, "..", "output", "09_bioactivity_endpoints")
 config_dir = os.path.join(root, "..", "config")

@@ -9,7 +9,7 @@ density background and all using a rank cutoff, never a score threshold:
    ``config/pathogens_of_interest.csv`` highlighted in crimson at its ``PROJECTION_TOP_N``
    highest-scoring compounds by ``consensus_score``, from that pathogen's own ChEMBL-derived
    annotation model (predictions staged into
-   ``data/processed/annotation_preds_ref_library/``).
+   ``data/processed/isaura_preds_ref_library/``).
 
 2. **Per organism, UMAP only, matched to step 10's AUROC matrix.** Instead of this script's own
    alphabetical order and per-pathogen ``consensus_score`` ranking, the UMAP panel reads step 10's
@@ -60,15 +60,17 @@ sys.path.append(os.path.join(root, "..", "src"))
 
 from airtable_utils import prediction_version  # noqa: E402
 from default import (COADD_MODEL_ID, PROJECTION_MODEL_ID,  # noqa: E402
-                     PROJECTION_PREDS_SUBDIR)
+                     ISAURA_PREDS_SUBDIR)
 from eval_projection import run_all, run_coadd, run_auroc_matched_umap  # noqa: E402
 from plots_projection import (save_coadd_projection_figures,  # noqa: E402
                               save_projection_figures)
 
 config_dir = os.path.join(root, "..", "config")
 projection_file = os.path.join(
-    root, "..", "data", "processed", PROJECTION_PREDS_SUBDIR, f"{PROJECTION_MODEL_ID}_v1.csv")
-pred_dir = os.path.join(root, "..", "data", "processed", "annotation_preds_ref_library")
+    root, "..", "data", "processed", ISAURA_PREDS_SUBDIR,
+    f"{PROJECTION_MODEL_ID}_{prediction_version(PROJECTION_MODEL_ID)}.csv",
+)
+pred_dir = os.path.join(root, "..", "data", "processed", ISAURA_PREDS_SUBDIR)
 # Version follows the Airtable snapshot (eos3dys v2 since 2026-11-09), never hard-coded.
 coadd_pred_file = os.path.join(
     pred_dir, f"{COADD_MODEL_ID}_{prediction_version(COADD_MODEL_ID)}.csv")

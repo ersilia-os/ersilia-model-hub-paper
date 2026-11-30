@@ -15,7 +15,7 @@ new download needed:
       n_added_negatives, n_added_decoys, auroc_mean. Row order (DR_ before
       SP_, size-descending within each) is the table's canonical order —
       preserved as-is, not re-sorted.
-  data/processed/annotation_preds_ref_library/{eosid}_reports.csv        (staged by
+  data/processed/isaura_preds_ref_library/{eosid}_reports.csv        (staged by
       xx_chembl_models_reflib.py's fetch_internal_to_public_mapping())
       used only for its internal-name -> public model_name mapping (e.g.
       DR_0001 -> chembl_dose_response_0) — its own row order differs from
@@ -54,7 +54,7 @@ from chembl_models_analyses_common import require
 
 PATHOGENS_CONFIG_PATH = os.path.join(repo_root, "config", "pathogens_of_interest.csv")
 REPORTS_10_PATH = os.path.join(repo_root, "data", "raw", "chembl_model_reports", "10_reports", "10_reports.csv")
-REFLIB_DIR = os.path.join(repo_root, "data", "processed", "annotation_preds_ref_library")
+REFLIB_DIR = os.path.join(repo_root, "data", "processed", "isaura_preds_ref_library")
 SCAFFOLD_PATH = os.path.join(repo_root, "data", "raw", "chembl_model_reports",
                               "09c_scaffold_vs_random", "09c_delta_auroc.csv")
 

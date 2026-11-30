@@ -10,7 +10,7 @@ circular dependency (see ``scripts/README.md``).
 
 This step pulls the matrix-building — and nothing else — out of steps 10-12, the same way step 07
 already isolates the bioactivity/pathogen matrix from everything downstream of it. Nothing here reads
-a figure, a background grid, or another step's output; only ``data/processed/annotation_preds_ref_library/``
+a figure, a background grid, or another step's output; only ``data/processed/isaura_preds_ref_library/``
 raw prediction files and the three per-family selection configs. Every step from 09 onward is now a
 pure consumer of a cache — either this one or step 07's.
 
@@ -44,13 +44,13 @@ import time
 root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
-from default import ANNOTATION_PREDS_SUBDIR, PHYSCHEM_PREFIX, TOX_PREFIX  # noqa: E402
+from default import ISAURA_PREDS_SUBDIR, PHYSCHEM_PREFIX, TOX_PREFIX  # noqa: E402
 from eval_abx_matrix import build_abx_named_matrix  # noqa: E402
 from eval_property_matrix import (  # noqa: E402
     build_property_matrix, property_endpoint_stats, report_missing,
 )
 
-pred_dir = os.path.join(root, "..", "data", "processed", ANNOTATION_PREDS_SUBDIR)
+pred_dir = os.path.join(root, "..", "data", "processed", ISAURA_PREDS_SUBDIR)
 config_dir = os.path.join(root, "..", "config")
 output_dir = os.path.join(root, "..", "output", "08_property_matrices")
 os.makedirs(output_dir, exist_ok=True)
