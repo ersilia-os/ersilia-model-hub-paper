@@ -19,9 +19,10 @@ import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
 from scipy.ndimage import gaussian_filter
 
-#: Violet -> blue -> teal -> lime -> yellow -> orange -> red -> saturated magenta (highest summits).
-#: The session's palette ended in white; the top is kept vivid so high percentiles read as strong
-#: (user decision, 2026-11-30).
+#: Violet -> blue -> teal -> lime -> yellow -> orange -> red -> magenta -> white. White is reached at
+#: 0.975 on the stretched scale, just where the highest values peak (a 100th-percentile endpoint
+#: sits at about 0.96-0.97), so only the true summits glow pale while high ground stays vivid magenta
+#: (user decision, 2026-11-30: a magenta-only top lost the summit landmark that the white gave).
 PALETTE_STOPS = [
     (0.00, "#4B2C99"),
     (0.14, "#2F55D4"),
@@ -32,9 +33,13 @@ PALETTE_STOPS = [
     (0.78, "#F59E2E"),
     (0.88, "#E8472E"),
     (0.95, "#D6249F"),
-    (1.00, "#B3127F"),
+    (0.975, "#FFFFFF"),
+    (1.00, "#FFFFFF"),
 ]
-TERRAIN_CMAP = LinearSegmentedColormap.from_list("terrain_atlas", PALETTE_STOPS, N=512)
+# 4096 steps, not 512: with fewer, the short magenta-to-white ramp showed concentric colour bands with
+# jagged edges (checked on 214 molecules, 2026-11-30). Jittering the bump centres or blurring the
+# field were tried and rejected: no measurable gain across molecules, and blurring dims the peaks.
+TERRAIN_CMAP = LinearSegmentedColormap.from_list("terrain_atlas", PALETTE_STOPS, N=4096)
 
 
 def terrain_field(layout, values, grid, res, sigma):
