@@ -10,9 +10,11 @@ AIRTABLE_VIEW_ID = "viwy0inGR1xv2Tpfe"
 
 # The Airtable metadata is FROZEN at this snapshot. Every consumer loads the dated file named by
 # AIRTABLE_METADATA_FILE (via airtable_utils.load_airtable_metadata), so the analysis cannot drift
-# when the live base changes. To refresh: bump the date here BY HAND and re-run
-# 00_download_data.py, which downloads data/raw/airtable_metadata_{YYYYMMDD}.csv if it is missing.
-# Older dated files are kept on disk as history and are not read by any script.
+# when the live base changes. The snapshot is committed to git in config/, so every clone has it.
+# To refresh: set the date here BY HAND to TODAY and re-run 00_download_data.py, which downloads
+# config/airtable_metadata_{YYYYMMDD}.csv. Script 00 refuses to download a snapshot for any other
+# date, so a missing file can never be silently replaced by a later state of Airtable. Older
+# snapshots are kept outside the repo.
 #
 # The shared view excludes models with Status "Archived", so an archived model disappears from the
 # export entirely rather than showing up with a changed Status.

@@ -5,8 +5,9 @@ Run this script once before any other analysis script. It runs five stages in or
 1. Companion repos — published data of companion repos, downloaded from their storage in the
    public ``eosvc-public`` S3 bucket (sibling clones are never read). See ``COMPANION_SOURCES``.
 2. GitHub — compound lists from public GitHub URLs. See ``GITHUB_SOURCES``.
-3. Airtable — the model metadata snapshot dated ``AIRTABLE_SNAPSHOT_DATE`` (``src/default.py``).
-   A new snapshot is taken only when that date is bumped by hand.
+3. Airtable — the model metadata snapshot dated ``AIRTABLE_SNAPSHOT_DATE`` (``src/default.py``),
+   committed to git in ``config/``. A new snapshot is downloaded only when that date is set by
+   hand to today; a missing snapshot for any other date stops the script.
 4. Isaura — reference-library predictions of every Ready Annotation model in the snapshot, plus
    ``EXTRA_ISAURA_MODELS``. The major version of every model comes from the snapshot.
 5. Validation — reports Isaura models whose file is missing or does not cover the whole library.
@@ -29,7 +30,7 @@ Outputs
     data/raw/chembl_curation/              ChEMBL curation summaries
     data/raw/lazyqsar_benchmark/           LazyQSAR benchmark results
     data/raw/compound_lists/               reference library and DrugBank SMILES
-    data/raw/airtable_metadata_{YYYYMMDD}.csv
+    config/airtable_metadata_{YYYYMMDD}.csv   (committed to git)
     data/processed/isaura_preds_ref_library/{model_id}_{vMajor}.csv
 """
 
@@ -40,6 +41,7 @@ import os
 import re
 import sys
 import xml.etree.ElementTree as ET
+from datetime import datetime
 from urllib.parse import quote
 
 import pandas as pd
@@ -64,6 +66,7 @@ from default import (
 from isaura_utils import download_from_isaura
 
 repo_root = os.path.abspath(os.path.join(root, ".."))
+config_dir = os.path.join(repo_root, "config")
 raw_dir = os.path.join(repo_root, "data", "raw")
 compound_lists_dir = os.path.join(raw_dir, "compound_lists")
 isaura_dir = os.path.join(repo_root, "data", "processed", ISAURA_PREDS_SUBDIR)
@@ -384,11 +387,27 @@ def download_airtable_snapshot(path: str) -> None:
 
 
 def stage_airtable() -> pd.DataFrame:
-    """Stage 3: download the dated snapshot if it is missing, then load it."""
-    path = os.path.join(raw_dir, AIRTABLE_METADATA_FILE)
+    """Stage 3: load the dated snapshot, downloading it only when it is dated today.
+
+    The snapshot is committed to git in ``config/``. A missing file is downloaded only when
+    ``AIRTABLE_SNAPSHOT_DATE`` is today: Airtable keeps no history, so a download on any other day
+    would store a later state of the catalogue under the pinned date.
+
+    Raises
+    ------
+    SystemExit
+        If the snapshot is missing and ``AIRTABLE_SNAPSHOT_DATE`` is not today.
+    """
+    path = os.path.join(config_dir, AIRTABLE_METADATA_FILE)
     print(f"\nAirtable snapshot {AIRTABLE_SNAPSHOT_DATE}")
     if os.path.exists(path):
         print("  Already present.")
+    elif AIRTABLE_SNAPSHOT_DATE != datetime.now().astimezone().date().isoformat():
+        sys.exit(
+            f"ERROR: {os.path.relpath(path, repo_root)} is missing. It is committed to git: "
+            "restore it with `git checkout -- config/`. To take a new snapshot instead, set "
+            "AIRTABLE_SNAPSHOT_DATE in src/default.py to today's date and re-run."
+        )
     else:
         download_airtable_snapshot(path)
         print(f"  -> {os.path.relpath(path, repo_root)}")
