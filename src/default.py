@@ -642,3 +642,18 @@ OVERLAP_MATRIX_SPECTRUM = ("amber", "turquoise", "cobalt", "periwinkle")
 # BLANKED in the figure (dashed cell) and excluded from the column means. Follows the convention in
 # step 08 and ActiveOverlapHeatmapPlot. True values stay in the CSV — blanking is a display choice.
 OVERLAP_BLANK_DIAGONAL = True
+
+# ---------------------------------------------------------------------------
+# Step 16 — eosquality TRAINING-data scores of the reference library
+# ---------------------------------------------------------------------------
+# Training sets of the annotation models, placed manually from the Ersilia Drive
+# (`training_data_annotation`, generated 2026-10-05) under data/raw/. One folder per model, one
+# `<endpoint>.csv` (columns `smiles`, `value`) per output column; `_coverage.csv` says which declared
+# endpoints have no file and why.
+TRAINING_DATA_SUBDIR = "training_data_annotation"
+
+# Size of the seeded random sample of the reference library that is scored against each training set.
+# A sample, not the full 1,355,109 molecules: `eosquality run` costs ~4 s per 1,000 molecules per
+# model, i.e. ~1.5 h per model for the whole library. Same size the earlier eosquality run used. The
+# sample is IDENTICAL for every model (drawn once with RANDOM_SEED) so groups are directly comparable.
+EQ_TRAINING_QUERY_N = 10_000

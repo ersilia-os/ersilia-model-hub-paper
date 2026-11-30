@@ -1416,3 +1416,23 @@ read as data.
 `eval_euopenscreen.run_euopenscreen` alongside the AUROC record it unpacks, and split into
 `full/` and `deduplicated/` by the same `set` column as the other long-form tables.
 
+### 16_eosquality_training.py (`save_eosquality_training_figure`, `save_inner_outer_figure`, `src/plots_eosquality_training.py`)
+
+Five panels, all fed only by summary CSVs (`16_summary.csv`, `16_inner_summary.csv`, `16_groups.csv`, `16_density.csv`).
+Row labels are `<pathogen> <eos id>` (or `Cytotoxicity` / `Antibiotic resemblance` + id).
+
+| panel | cells (rows × cols) | content |
+|---|---|---|
+| `16_eosquality_training` | 9 × 6 | one row per endpoint group; columns: Tanimoto to 5-NN (raw), Tanimoto percentile, physchem percentile (dashed line at 0.5), structure-in-training (bar of mean), scaffold-in-training (bar of mean). Boxes = IQR with min–max whiskers. |
+| `16_eosquality_inner_outer` | 5 × 3 | per row, a grey box (training set vs itself, leave-one-out) and a coloured box (reference sample vs training set), same height, IQR + median only, rows sorted by the inner median. |
+| `16_eosquality_inner_outer_nolabels` | 2 × 2 | same, without row labels. |
+| `16_eosquality_dumbbell` | 2.6 × 3 | pathogen-activity rows only. Medians joined by a grey line, translucent IQR bands; inner dot area = training-set size (log scale, 100–100,000); outer dot and band coloured by pathogen (`distinct_colors`, 9 hues, lighter tints repeat). Model ids sit in a column spread over the full figure height, joined to the row ticks by thin grey Bézier leaders (`_leader_labels`). |
+| `16_eosquality_dumbbell_violin` | 2.6 × 3 | as above, bands replaced by violins (peak-scaled KDE, 1st–99th percentile, 0.9 of a row high). |
+
+- **Colours:** by group kind — periwinkle (activity), crimson (cytotoxicity), cobalt (antibiotic
+  resemblance); the inner box is `REFERENCE_LINE` silver.
+- **Layout gotcha:** stylia's `save_figure` calls `plt.tight_layout()`, which resets any manual
+  `subplots_adjust` (it leaves wide gutters between narrow axes). These panels therefore set
+  `fig.set_layout_engine("none")`, set margins by hand, and save with `_save_keeping_layout()`
+  (600 dpi PNG + vector PDF, `bbox_inches="tight"`) instead of `BasePlot.save`.
+- **No cutoff** is drawn or applied anywhere in these panels.
