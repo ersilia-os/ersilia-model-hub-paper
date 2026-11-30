@@ -29,7 +29,7 @@ def pale(colour, amount=0.68):
     return tuple(c + (1.0 - c) * amount for c in to_rgb(colour))
 
 
-def draw_sheet(ax, geo, tint=None):
+def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
     """Draw hatched paper, optional territory tint, borders, names and the map-sheet frame.
 
     Parameters
@@ -40,6 +40,11 @@ def draw_sheet(ax, geo, tint=None):
         From :func:`atlas_geography.build_geography`.
     tint : dict or None
         ``{(country, province): colour}``; when given, territories are filled with the pale colour.
+    colors : dict or None
+        Same mapping, used only for the category stripes along country borders when ``tint`` is
+        None (the terrain maps); ``tint`` itself is used when given.
+    tiles : bool
+        Draw the irregular endpoint tiles (``geo["tiles"]``) as thin white outlines over the terrain.
     """
     grid = geo["grid"]
     m = MARGIN
@@ -80,6 +85,18 @@ def draw_sheet(ax, geo, tint=None):
             )
         )
 
+    if tiles and "tiles" in geo:
+        from matplotlib.collections import PolyCollection
+
+        ax.add_collection(
+            PolyCollection(
+                [np.asarray(p) for p in geo["tiles"]["polys"]],
+                facecolors="none",
+                edgecolors=(1, 1, 1, 0.5),
+                linewidths=0.4,
+                zorder=3,
+            )
+        )
     prov = [
         np.asarray(p)
         for b in geo["borders"]
@@ -106,13 +123,40 @@ def draw_sheet(ax, geo, tint=None):
             capstyle="round",
         )
     )
-    # Country borders: white casing, dark dash-dot line.
-    ax.add_collection(
-        LineCollection(cty, colors="white", linewidths=3.4, zorder=5, capstyle="round")
-    )
+    # Country borders: white casing, a crisp stripe in each side's category colour, then the dark
+    # dash-dot line on top. Widths are in cells so they scale with the figure.
+    cell = ax.figure.get_figwidth() * 72.0 / (grid + 2 * m)  # points per cell
     ax.add_collection(
         LineCollection(
-            cty, colors=INK, linewidths=1.0, linestyles=(0, (5, 1.6, 1, 1.6)), zorder=6
+            cty, colors="white", linewidths=0.24 * cell, zorder=5, capstyle="round"
+        )
+    )
+    src = tint if tint is not None else colors
+    if src is not None:
+        country_colour = {}
+        for ci, cname in enumerate(geo["countries"]):
+            first = next(k for k in geo["provinces"] if k[0] == cname)
+            country_colour[ci] = src[tuple(first)]
+        lines, cols = [], []
+        for b in geo["borders"]:
+            if b["kind"] != "country":
+                continue
+            for side, ci in (("stripe_a", b["a"]), ("stripe_b", b["b"])):
+                for p in b.get(side, []):
+                    lines.append(np.asarray(p))
+                    cols.append(country_colour[ci])
+        ax.add_collection(
+            LineCollection(
+                lines, colors=cols, linewidths=0.055 * cell, zorder=5.5, capstyle="butt"
+            )
+        )
+    ax.add_collection(
+        LineCollection(
+            cty,
+            colors=INK,
+            linewidths=0.05 * cell,
+            linestyles=(0, (5, 1.6, 1, 1.6)),
+            zorder=6,
         )
     )
 
@@ -223,10 +267,12 @@ def draw_terrain(ax, t, rgb, grid):
 class TerrainMapPlot(BasePlot):
     """One molecule's terrain on the atlas geography."""
 
-    def __init__(self, geo, t, rgb, name, ax=None, cells=(4, 4)):
+    def __init__(
+        self, geo, t, rgb, name, colors=None, tiles=False, ax=None, cells=(4, 4)
+    ):
         BasePlot.__init__(self, ax=ax, cells=cells)
         self.name = name
-        draw_sheet(self.ax, geo, tint=None)
+        draw_sheet(self.ax, geo, tint=None, colors=colors, tiles=tiles)
         draw_terrain(self.ax, t, rgb, geo["grid"])
 
 

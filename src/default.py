@@ -709,4 +709,18 @@ ATLAS_EXCLUDED_KINDS = ("pca",)
 ATLAS_CONTRAST_SIGMAS = (0.0, 1.0, 2.0)
 
 # Step 19 — terrain: Gaussian smoothing scale (in grid cells) turning endpoint values into a landscape.
-ATLAS_TERRAIN_SIGMA = 0.9
+ATLAS_TERRAIN_SIGMA = 0.9  # only for ATLAS_TERRAIN_METHOD = "average"
+
+# How endpoint values become a landscape. "average" = Gaussian-weighted mean, which flattens
+# isolated extremes: only 60% of endpoints at or above the 90th percentile are drawn in strong
+# colours (stretched value >= 0.85, tested on 80 molecules). "soft" = soft maximum of the hills and
+# pits: 78% (a hard maximum gives 98% but leaves angular ridges), and stays smooth.
+ATLAS_TERRAIN_METHOD = "average"
+
+# How endpoint values become a landscape. "average" = Gaussian-weighted mean (flattens isolated
+# extremes: only 60% of endpoints at or above the 90th percentile are drawn in strong colours);
+# "soft" = soft maximum of the hills and pits (98% hard maximum, 71-78% soft; see
+# eval of 2026-11-30), which keeps high percentiles strong while staying smooth.
+ATLAS_TERRAIN_METHOD = "soft"
+ATLAS_TERRAIN_SOFT_SIGMA = 0.8
+ATLAS_TERRAIN_SOFT_P = 3

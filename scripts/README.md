@@ -2950,10 +2950,18 @@ endpoints have no values.
 
 ## 19_atlas_terrain_maps.py
 Draws the atlas as a map: territories rebuilt on a fine raster with seeded noise so borders wind, borders traced once
-per pair of neighbours, names set along each territory's main axis, hatched out-of-bounds cells and a map-sheet
-frame. Then, per molecule, the endpoint values are smoothed into a landscape with a multi-hue palette, contours and
-soft-light relief, in two modes: raw percentile, and difference from the average example molecule.
-**Smoothing:** Gaussian, 0.9 cells (`ATLAS_TERRAIN_SIGMA`); one logistic stretch per mode, fitted on the 2nd to 98th
-percentile of all 214 smoothed maps so maps are comparable. Contours every 2.5%, index lines every 10%, bold at 50%.
+per pair of neighbours with a category-colour stripe on each side, names set along each territory's main axis,
+hatched out-of-bounds cells and a map-sheet frame. Then, per molecule, the endpoint values become a landscape with a
+multi-hue palette, contours and soft-light relief, in two modes: raw percentile, and difference from the average
+example molecule.
+**Landscape (`ATLAS_TERRAIN_METHOD = "soft"`):** each endpoint is a Gaussian bump (0.8 cell) of its deviation from the
+neutral value (0.5 for percentiles, 0 for differences); the landscape is the neutral value plus the p-norm (p = 3) of
+the high bumps minus the p-norm of the low bumps. A Gaussian average ("average") flattened isolated extremes: only
+60% of endpoints at or above the 90th percentile were drawn in a strong colour (stretched value >= 0.85, 80
+molecules), against 78% for the soft maximum (98% for a hard maximum, which leaves angular ridges).
+**Stretch:** one logistic stretch per mode, fitted on the 2nd to 98th percentile of all 214 maps so maps are
+comparable. Contours every 2.5%, index lines every 10%, bold at 50%. The palette ends in saturated magenta (no
+white) so the highest percentiles are the most vivid (user decision, 2026-11-30).
+**Tiles:** `--tiles` draws irregular (jittered Voronoi, seeded) endpoint tiles as thin outlines; cosmetic only.
 **Output:** molecule maps are PNG only (hundreds of files); the base map and colour keys also get a PDF.
 Border and name placement are indicative, not data. Needs `stylia` (use `gradi`).

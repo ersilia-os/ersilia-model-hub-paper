@@ -8,7 +8,7 @@ are comparable.
 
 Relief follows the molecular-map session: a global soft logistic stretch (fitted once, on the 2nd to
 98th percentile of all smoothed fields, so no plateaus and one contrast for all molecules), a
-multi-hue palette from violet through teal, lime and orange to magenta, white marking the highest
+multi-hue palette from violet through teal, lime and orange to a saturated magenta at the highest
 summits, and a three-direction soft-light hillshade that leaves flat ground at its exact palette
 colour.
 
@@ -19,7 +19,9 @@ import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
 from scipy.ndimage import gaussian_filter
 
-#: Violet -> blue -> teal -> lime -> yellow -> orange -> red -> magenta -> white (highest summits).
+#: Violet -> blue -> teal -> lime -> yellow -> orange -> red -> saturated magenta (highest summits).
+#: The session's palette ended in white; the top is kept vivid so high percentiles read as strong
+#: (user decision, 2026-11-30).
 PALETTE_STOPS = [
     (0.00, "#4B2C99"),
     (0.14, "#2F55D4"),
@@ -30,7 +32,7 @@ PALETTE_STOPS = [
     (0.78, "#F59E2E"),
     (0.88, "#E8472E"),
     (0.95, "#D6249F"),
-    (1.00, "#FFFFFF"),
+    (1.00, "#B3127F"),
 ]
 TERRAIN_CMAP = LinearSegmentedColormap.from_list("terrain_atlas", PALETTE_STOPS, N=512)
 
@@ -62,6 +64,49 @@ def terrain_field(layout, values, grid, res, sigma):
     return gaussian_filter(num, s, mode="constant") / np.maximum(
         gaussian_filter(den, s, mode="constant"), 1e-12
     )
+
+
+def terrain_field_soft(layout, values, grid, res, sigma, p, neutral):
+    """Tail-preserving landscape: a soft maximum of the hills and of the pits around each endpoint.
+
+    A plain Gaussian average flattens isolated extremes: an endpoint at the 100th percentile next
+    to median neighbours shows as only mildly high. Here every endpoint is a Gaussian bump of its
+    deviation from ``neutral``; the landscape is ``neutral`` plus the p-norm of the positive bumps
+    minus the p-norm of the negative ones. At an endpoint's own cell the field is (almost) its value,
+    so high percentiles stay strong; where bumps overlap the p-norm (p = 3) blends them smoothly,
+    unlike a hard maximum, which leaves angular ridges.
+
+    Parameters
+    ----------
+    layout : pandas.DataFrame
+        ``endpoint``, ``row``, ``col``.
+    values : pandas.Series
+        value per endpoint id (NaN = no value, ignored).
+    grid, res : int
+        Grid side and fine-raster pixels per cell.
+    sigma : float
+        Gaussian scale of each bump in cells.
+    p : float
+        Norm exponent; larger is closer to a hard maximum.
+    neutral : float
+        Value shown as flat ground (0.5 for percentiles, 0 for differences from the average).
+    """
+    size = grid * res
+    ax = (np.arange(size) + 0.5) / res
+    pos = np.zeros((size, size))
+    neg = np.zeros((size, size))
+    for e, r, c in zip(layout["endpoint"], layout["row"], layout["col"]):
+        v = values.get(e, np.nan)
+        if not np.isfinite(v) or v == neutral:
+            continue
+        gy = np.exp(-p * (ax - (r + 0.5)) ** 2 / (2 * sigma**2))
+        gx = np.exp(-p * (ax - (c + 0.5)) ** 2 / (2 * sigma**2))
+        bump = abs(v - neutral) ** p * np.outer(gy, gx)
+        if v > neutral:
+            pos += bump
+        else:
+            neg += bump
+    return neutral + pos ** (1.0 / p) - neg ** (1.0 / p)
 
 
 def fit_stretch(samples):

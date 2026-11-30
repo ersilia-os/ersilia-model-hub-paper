@@ -21,6 +21,9 @@ from scipy.ndimage import (
     label,
 )
 
+#: Distance (cells) from a country border to the centre of its category stripe, on each side.
+STRIPE_OFFSET = 0.085
+
 #: Display names for long country names (spaced capitals on the map).
 SHORT_NAMES = {
     "Bacterial permeability and accumulation": "Permeability",
@@ -157,7 +160,12 @@ def build_geography(
                 continue
             paths = _border_paths(lab, a, b, res)
             if paths:
-                borders.append({"kind": kind, "a": int(a), "b": int(b), "paths": paths})
+                border = {"kind": kind, "a": int(a), "b": int(b), "paths": paths}
+                if kind == "country":
+                    border["stripe_a"], border["stripe_b"] = _stripe_paths(
+                        paths, lab, a, b, res
+                    )
+                borders.append(border)
 
     names = _place_names(label_country, label_province, cnames, keys, res)
     return {
@@ -170,6 +178,7 @@ def build_geography(
         "names": names,
         "res": res,
         "grid": grid,
+        "tiles": build_tiles(layout, grid, seed=seed),
     }
 
 
@@ -196,6 +205,99 @@ def _border_paths(lab, a, b, res, min_len=0.35):
         if length >= min_len:
             paths.append(xy.round(3).tolist())
     return paths
+
+
+def build_tiles(layout, grid, seed=42, jitter=0.17):
+    """Irregular (Voronoi) tiles: one per grid cell, centres jittered a little, polygons clipped to the sheet.
+
+    A purely cosmetic alternative to square cells: the endpoint of each cell keeps its cell but is
+    drawn as an irregular tile. Mirroring the centres across the four sides makes every tile a
+    finite polygon that ends exactly on the sheet edge.
+
+    Returns
+    -------
+    dict
+        ``centres`` (one jittered centre per cell, row-major, cell units), ``owner`` (index of the
+        endpoint in ``layout`` that sits in each cell, -1 for an empty cell) and ``polys`` (vertex
+        lists, counter-clockwise, rounded to 2 decimals).
+    """
+    from scipy.spatial import Voronoi
+
+    rng = np.random.default_rng(seed)
+    cells = [(r, c) for r in range(grid) for c in range(grid)]
+    centres = np.array([(c + 0.5, r + 0.5) for r, c in cells]) + rng.normal(
+        0, jitter, (len(cells), 2)
+    )
+    centres = np.clip(centres, 0.08, grid - 0.08)
+    at = {
+        (int(r), int(c)): i
+        for i, (r, c) in enumerate(zip(layout["row"], layout["col"]))
+    }
+    owner = [at.get(cell, -1) for cell in cells]
+    mirrored = [centres]
+    for axis, side in ((0, 0), (0, grid), (1, 0), (1, grid)):
+        m = centres.copy()
+        m[:, axis] = 2 * side - m[:, axis]
+        mirrored.append(m)
+    vor = Voronoi(np.vstack(mirrored))
+    polys = []
+    for i in range(len(cells)):
+        v = vor.vertices[vor.regions[vor.point_region[i]]]
+        order = np.argsort(
+            np.arctan2(v[:, 1] - v[:, 1].mean(), v[:, 0] - v[:, 0].mean())
+        )
+        polys.append(v[order].round(2).tolist())
+    return {"centres": centres.round(3).tolist(), "owner": owner, "polys": polys}
+
+
+def _label_at(lab, xy, res):
+    """Label of the fine raster under cell-unit points ``xy`` (clipped to the raster)."""
+    n = lab.shape[0]
+    ix = np.clip((xy[:, 0] * res).astype(int), 0, n - 1)
+    iy = np.clip((xy[:, 1] * res).astype(int), 0, n - 1)
+    return lab[iy, ix]
+
+
+def _stripe_paths(paths, lab, a, b, res, d=STRIPE_OFFSET, window=9):
+    """Parallel lines at distance ``d`` cells from each border path, split by side.
+
+    Each path is smoothed (moving average, so the pixel stair-steps of the raster do not turn into
+    a jagged offset), then offset along its normal to both sides. A path's two offsets go to
+    ``stripe_a`` or ``stripe_b`` according to which territory they fall in (sampled on the label
+    raster), so a stripe can be coloured with the category of the side it lies in.
+
+    Returns
+    -------
+    tuple of list
+        ``(stripe_a, stripe_b)``: polylines in cell units, one per usable border path.
+    """
+    stripe_a, stripe_b = [], []
+    kernel = np.ones(window) / window
+    for path in paths:
+        xy = np.asarray(path, dtype=float)
+        if len(xy) < window + 2:
+            continue
+        pad = window // 2
+        padded = np.pad(xy, ((pad, pad), (0, 0)), mode="edge")
+        sm = np.stack(
+            [np.convolve(padded[:, k], kernel, mode="valid") for k in (0, 1)], axis=1
+        )
+        tangent = np.gradient(sm, axis=0)
+        norm = np.hypot(tangent[:, 0], tangent[:, 1])
+        normal = (
+            np.stack([-tangent[:, 1], tangent[:, 0]], axis=1)
+            / np.where(norm > 0, norm, 1.0)[:, None]
+        )
+        left, right = sm + d * normal, sm - d * normal
+        sample = slice(None, None, max(1, len(sm) // 8))
+        ll, lr = _label_at(lab, left[sample], res), _label_at(lab, right[sample], res)
+        left_is_a = np.mean(ll == a) + np.mean(lr == b) >= np.mean(ll == b) + np.mean(
+            lr == a
+        )
+        first, second = (left, right) if left_is_a else (right, left)
+        stripe_a.append(first.round(3).tolist())
+        stripe_b.append(second.round(3).tolist())
+    return stripe_a, stripe_b
 
 
 def _place_names(label_country, label_province, cnames, keys, res):

@@ -10,7 +10,7 @@ double neat line with graticule ticks (``src/plots_atlas_terrain.py``).
 Layout: ``ATLAS_MOLECULE_LAYOUT`` from ``src/default.py``. Border noise is seeded with ``RANDOM_SEED``.
 
     python 17_molecule_atlas_map.py && python 18_molecule_atlas_maps.py
-    python 19_atlas_terrain_maps.py [--names Ciprofloxacin ...] [--all] [--mode percentile|relative|both]
+    python 19_atlas_terrain_maps.py [--names Ciprofloxacin ...] [--all] [--mode percentile|relative|both] [--tiles]
 
 Outputs (output/19_atlas_terrain_maps/)
     19_geography.json      border polylines and name placements (cell units), for other renderers
@@ -30,8 +30,21 @@ root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
 from atlas_geography import build_geography  # noqa: E402
-from atlas_terrain import fit_stretch, relief_rgb, stretch, terrain_field  # noqa: E402
-from default import ATLAS_MOLECULE_LAYOUT, ATLAS_TERRAIN_SIGMA, RANDOM_SEED  # noqa: E402
+from atlas_terrain import (  # noqa: E402
+    fit_stretch,
+    relief_rgb,
+    stretch,
+    terrain_field,
+    terrain_field_soft,
+)
+from default import (  # noqa: E402
+    ATLAS_MOLECULE_LAYOUT,
+    ATLAS_TERRAIN_METHOD,
+    ATLAS_TERRAIN_SIGMA,
+    ATLAS_TERRAIN_SOFT_P,
+    ATLAS_TERRAIN_SOFT_SIGMA,
+    RANDOM_SEED,
+)
 from plots_atlas import category_colors  # noqa: E402
 from plots_atlas_terrain import BaseMapPlot, TerrainKeyPlot, TerrainMapPlot  # noqa: E402
 from plotting_utils import merge_figure_cells  # noqa: E402
@@ -60,7 +73,30 @@ parser.add_argument(
 parser.add_argument(
     "--mode", choices=["percentile", "relative", "both"], default="both"
 )
+parser.add_argument(
+    "--tiles",
+    action="store_true",
+    help="Draw the irregular endpoint tiles as thin outlines over the terrain.",
+)
 args = parser.parse_args()
+
+
+NEUTRAL = {"percentile": 0.5, "relative": 0.0}  # value drawn as flat ground, per mode
+
+
+def make_field(layout, values, grid, res, mode):
+    """Landscape of one molecule by ``ATLAS_TERRAIN_METHOD`` (see ``src/atlas_terrain.py``)."""
+    if ATLAS_TERRAIN_METHOD == "soft":
+        return terrain_field_soft(
+            layout,
+            values,
+            grid,
+            res,
+            ATLAS_TERRAIN_SOFT_SIGMA,
+            ATLAS_TERRAIN_SOFT_P,
+            NEUTRAL[mode],
+        )
+    return terrain_field(layout, values, grid, res, ATLAS_TERRAIN_SIGMA)
 
 
 def terrain_maps(layout, geo, grid):
@@ -85,9 +121,7 @@ def terrain_maps(layout, geo, grid):
         # One stretch for all molecules of a mode, fitted on a coarse raster of every molecule.
         pooled = np.concatenate(
             [
-                terrain_field(
-                    layout, vals.loc[k], grid, FIT_RES, ATLAS_TERRAIN_SIGMA
-                ).ravel()
+                make_field(layout, vals.loc[k], grid, FIT_RES, mode).ravel()
                 for k in vals.index
             ]
         )
@@ -95,14 +129,19 @@ def terrain_maps(layout, geo, grid):
         print(f"{mode}: stretch centre {centre:.3f}, scale {scale:.3f}")
         stretches[mode] = {"centre": centre, "scale": scale}
         for key, m in sel.iterrows():
-            field = terrain_field(
-                layout, vals.loc[key], grid, geo["res"], ATLAS_TERRAIN_SIGMA
-            )
+            field = make_field(layout, vals.loc[key], grid, geo["res"], mode)
             t = stretch(field, centre, scale)
             plot = TerrainMapPlot(
-                geo, t, relief_rgb(t, geo["res"]), f"19_terrain_{mode}_{m['chembl_id']}"
+                geo,
+                t,
+                relief_rgb(t, geo["res"]),
+                f"19_terrain_{mode}_{m['chembl_id']}",
+                colors=category_colors(layout),
+                tiles=args.tiles,
             )
-            plot.save(output_dir, pdf=False)  # PNG only: hundreds of maps (user, 2026-11-30)
+            plot.save(
+                output_dir, pdf=False
+            )  # PNG only: hundreds of maps (user, 2026-11-30)
             footprints[plot.name] = list(plot.cells)
         low, high = (
             ("low", "high")
@@ -113,7 +152,19 @@ def terrain_maps(layout, geo, grid):
         keyplot.save(output_dir)
         footprints[keyplot.name] = list(keyplot.cells)
     with open(os.path.join(output_dir, "19_terrain_params.json"), "w") as f:
-        json.dump({"sigma": ATLAS_TERRAIN_SIGMA, "stretch": stretches}, f, indent=1)
+        json.dump(
+            {
+                "method": ATLAS_TERRAIN_METHOD,
+                "sigma": ATLAS_TERRAIN_SOFT_SIGMA
+                if ATLAS_TERRAIN_METHOD == "soft"
+                else ATLAS_TERRAIN_SIGMA,
+                "p": ATLAS_TERRAIN_SOFT_P,
+                "neutral": NEUTRAL,
+                "stretch": stretches,
+            },
+            f,
+            indent=1,
+        )
     return footprints
 
 
@@ -130,7 +181,8 @@ def main():
     )
 
     keep = {
-        k: geo[k] for k in ("countries", "provinces", "borders", "names", "res", "grid")
+        k: geo[k]
+        for k in ("countries", "provinces", "borders", "names", "res", "grid", "tiles")
     }
     # For the interactive page: empty cells, and the province raster at 10 px per cell as one
     # base-36 character per pixel (index into ``provinces``), row by row.
