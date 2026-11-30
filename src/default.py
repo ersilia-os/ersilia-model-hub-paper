@@ -26,7 +26,9 @@ AIRTABLE_VIEW_ID = "viwy0inGR1xv2Tpfe"
 #               since been synced back to Airtable.
 #   2026-10-01  fresh pull (237 models), kept as a reference copy.
 #   2026-11-09  fresh pull; the manual file is retired and the filename is derived from the date again.
-AIRTABLE_SNAPSHOT_DATE = "2026-11-09"
+#   2026-11-30  fresh pull for the clean re-run from scratch (eosvc data/ and output/ emptied, Isaura
+#               updated). Source of truth from here on; older snapshots are kept outside the repo.
+AIRTABLE_SNAPSHOT_DATE = "2026-11-30"
 AIRTABLE_METADATA_FILE = f"airtable_metadata_{AIRTABLE_SNAPSHOT_DATE.replace('-', '')}.csv"
 
 # Status values treated as another status when the snapshot is LOADED (the raw file keeps
@@ -283,10 +285,11 @@ COADD_HITSET_ENDPOINT = "inhib_50"
 # ---------------------------------------------------------------------------
 # Score matrices and their analyses (steps 07-09)
 # ---------------------------------------------------------------------------
-# Annotation-model predictions on the shared reference library, staged by
-# 00_download_data.py as data/processed/<subdir>/{model_id}_{version}.csv. Every file shares the
-# join columns `key` (compound hash) and `input` (SMILES); output columns are model-specific.
-ANNOTATION_PREDS_SUBDIR = "annotation_preds_ref_library"
+# Isaura predictions on the shared reference library, staged by 00_download_data.py as
+# data/processed/<subdir>/{model_id}_{vMajor}.csv: every Ready Annotation model plus
+# EXTRA_ISAURA_MODELS. Every file shares the join columns `key` (compound hash) and `input`
+# (SMILES); output columns are model-specific.
+ISAURA_PREDS_SUBDIR = "isaura_preds_ref_library"
 
 # Rows read per chunk when filtering the large prediction files (one is 15.9 GB / 619 columns).
 CORR_CHUNK_SIZE = 200_000
@@ -313,10 +316,9 @@ ENDPOINT_TYPE_REGEX = r"permea|retain|accumulat|entry|efflux"
 # ---------------------------------------------------------------------------
 # eos1klk (Task=Representation, Subtask=Projection) computes four 2D layouts of the SAME
 # ~1.35M-compound reference library staged by 00_download_data.py — one output column pair
-# ({method}_x, {method}_y) per method. Its Task is not "Annotation", so it is invisible to
-# 00_download_data.py's automatic Section 4 loop and is fetched by an explicit call instead.
+# ({method}_x, {method}_y) per method. Its Task is not "Annotation", so it is listed in
+# EXTRA_ISAURA_MODELS below for 00_download_data.py to fetch.
 PROJECTION_MODEL_ID = "eos1klk"
-PROJECTION_PREDS_SUBDIR = "eos1klk_projection"
 PROJECTION_METHODS = ["pca", "umap", "tsne", "tmap"]
 
 # ---------------------------------------------------------------------------
@@ -326,11 +328,13 @@ PROJECTION_METHODS = ["pca", "umap", "tsne", "tmap"]
 # basic descriptors — molecular weight, cLogP, H-bond donors/acceptors, ring and atom counts —
 # over the same reference library. These are deterministic RDKit-family calculations wrapped in
 # the Datamol API, not predictions, so they carry no training set and no leakage dimension.
-# Like PROJECTION_MODEL_ID above, its Task is not "Annotation", so 00_download_data.py's
-# automatic Section 4 loop never sees it and it is fetched by an explicit call instead. Its
-# predictions are nonetheless filed alongside the annotation models, since step 08 reads them
-# from that one folder.
+# Like PROJECTION_MODEL_ID above, its Task is not "Annotation", so it is listed in
+# EXTRA_ISAURA_MODELS below.
 PHYSCHEM_MODEL_ID = "eos4djh"
+
+# Non-Annotation models whose Isaura predictions the pipeline also needs. 00_download_data.py
+# fetches them together with the Ready Annotation models, version taken from the snapshot.
+EXTRA_ISAURA_MODELS = [PHYSCHEM_MODEL_ID, PROJECTION_MODEL_ID]
 
 # Grid resolution (bins x bins) each projection is reduced to before plotting — a display
 # resolution, not a data filter. 60 keeps a 15-pathogen small-multiples panel (~30x30 mm each)

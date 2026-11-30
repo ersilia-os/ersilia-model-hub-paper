@@ -1,7 +1,7 @@
 """Score-matrix engine — the full-library prediction matrices and the metrics computed on them.
 
 Every annotation model was run on the SAME ~1.35M-compound reference library and staged by
-``00_download_data.py`` as ``data/processed/annotation_preds_ref_library/{model_id}_{version}.csv``,
+``00_download_data.py`` as ``data/processed/isaura_preds_ref_library/{model_id}_{version}.csv``,
 each with join columns ``key`` (compound hash) + ``input`` (SMILES) and model-specific output
 columns. Because every file is aligned on ``key`` this is a clean rectangular matrix — no compound
 alignment needed.

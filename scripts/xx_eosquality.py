@@ -61,7 +61,7 @@ Run this script in the `paper` conda env, which includes eosquality (it needs th
 per-pathogen panel (src/plots_eosquality.py); `--plot-only` redraws it without re-scoring.
 
 Requires:
-    data/processed/annotation_preds_ref_library/{eosid}_v*.csv
+    data/processed/isaura_preds_ref_library/{eosid}_v*.csv
         — Isaura reference-library predictions for the pathogen model
           (staged by 00_download_data.py, Section 4).
     output/11_reference_library_projection/11_top1000_per_pathogen.csv
@@ -103,7 +103,7 @@ from default import RANDOM_SEED  # noqa: E402
 from eval_abx_enrichment import pathogen_phylo_order  # noqa: E402
 from plots_eosquality import save_eosquality_figure  # noqa: E402
 
-REFLIB_DIR = os.path.join(repo_root, "data", "processed", "annotation_preds_ref_library")
+REFLIB_DIR = os.path.join(repo_root, "data", "processed", "isaura_preds_ref_library")
 PATHOGENS_CONFIG_PATH = os.path.join(repo_root, "config", "pathogens_of_interest.csv")
 # Same two config inputs step 12 passes pathogen_phylo_order, so the panel's row order
 # matches the step 10 / 12 matrices.

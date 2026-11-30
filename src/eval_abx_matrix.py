@@ -8,7 +8,7 @@ blocks rather than duplicated here.
 
 Same layout and machinery as the pathogen matrices in :mod:`eval_correlations`: every model was run
 on the SAME ~1.35M-compound reference library, staged by ``00_download_data.py`` as
-``data/processed/annotation_preds_ref_library/{model_id}_{version}.csv`` and aligned on ``key``, so
+``data/processed/isaura_preds_ref_library/{model_id}_{version}.csv`` and aligned on ``key``, so
 the predictions form a clean rectangular matrix with no compound alignment needed.
 
 Which endpoints enter is decided by ONE file: ``config/antibiotic_resemblance.csv``,

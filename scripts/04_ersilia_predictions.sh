@@ -16,7 +16,7 @@
 #
 # Versioning: each output file carries the model's major version in its name,
 # {eosid}_{vMajor}.csv, the same convention as the Isaura files in
-# data/processed/annotation_preds_ref_library. The version is the vX.Y.Z tag that Docker
+# data/processed/isaura_preds_ref_library. The version is the vX.Y.Z tag that Docker
 # Hub's `latest` points to (checked before and after the pull) and must match the
 # major version in the Airtable snapshot (src/airtable_utils.prediction_version), which
 # is what steps 05-06 look up; a mismatch fails that model instead of writing a file

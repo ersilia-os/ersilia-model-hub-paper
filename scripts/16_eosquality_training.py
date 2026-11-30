@@ -53,8 +53,8 @@ root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
 from default import (  # noqa: E402
-    ANNOTATION_PREDS_SUBDIR,
     EQ_TRAINING_QUERY_N,
+    ISAURA_PREDS_SUBDIR,
     RANDOM_SEED,
     TRAINING_DATA_SUBDIR,
 )
@@ -65,7 +65,7 @@ CONSENSUS_COLUMN = (
 
 config_dir = os.path.join(root, "..", "config")
 training_dir = os.path.join(root, "..", "data", "raw", TRAINING_DATA_SUBDIR)
-preds_dir = os.path.join(root, "..", "data", "processed", ANNOTATION_PREDS_SUBDIR)
+preds_dir = os.path.join(root, "..", "data", "processed", ISAURA_PREDS_SUBDIR)
 library_csv = os.path.join(
     root, "..", "data", "raw", "compound_lists", "reference_library_smiles.csv"
 )

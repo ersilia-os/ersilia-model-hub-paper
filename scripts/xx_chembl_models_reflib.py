@@ -49,7 +49,7 @@ module's docstring for why the rest isn't shared.
 Requires:
   data/raw/compound_lists/reference_library_smiles.csv        (staged by 00_download_data.py)
   data/raw/chembl_model_reports/10_reports/10_reports.csv     (staged by 00_download_data.py)
-  data/processed/annotation_preds_ref_library/{eosid}_{version}.csv
+  data/processed/isaura_preds_ref_library/{eosid}_{version}.csv
       — reference-library Isaura predictions for the 15 pathogen models.
         Run 00_download_data.py to fetch (routed through it per this repo's
         data-download convention — Isaura is category 4 there).
@@ -106,7 +106,7 @@ CAM_ROOT = os.path.join(repo_root, "..", "chembl-antimicrobial-models")
 LOCAL_FOLDS_DIR = os.path.join(repo_root, "data", "raw", "chembl_model_reports")
 REPORTS_10_PATH = os.path.join(LOCAL_FOLDS_DIR, "10_reports", "10_reports.csv")
 K_STAR_PATH = os.path.join(CAM_ROOT, "output", "12_drugbank", "12b_k_star.json")
-REFLIB_DIR = os.path.join(repo_root, "data", "processed", "annotation_preds_ref_library")
+REFLIB_DIR = os.path.join(repo_root, "data", "processed", "isaura_preds_ref_library")
 REF_LIBRARY_SMILES_PATH = os.path.join(repo_root, "data", "raw", "compound_lists", "reference_library_smiles.csv")
 PATHOGENS_CONFIG_PATH = os.path.join(repo_root, "config", "pathogens_of_interest.csv")
 

@@ -41,7 +41,7 @@ def eos19mt_classes(sel, model_id=ABX_ENRICHMENT_MODEL_ID, group=GROUP_CODE):
     :func:`eval_abx_matrix.build_abx_named_matrix`), in file/native order.
 
     File order matches the model's own output order — confirmed against
-    ``data/processed/annotation_preds_ref_library/eos19mt_v2.csv``'s header — so this IS "the same
+    ``data/processed/isaura_preds_ref_library/eos19mt_v2.csv``'s header — so this IS "the same
     order as in the eos19mt model", not an editorial re-sort.
     """
     classes = sel[sel["model_id"] == model_id].reset_index(drop=True).copy()

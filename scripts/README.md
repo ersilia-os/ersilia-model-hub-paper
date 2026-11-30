@@ -4,22 +4,65 @@ Numbered scripts run in order. Figure and plotting conventions (sizing, formats,
 layouts) live in [`docs/figure_conventions.md`](../docs/figure_conventions.md).
 
 ## 00_download_data.py
-Stages all input data in four sections: companion repos / eosvc (EU OpenScreen tasks, CoAdd data,
-ChEMBL model reports and curation summaries), public GitHub files (Ersilia reference library,
-DrugBank), Airtable model metadata, and Isaura precalc predictions for Ready annotation models.
-Skip-if-exists, so it is safe to re-run. `--skip-isaura` skips the slow Isaura section; `--eosvc`
-pulls Section 1 from eosvc instead of the companion repos.
-Section 4 also fetches two Representation models explicitly, since the automatic loop is filtered to
-`Task == "Annotation"` and never sees them: `eos1klk` (2D projector, Subtask=Projection) into
-`data/processed/eos1klk_projection/eos1klk_v1.csv`, feeding step 10; and `eos4djh`
-(datamol-basic-descriptors, Subtask=Featurization) into
-`data/processed/annotation_preds_ref_library/eos4djh_v1.csv`, feeding step 08. Both pin the major
-version only (`v1`), matching the loop. **`eos4djh` lands in the annotation folder despite not being an
-annotation model** — the property steps read every property model from that one directory, and the model's real
-Task is recorded on `PHYSCHEM_MODEL_ID` in `src/default.py` rather than in the path.
+Stages all input data in five stages: companion repos (published data in the public eosvc bucket),
+GitHub compound lists (Ersilia reference library, DrugBank), the dated Airtable snapshot, Isaura
+reference-library predictions, and a validation report. Skip-if-exists, so it is safe to re-run.
+`--skip-isaura` stops after the Airtable snapshot.
+**Isaura models:** every Ready Annotation model in the snapshot, plus `EXTRA_ISAURA_MODELS` in
+`src/default.py` (`eos4djh` physicochemical descriptors and `eos1klk` 2D projection, both
+Representation models). All go to one folder, `data/processed/isaura_preds_ref_library/`, as
+`{model_id}_{vMajor}.csv`. The major version always comes from the snapshot
+(`airtable_utils.prediction_version`), never pinned by hand (2026-11-30).
 **Key decision:** ChEMBL model performance metrics are recomputed downstream from the per-fold
 `09_reports`; the staged `10_reports/` CSVs are kept only for fields that cannot be reconstructed
 (quality weights, decision cutoffs, discarded-model reasons).
+**Duplicate SMILES:** the reference library and DrugBank are deduplicated on SMILES when they are
+downloaded.
+
+### Notes on the staged data
+These notes were moved here from the code of `00_download_data.py` on 2026-11-30.
+
+**EU OpenScreen per-assay files are measurement-level.** `02_binarised_assays/` has one row per
+assay well, so a structure registered as two compounds appears twice with the same SMILES. Upstream
+applies its "Active prevails" (max bin) rule only when building `02_merged`, so `load_euos_primary`
+re-applies the same rule on read. If upstream ships a compound-level per-assay output, that step
+becomes a no-op (its log line reports 0 collapses) and can be dropped. The `06_subset_data/` subsets
+are compound-level, which is why the duplicate collapse is needed for the counts to agree.
+
+**Two upstream metadata artefacts in EU OpenScreen**, neither of which affects our numbers. Upstream
+`00_extract_assays.py` carries the ECBD `deprecated` field but never filters on it, so
+`assays_annotated_manual.csv` is not a reliable count source:
+1. EOS300078 (*S. aureus* primary) is listed twice, with 981 and 379 actives. The 981 record was
+   superseded on 2025-02-10. 379 is the live figure and the one we use: both `activity == "active"`
+   and `value >= 70` (the documented cutoff) give 379.
+2. EOS300161 (*E. coli*, non-primary) was deprecated on 2014-11-20 and re-registered as EOS300159
+   (same 3,866 compounds and labels). *E. coli* looks like 6 assays but has 5 live ones.
+
+Labels come from `primary_assays_manual.csv` (saureus = 379), and EOS300161 only reaches `02_merged`
+and the unused `secondary/` subset. Report upstream; do not work around it here.
+
+**Unused EU OpenScreen subsets.** Only `06_subset_data/exclusivity/` (112 KB) is read, by
+`_load_exclusivity_task` in `src/eval_euopenscreen.py`. `secondary/` (2.7 MB) and `abx_similarity/`
+(50 MB) are staged but unused. They are kept on purpose, since dropping a staged input is a data
+decision.
+
+**Scaffold vs random AUROC is not published (2026-11-30).** `chembl-antimicrobial-models` has not
+uploaded `output/09c_scaffold_vs_random/`, so `09c_delta_auroc.csv` (read by step 03) is missing. Its
+inputs (`09_reports/`, `09b_reports/`, `07_datasets/07_datasets_metadata.csv`) are published, so
+running that repo's `scripts/09c_plot_scaffold_vs_random.py` and uploading the folder fixes it.
+
+**Training data for step 16 is placed by hand.** `data/raw/training_data_annotation/` (~590 MB, 114
+model folders, generated 2026-10-05) has no automated source yet. It was downloaded from the shared
+Drive folder `training_data_annotation` and extracted as-is (2026-11-05). **Licence warning:** its
+README lists 14 models with NonCommercial / NoDerivatives terms and 24 with `NOASSERTION`. Do not
+`eosvc upload` this folder to the public bucket (`access.json` marks `data/` as public) until that
+is cleared.
+
+**The eosquality reference library is not fetched here.** It (~2.2 GB) lands in the `~/.eosquality/`
+package cache, like Ersilia models under `~/eos`; `scripts/xx_eosquality.py` fetches it on first
+run. eosquality 0.1.0 has a broken default URL (`.../eosvc-public/eosquality/indices/` instead of
+`.../eosvc-public/eosquality/data/indices/`); set `EOSQUALITY_REFERENCE_BASE_URL` to fix it. Its
+`smiles.csv` is the same as `reference_library_smiles.csv` apart from the `input` → `smiles` header.
 
 ## 01_ersilia_metadata.py
 Analyses the Airtable model metadata (Ready models only, n = 218 on the hand-revised
@@ -1119,7 +1162,7 @@ multi-cutoff CoAdd matrix, cross-organism/specificity, ROC grid and per-submodel
 ## 07_score_matrices.py
 Builds the foundation of the correlation analysis: the full-library prediction matrix cache. All
 annotation models were run by `00_download_data.py` on the same ~1.35M-compound reference library
-(`data/processed/annotation_preds_ref_library/`), aligned on the `key` hash — a clean rectangular
+(`data/processed/isaura_preds_ref_library/`), aligned on the `key` hash — a clean rectangular
 matrix. **Defines the named matrix**, one row per compound and one column per `selected == Yes`
 endpoint (**307** as the config stands, though the built cache is still 300 — see the eos3f8h note
 below), and caches it as `07_score_matrix_full.parquet`. Every downstream step re-derives whatever
@@ -2527,7 +2570,7 @@ toxicity 0/6, class_prediction 0/8, structural_alert 0/7 and physicochemical 0/2
 
 **`eos9ivc` (anti-mtb-seattle) arrived after the step-07 cache was built.** Its predictions were
 missing when the cache was written and were downloaded on 2026-08-06 as
-`annotation_preds_ref_library/eos9ivc_v2.csv` (1,355,109 rows, all 3 columns continuous in [0, 1], 0
+`isaura_preds_ref_library/eos9ivc_v2.csv` (1,355,109 rows, all 3 columns continuous in [0, 1], 0
 missing). It needs no registration beyond this config — *M. tuberculosis* is already in
 `config/pathogens_of_interest.csv`, so its columns name themselves `mtuberculosis__eos9ivc__*`.
 
@@ -2825,7 +2868,7 @@ arbitrary query set against it. First applied to E. coli / `eos5eya` (2026-09-15
 **Full-library fit, no subsampling — forced by the package, not chosen.** `eosquality`
 requires `len(reference) == len(index)` exactly (`quality.py:204-209`) *and* that the
 reference SMILES match the canonical library row-for-row (`quality.py:914-938`). The
-Isaura predictions already staged at `data/processed/annotation_preds_ref_library/{eosid}_v*.csv`
+Isaura predictions already staged at `data/processed/isaura_preds_ref_library/{eosid}_v*.csv`
 satisfy both as-is, so they are passed to `fit` directly, uncopied and unmodified.
 
 **Four scores, not five:** `typicality`, `extremity`, `support`, `consistency`. The fifth,
