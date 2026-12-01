@@ -1,6 +1,6 @@
 """Four-track hub timeline on one shared year axis.
 
-Requires data/raw/github_stats/ (run tools/fetch_github_stats.py first) and
+Requires data/raw/github_stats/ (run 00_download_data.py first) and
 output/01_models_metadata/models_over_time_by_task.csv (run 01_ersilia_metadata.py first).
 
 Numbered 01b because it READS 01's output: the Models track is 01's cumulative series, so this
@@ -8,9 +8,8 @@ step must run after it. The other three tracks are aggregated here from the GitH
 raw CSVs — this script is the merge of the former steps 08 (community aggregation) and 09 (the
 timeline figure), reduced to only what the timeline needs.
 
-EXPLORATORY. Unlike steps 01-07 the GitHub input is not routed through 00_download_data.py — the
-collector is a standalone tool because this figure may not survive review. See the header of
-tools/fetch_github_stats.py.
+The GitHub input is collected by stage 5 of 00_download_data.py (src/github_stats.py), from
+PUBLIC repositories only.
 
 Every GitHub count is a snapshot of a moving target. The snapshot date is read from
 data/raw/github_stats/snapshot.json, printed, and copied into 01b_snapshot.txt beside the figure
