@@ -225,21 +225,15 @@ LICENSE_CLASS = {
     LICENSE_MISSING: LICENSE_MISSING,
 }
 
-# Turquoise = the repo's default/positive hue, so it takes the class a reuser wants; periwinkle for
-# the share-alike obligation; silver for the unknown-terms bucket, per the neutral-hue convention.
-#
-# Non-commercial gets FUCHSIA, the one place in this figure that hue is used. The convention
-# deprioritises it because it reads as emphasis — which is exactly what is needed here: the class holds
-# 4 of 218 models (a 6.6 degree wedge in the donut ring), so a well-behaved hue would simply
-# disappear. Emphasis is also editorially correct, since these are the only licences in the hub that
-# forbid commercial reuse. It was a single model (1.7 degrees) until the 2026-08-14 manual metadata
-# revision added `Non-commercial` x2 and `CC-BY-NC-SA-4.0`; still small enough that the argument for
-# fuchsia holds.
+# Licences in greys (2026-12-01): the darker the grey, the more open the terms, and the lightest for
+# unrecorded terms. Each of the three donuts has its own hue family (biomedical orange, licence grey,
+# architecture purple), none of them used by the Task colours in the neighbouring panels. The pale
+# wedges are small, so the legend is what tells a reader they are there.
 LICENSE_CLASS_COLORS = {
-    "Permissive": _AC.turquoise,
-    "Copyleft": _AC.periwinkle,
-    "Non-commercial": _AC.fuchsia,
-    LICENSE_MISSING: _AC.silver,
+    "Permissive": "0.25",
+    "Copyleft": "0.50",
+    "Non-commercial": "0.68",
+    LICENSE_MISSING: "0.85",
 }
 
 
@@ -258,40 +252,25 @@ LICENSE_CLASS_COLORS = {
 # clears it with room to spare. The full names are the Docker platform identifiers (`linux/amd64`,
 # `linux/arm64`) and belong in a caption if precision matters there.
 ARCH_DISPLAY = {"AMD64,ARM64": "AMD + ARM", "AMD64": "AMD only"}
-# Cobalt / tangerine rather than the turquoise + periwinkle this panel used as a pie: those two are
-# now the licence donut's, and the three donuts are meant to be read side by side, so no hue may mean
-# two different things across them. Both are substantive hues — silver would have cast x86-only as a
-# residual bucket rather than a real build target. Tangerine is used here as a plain categorical hue
-# (as it is for Single Point in script 02), NOT as a warning: a caption must not read it as flagging
-# x86-only builds as a problem.
+# A muted purple (softer than periwinkle, which was too bright for a ring): darker for the dual
+# build, which is what the panel exists to show, and a pale one for x86 only. A tint rather than grey, because x86-only is a real build target and
+# not a residual bucket.
 # Ordered base-capability first, so the ring reads "x86 only, then also ARM" rather than by size —
 # this dict's order is what drives the wedge and legend order.
 ARCH_COLORS = {
-    "AMD only": _AC.tangerine,
-    "AMD + ARM": _AC.cobalt,
+    "AMD only": "#c9c0da",
+    "AMD + ARM": "#7d6b9e",
 }
 
-# Biomedical Area groups: ONE hue (the Annotation crimson, which is what every model in that panel is)
-# differentiated by fill pattern instead of by colour. Solid for the largest group and progressively
-# lighter-inked patterns after it, so the ink ordering matches the size ordering; the catch-all takes
-# the cross-hatch, which reads as "mixed". Patterns are drawn in white over the crimson (matplotlib
-# hatches use the patch edge colour), so every wedge still reads as red at a glance.
-# Repeat counts are the density knob: in matplotlib a repeated hatch character packs the motif tighter,
-# so these are deliberately long. At three or four repeats the ring showed finger-thick stripes and
-# dots the size of the ring's own thickness, which read as damage rather than as a fill. Paired with
-# the thin ``hatch.linewidth`` set in plotting_base.
-#
-# The ink ordering holds EXCEPT for the mirrored pair (2026-08-07). ``Antifungal`` was split out of
-# ``Antimicrobial`` and takes the backslash, mirroring ADMET's forward slash, so the two read as a
-# related pair rather than as a new independent category. Its ink therefore matches ADMET's despite
-# it being the smallest substantive group (3 models vs 29) — a deliberate exception, chosen because
-# every pattern lighter than the dots aliased against the ring edge on a wedge that thin.
-BIOAREA_GROUP_HATCH = {
-    "Antimicrobial": "",
-    "ADMET": "/////////",
-    "Antifungal": "\\\\\\\\\\\\\\\\\\",
-    "Antiviral": ".........",
-    "Other": "xxxxxxxxx",
+# Biomedical Area groups in five orange tones, no textures (2026-12-01), darkest for the largest
+# group and palest for the catch-all. Set explicitly (from the ColorBrewer "Oranges" family, without its
+# brownish dark end): lightening one hue gave steps too close to tell apart.
+BIOAREA_GROUP_COLORS = {
+    "Antimicrobial": "#e6550d",
+    "ADMET": "#fd8d3c",
+    "Antiviral": "#fdae6b",
+    "Antifungal": "#fdcb9b",
+    "Other": "#fee6d1",
 }
 
 
@@ -425,11 +404,18 @@ INK = _AC.black
 TIMELINE_TRACK_ORDER = ["Models", "People", "Commits", "Issues"]
 TIMELINE_HUES = {
     "Models": "cobalt",
-    "People": "turquoise",
-    "Commits": "lime",
-    "Issues": "tangerine",
+    "People": "cobalt",
+    "Commits": "cobalt",
+    "Issues": "cobalt",
 }
-TIMELINE_COLORS = {t: _AC.get(h) for t, h in TIMELINE_HUES.items()}
+# Four shades of blue, light to dark from the top track to the bottom one (2026-12-01). Set
+# explicitly: lightening one hue four times gave steps too close to tell apart.
+TIMELINE_COLORS = {
+    "Models": "#a9d1f3",
+    "People": "#6aaade",
+    "Commits": "#3577bd",
+    "Issues": "#184581",
+}
 
 #: Lighter tint of a track's own hue, for a track carrying more than one nested series. Unused
 #: while every track is a single series, but the mechanism has to exist for the moment one is not:
