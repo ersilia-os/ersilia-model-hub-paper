@@ -48,6 +48,14 @@ DRUGBANK_URL = (
     "sars-cov-2-chemspace/refs/heads/main/data/drugbank_smiles.csv"
 )
 
+# Each model's output-column table (name, type, direction, description of every endpoint), read
+# from its GitHub repo at the exact release tag the Airtable snapshot lists.
+RUN_COLUMNS_URL = (
+    "https://raw.githubusercontent.com/ersilia-os/"
+    "{model_id}/{tag}/model/framework/columns/run_columns.csv"
+)
+RUN_COLUMNS_HEADER = ["name", "type", "direction", "description"]
+
 # Public eosvc bucket, read over HTTPS by 00_download_data.py (Section 1). Each companion repo's
 # published data lives under {EOSVC_PUBLIC_URL}/{repo}/{path-within-repo}.
 EOSVC_PUBLIC_URL = "https://eosvc-public.s3.amazonaws.com"
@@ -293,6 +301,13 @@ COADD_HITSET_ENDPOINT = "inhib_50"
 # (SMILES); output columns are model-specific.
 ISAURA_PREDS_SUBDIR = "isaura_preds_ref_library"
 
+# Endpoint-correlation analysis. Each endpoint of the numeric Annotation and Projection models is
+# cached as one .npy file (reference-library order) under data/processed/<subdir>/. Only
+# endpoints whose run_columns `type` is one of ENDPOINT_NUMERIC_TYPES are used; text endpoints
+# have no numerical correlation.
+ISAURA_ENDPOINT_CACHE_SUBDIR = "isaura_endpoint_cache"
+ENDPOINT_NUMERIC_TYPES = ("float", "integer")
+
 # Rows read per chunk when filtering the large prediction files (one is 15.9 GB / 619 columns).
 CORR_CHUNK_SIZE = 200_000
 
@@ -334,9 +349,27 @@ PROJECTION_METHODS = ["pca", "umap", "tsne", "tmap"]
 # EXTRA_ISAURA_MODELS below.
 PHYSCHEM_MODEL_ID = "eos4djh"
 
+# The other six Ready Projection models of the 2026-11-30 snapshot (Task=Representation, so
+# 00_download_data.py would otherwise skip them). Together with PROJECTION_MODEL_ID they are all
+# seven Projection models; the endpoint-correlation analysis uses their output columns. Listed
+# explicitly, not derived from the snapshot: re-check this list whenever AIRTABLE_SNAPSHOT_DATE
+# is moved.
+OTHER_PROJECTION_MODEL_IDS = [
+    "eos19dk",
+    "eos26a4",
+    "eos2db3",
+    "eos45di",
+    "eos8ub5",
+    "eos9gg2",
+]
+
 # Non-Annotation models whose Isaura predictions the pipeline also needs. 00_download_data.py
 # fetches them together with the Ready Annotation models, version taken from the snapshot.
-EXTRA_ISAURA_MODELS = [PHYSCHEM_MODEL_ID, PROJECTION_MODEL_ID]
+EXTRA_ISAURA_MODELS = [
+    PHYSCHEM_MODEL_ID,
+    PROJECTION_MODEL_ID,
+    *OTHER_PROJECTION_MODEL_IDS,
+]
 
 # Grid resolution (bins x bins) each projection is reduced to before plotting — a display
 # resolution, not a data filter. 60 keeps a 15-pathogen small-multiples panel (~30x30 mm each)
