@@ -20,7 +20,7 @@ The four tracks mix two kinds of quantity, and a caption must say so:
     flows  (commits, issues)             per month  — the height is a rate
 Vertical comparison ACROSS tracks is therefore meaningless. Horizontal comparison is the point.
 
-SCOPE: the three GitHub tracks are scoped to the ~247 repositories that ARE the Model Hub (the
+SCOPE: the three GitHub tracks are scoped to the public repositories that ARE the Model Hub (the
 CLI, the packaging / maintenance / workflow infrastructure, the model template, and one repo per
 model — see repo_set.csv, written by the collector). That is deliberately NOT the whole
 ersilia-os organisation, which also holds websites, grant repos and capstones.
