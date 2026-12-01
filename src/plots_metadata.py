@@ -16,9 +16,9 @@ import matplotlib.patches as mpatches
 import matplotlib.patheffects as patheffects
 import stylia
 
-from plotting_base import BasePlot, CELLS_PER_WIDTH, CELL_MM, pdf_page_mm
+from plotting_base import BasePlot, CELLS_PER_WIDTH, CELL_MM
 from plotting_colors import (TASK_COLORS, SUBTASK_COLORS, SOURCE_TYPE_COLORS, BAR_DEFAULT,
-                             BIOAREA_GROUP_HATCH,
+                             BIOAREA_GROUP_COLORS,
                              ARCH_COLORS, ARCH_DISPLAY, LICENSE_CLASS_COLORS, REFERENCE_LINE,
                              catchall_colors, hue)
 from plotting_utils import (abbrev, box_with_jitter, hbar,
@@ -46,10 +46,22 @@ SMALL_SQUARE = (1.5, 1.5)
 # panels are sized on this one.
 QUARTER_WIDTH = 1.5
 
+# Figure 1 (2026-12-01), saved-page sizes in mm on a 180 mm page. Row 2 is the waffle (c) and the two
+# subtask bar panels (d, e) side by side; row 3 is the three donuts (f) and the technical row (g).
+# Both rows share one height. 1.3 mm is the margin saving adds around a figure.
+FIG1_ROW_HEIGHT_MM = 37.5
+_WAFFLE_WIDTH_MM = 65.9       # same width as the three donuts below it (f)
+_BAR_PANEL_WIDTH_MM = 55.0    # d and e: their outer axes line up with those of the technical row (g)
+_TECH_ROW_WIDTH_MM = 113.4
+_SAVE_PAD_MM = 1.3
+_PLACED_AXES_PAD_MM = 5.08     # same, for an axes placed by hand to fill the figure (0.1 inch a side)
+# The donuts' rings fill their axes, so they use a smaller save margin than matplotlib's 0.1 inch.
+_TIGHT_PAD_IN = 0.03
+
 # Height of the technical box row AND of the Biomedical Area strip, so the two sit in one band.
 # 30 mm: for the box row that is 3 task rows at a ~5.9 mm pitch; for the strip, 5 groups at 3.64 mm
 # (it was 4 groups at 4.55 mm before Antifungal was split out on 2026-08-07).
-_BOX_ROW_HEIGHT_CELLS = 1.0
+_BOX_ROW_HEIGHT_CELLS = (FIG1_ROW_HEIGHT_MM - _SAVE_PAD_MM) / CELL_MM
 
 # Biomedical Area: a 25 mm strip, the narrowest panel in the repo. There is no room for a tick-label
 # gutter (a fixed ~14 mm whatever the width), so the category names go INSIDE the bars and the y axis
@@ -67,13 +79,13 @@ _STRIP_BAR_FRACTION = 0.70
 
 # The three donut panels (licence, architecture, biomedical area) are one family: same width, same
 # ring, same legend-beneath treatment, so they read as a set. 25 mm matches the Biomedical Area strip
-# and puts three of them in 75 mm.
+# and puts three of them in 75 mm. (23 mm each, 69 mm for the set, since 2026-12-01.)
 #
 # The ring is the widest thing in each panel — the legends run 21-23 mm — so the crop width is the
 # ring's own diameter plus a measured tight-bbox pad. NOTE calibrate that pad against a FULL script
 # run, never an isolated one: stylia wipes matplotlib's font cache on import, so the first figure of a
 # process draws with fallback text metrics and measures ~0.6 mm small.
-DONUT_WIDTH_MM = 25.0
+DONUT_WIDTH_MM = 23.0
 _DONUT_CROP_PAD_MM = 1.23
 _DONUT_LEGEND_ROW_MM = 2.5     # per legend entry, measured
 
@@ -83,8 +95,8 @@ _DONUT_LEGEND_ROW_MM = 2.5     # per legend entry, measured
 #: shrinks the axes to fit a legend wider than it, so the two-row architecture key (19.94 mm) squeezed
 #: its ring to 18.18 mm against the other two panels' 19.81 mm — an 8 % difference driven by nothing
 #: but the word "AMD64+ARM64". Must stay at or below the narrowest natural axes width, or the ring
-#: overflows its axes and is clipped. See :meth:`DonutPlot.pin_ring`.
-DONUT_RING_MM = 19.6
+#: overflows its axes and is clipped. See :meth:`DonutPlot._place_ring_axes`.
+DONUT_RING_MM = 18.5
 
 
 def _donut_cells(n_legend_rows):
@@ -242,7 +254,7 @@ class StackedFieldBarPlot(BasePlot):
         # Tick labels always stay — each panel autoscales to its own longest bar, so it needs its own
         # readable numbers. Only the axis TITLE is optional, so a stacked pair says what is being
         # counted once rather than twice.
-        self.label(xlabel="Number of models" if show_xlabel else "", ylabel=" ", title=name)
+        self.label(xlabel="Number of models" if show_xlabel else "", ylabel="", title=name)
         self.n_bars = len(table)
         self.show_xlabel = show_xlabel
         self.bar_mm = self.pitch_mm = self.axes_h_mm = self.fig_h_mm = None
@@ -578,6 +590,8 @@ class DonutPlot(BasePlot):
         # state a model count that does not exist. Pass the distinct count; the discrepancy against the
         # legend rows is real and belongs in the caption, not hidden by quietly showing the sum.
         self.total = int(values.sum() if total is None else total)
+        if ax is None:
+            self._place_ring_axes()
         _donut(self.ax, labels, values, colors, center_value=self.total, hatches=hatches)
         # Legend rows are in wedge order, so scanning the key top-to-bottom walks the ring clockwise
         # from 12 o'clock, and they carry the count — the number the ring cannot show.
@@ -589,7 +603,7 @@ class DonutPlot(BasePlot):
         # divide by, so the panel would have been saying the same thing three ways.
         rows = [f"{l} {int(v)}" for l, v in zip(labels, values)]
         # Handle spacing is tighter than the repo default: the legend has to stay narrower than the
-        # ring (see pin_ring), and at 25 mm the architecture key had no room to spare.
+        # ring (see _place_ring_axes), and at 25 mm the architecture key had no room to spare.
         self.legend({r: c for r, c in zip(rows, colors)},
                     hatches=({r: h for r, h in zip(rows, hatches)} if hatches else None),
                     ncol=1, loc="upper center", bbox_to_anchor=(0.5, -0.02),
@@ -599,32 +613,24 @@ class DonutPlot(BasePlot):
         # axis whose labels are never set — so this call is what clears them, not decoration.
         self.label(xlabel="", ylabel="")
 
-    def pin_ring(self):
-        """Force the ring to render at exactly ``DONUT_RING_MM`` across. Call BEFORE ``save``.
+    def save(self, output_dir):
+        with matplotlib.rc_context({"savefig.pad_inches": _TIGHT_PAD_IN}):
+            super().save(output_dir)
 
-        Without this the ring's size is decided by ``tight_layout``, which shrinks the axes to fit a
-        legend wider than it — so a panel's ring shrank or grew according to the length of its longest
-        label, and the three donuts came out visibly different sizes. Pinning makes the family strictly
-        uniform, and because a pie axis draws no frame it also makes the panels' crop widths uniform:
-        the crop is then ring + savefig pad in every case.
+    def _place_ring_axes(self):
+        """Swap the stylia axes for a square one at a fixed position at the top of the figure.
 
-        The ring is drawn at radius 1 and the *limits* are scaled instead of the radius, so the wedge
-        geometry, the hatching and the hole all scale together. Runs after ``tight_layout`` for the
-        same reason the bar-label placement does: it needs the axes' final size in millimetres.
-        Sets ``self.axes_mm`` (the natural axes width, i.e. the headroom this panel had).
+        With the default subplot, ``tight_layout`` shrinks the axes to fit a legend wider than it, so
+        the ring's size and height followed the length of the longest label and the three donuts did
+        not line up. An ``add_axes`` axes is left alone by ``tight_layout``: every ring is
+        ``DONUT_RING_MM`` across and the same distance below the top of its panel, so panels placed
+        with their tops aligned have their rings aligned.
         """
-        import matplotlib.pyplot as plt
-
-        plt.figure(self.fig.number)
-        plt.tight_layout()
-        self.fig.canvas.draw()
-        self.axes_mm = self.ax.get_window_extent().width / self.fig.dpi * 25.4
-        # A radius-1 circle spans 2 data units; over an axes `axes_mm` wide with limits +/-lim it
-        # renders at axes_mm / lim across, so lim = axes_mm / target.
-        lim = self.axes_mm / DONUT_RING_MM
-        self.ax.set_xlim(-lim, lim)
-        self.ax.set_ylim(-lim, lim)
-        return self.axes_mm
+        width_mm, height_mm = (v * 25.4 for v in self.fig.get_size_inches())
+        side = DONUT_RING_MM * 1.02          # _donut sets the limits to +/-1.02 for a radius-1 ring
+        self.fig.delaxes(self.ax)
+        self.ax = self.fig.add_axes([(width_mm - side) / 2 / width_mm, 1 - side / height_mm,
+                                     side / width_mm, side / height_mm])
 
 
 class LicenseClassDonutPlot(DonutPlot):
@@ -671,10 +677,7 @@ class ArchitectureDonutPlot(DonutPlot):
     among 2026 ones, so the headline share is accumulated stock rather than current build practice, and
     the incorporation-date range of the source metadata belongs in any caption.
 
-    Colours are cobalt / tangerine rather than the turquoise + periwinkle this panel used as a pie:
-    those two now belong to the licence donut beside it, and no hue may mean two different things
-    across a set read together. See ``ARCH_COLORS`` — tangerine is a plain categorical hue here, not a
-    warning about x86-only builds.
+    Colours are two strengths of purple (see ``ARCH_COLORS``).
 
     Parameters
     ----------
@@ -692,22 +695,10 @@ class ArchitectureDonutPlot(DonutPlot):
 
 
 class BiomedicalAreaDonutPlot(DonutPlot):
-    """Biomedical Area groups as a donut — **one hue, five fill patterns**.
+    """Biomedical Area groups as a donut, in orange tones (``BIOAREA_GROUP_COLORS``).
 
-    The alternative to the `biomedical_area` bar strip on the same five groups and the same 95 Activity
+    The alternative to the `biomedical_area` bar strip on the same five groups and the same Activity
     prediction models; both are rendered and one is picked at layout time.
-
-    Every wedge is the Annotation crimson, because every model in this panel *is* an Annotation model —
-    colour would be encoding nothing. The categories are separated by **pattern** instead
-    (``BIOAREA_GROUP_HATCH``): solid for the largest group, then progressively lighter-inked patterns,
-    so the ink ordering matches the size ordering, with the cross-hatch on the catch-all where it reads
-    as "mixed". Patterns are white over the crimson, so a wedge still registers as red at a glance.
-    ``Antifungal`` is the one exception to the ink ordering — it mirrors ADMET's stroke to read as a
-    pair, since it was split out of ``Antimicrobial`` on 2026-08-07.
-
-    That makes this the one panel in the set whose key is **not** redundant with a colour a reader
-    could name: the legend swatches carry the patterns, so it cannot describe a mark the ring does not
-    draw.
 
     Parameters
     ----------
@@ -717,8 +708,7 @@ class BiomedicalAreaDonutPlot(DonutPlot):
     def __init__(self, ax=None, counts=None, cells=None):
         labels = counts["value"].tolist()
         DonutPlot.__init__(self, labels, counts["count"].to_numpy(dtype=float),
-                           [TASK_COLORS["Annotation"]] * len(labels),
-                           hatches=[BIOAREA_GROUP_HATCH.get(l, "") for l in labels],
+                           [BIOAREA_GROUP_COLORS[l] for l in labels],
                            # Distinct models, set by the script — NOT the wedge sum, which is 98
                            # because three models carry areas in two different groups.
                            total=counts.attrs.get("n_models"),
@@ -779,10 +769,12 @@ class TaskSubtaskWafflePlot(BasePlot):
         "Similarity search": "Similarity",
     }
 
-    _COLS = 16
+    _COLS = 25        # 244 models in 10 rows: fits the row-2 height at the width of the donuts below
     _PAD = 0.16       # white gap between squares, in square-widths
 
-    def __init__(self, ax=None, sub=None, cols=None, cells=(QUARTER_WIDTH, QUARTER_WIDTH)):
+    def __init__(self, ax=None, sub=None, cols=None,
+                 cells=((FIG1_ROW_HEIGHT_MM - _SAVE_PAD_MM) / CELL_MM,
+                        (_WAFFLE_WIDTH_MM - _PLACED_AXES_PAD_MM) / CELL_MM)):
         BasePlot.__init__(self, ax=ax, cells=cells)
         self.name = "task_subtask_waffle"
         ax = self.ax
@@ -793,6 +785,15 @@ class TaskSubtaskWafflePlot(BasePlot):
             units.extend([v] * int(c))
         rows = math.ceil(len(units) / cols)
         self.blank = rows * cols - len(units)
+
+        # Grid axes placed by hand at the full figure width. With the default subplot, the square
+        # aspect and tight_layout settled differently on each save, so the PNG and the PDF of this
+        # panel came out several mm apart.
+        if self.fig.axes == [ax]:
+            fig_w, fig_h = (v * 25.4 for v in self.fig.get_size_inches())
+            grid_h = fig_w * (rows + 0.3) / (cols + 0.3)      # same margins as the limits below
+            self.fig.delaxes(ax)
+            ax = self.ax = self.fig.add_axes([0, 1 - grid_h / fig_h, 1, grid_h / fig_h])
 
         for i, v in enumerate(units):
             r, c = divmod(i, cols)
@@ -816,7 +817,7 @@ class TaskSubtaskWafflePlot(BasePlot):
         # grid's own left edge above it. Aligning both to x=0 lets the key read as part of the panel.
         self.legend({f"{self._LEGEND_ABBREV.get(v, v)} ({int(c)})": SUBTASK_COLORS[v]
                      for v, c in zip(sub["value"], sub["count"])},
-                    ncol=2, loc="upper left", bbox_to_anchor=(0.0, 0.0),
+                    ncol=3, loc="upper left", bbox_to_anchor=(0.0, 0.0),
                     handlelength=1.1, handletextpad=0.5, labelspacing=0.35,
                     columnspacing=1.0, borderpad=0.1)
         self.label(title="Tasks & subtasks")
@@ -1343,7 +1344,7 @@ def _stack_thickness(n_top, n_bot):
 
 #: The horizontal box row occupies 4/6 of the page width. Its height is declared at the top of this
 #: module (``_BOX_ROW_HEIGHT_CELLS``) because the Biomedical Area strip shares it.
-_BOX_ROW_WIDTH_CELLS = 4          # 4/6 of the page width = 120 mm for the whole row
+_BOX_ROW_WIDTH_CELLS = _TECH_ROW_WIDTH_MM / CELL_MM
 
 # Measured WIDTH furniture for a horizontal TaskMetricBoxPlot (mm), the counterpart of the height
 # constants above: the task tick-label column costs 14.2 mm, and it is fixed in points, so it does not
@@ -1426,8 +1427,7 @@ def save_metadata_figures(counts, df, pathogens_path, training_sizes_path, outpu
         # cells, which the script prints. Quarter width (create_figure width=0.25 = 45.0 mm), with
         # the two stacked subtask panels sized to sit beside it in the other half of the same
         # 90 mm block — see _stack_cells.
-        TaskSubtaskWafflePlot(sub=counts["Subtask"],
-                              cells=(QUARTER_WIDTH, QUARTER_WIDTH)),
+        TaskSubtaskWafflePlot(sub=counts["Subtask"]),
         # Biomedical Area: a 25 mm strip with the group names centred inside the bars and no y axis,
         # the same height as the technical box row so the two form one band. One flat FULL-STRENGTH
         # crimson rather than `catchall_colors`: every bar here is Annotation / Activity prediction,
@@ -1469,7 +1469,7 @@ def save_metadata_figures(counts, df, pathogens_path, training_sizes_path, outpu
     # and footprint, so it drops into the row unchanged.
     box_row = [
         (TaskMetricBoxPlot, RUNTIME_COLUMN, f"runtime_{RUNTIME_BATCH}",
-         f"Runtime for {RUNTIME_BATCH:,} molecules (s)"),
+         f"Runtime, {RUNTIME_BATCH:,} molecules (s)"),
         (TaskMetricBoxPlot, "Image Size", "image_size", "Docker image size (MB)"),
         (TaskOutputDimensionCirclesPlot, "Output Dimension", "output_dimension",
          "Output dimension"),
@@ -1481,51 +1481,21 @@ def save_metadata_figures(counts, df, pathogens_path, training_sizes_path, outpu
                          show_y=name == box_row[0][2], cells=cells))
 
     # Stacked variants: one bar per field value, segmented by subtask, so a single panel carries the
-    # joint distribution. No legend — `task_subtask` and the waffle are the shared subtask key.
-    #
-    # The two named in _SUBTASK_STACK_ORDER are drawn as one vertical unit, SOLVED by _stack_cells
-    # from the crop budget (_SUBTASK_STACK_WIDTH_MM x _SUBTASK_STACK_HEIGHT_MM) so the pair fills the
-    # space it is allotted and both panels draw bars of the same thickness. Each keeps its OWN
-    # autoscaled count axis and its own tick labels; only the UPPER panel's axis TITLE is dropped, so
-    # the unit says "Number of models" once, beneath the block.
-    #
-    # Footprints are what we ask for; crops are what gets written. measure_geometry() reports the
-    # real crop and the real bar thickness for each panel below, so neither the budget nor the
-    # equal-thickness claim rests on the constants alone.
-    unit = [f for f in _SUBTASK_STACK_ORDER if f in cross_tabs]
-    stack_cells = {}
-    if len(unit) == 2:
-        n_bars = [len(cross_tabs[f]) for f in unit]
-        top, bot = _stack_cells(*n_bars)
-        stack_cells = {unit[0]: top, unit[1]: bot}
-        want = dict(zip(unit, _stack_thickness(*n_bars)))
-        print(f"\n[subtask stack] target page {_SUBTASK_STACK_WIDTH_MM:g} mm wide x "
-              f"{_SUBTASK_STACK_HEIGHT_MM:g} mm for the pair; declared "
-              + ", ".join(f"{f} {stack_cells[f][1] * CELL_MM:.2f} x "
-                          f"{stack_cells[f][0] * CELL_MM:.2f} mm" for f in unit)
-              + f"; axes autoscaled per panel, xlabel only on {unit[1]}")
-        print(f"{'':16s}predicted bar thickness "
-              + ", ".join(f"{f} {want[f]:.2f} mm ({n} bars)" for f, n in zip(unit, n_bars)))
-
+    # joint distribution. No legend — the waffle beside them is the subtask key. Side by side in row 2
+    # of Figure 1, so each keeps its own axis title.
     for field, table in cross_tabs.items():
         plots.append(StackedFieldBarPlot(
             table=table, colors=SUBTASK_COLORS, legend_kw=None,
-            cells=stack_cells.get(field, (1, 2)),
-            show_xlabel=field != unit[0] if len(unit) == 2 else True,
+            cells=((FIG1_ROW_HEIGHT_MM - _SAVE_PAD_MM) / CELL_MM,
+                   (_BAR_PANEL_WIDTH_MM - _SAVE_PAD_MM) / CELL_MM),
             name=f"{field.lower().replace(' ', '_')}_by_subtask"))
 
     footprints = {}
-    measured_stacks = {}
     for p in plots:
         if isinstance(p, _HorizontalTaskPanel):
             p.measure_fit()          # must happen before save() closes the figure
         if isinstance(p, FieldBarPlot) and p.label_texts:
             p.measure_labels()       # likewise
-        if isinstance(p, DonutPlot):
-            p.pin_ring()             # likewise: needs the laid-out axes, before save closes it
-        if isinstance(p, StackedFieldBarPlot):
-            p.measure_geometry()     # likewise
-            measured_stacks[p.name] = p
         p.save(output_dir)
         footprints[p.name] = list(p.cells)
         if isinstance(p, FieldBarPlot) and p.label_texts:
@@ -1557,51 +1527,9 @@ def save_metadata_figures(counts, df, pathogens_path, training_sizes_path, outpu
             print(f"{'':{len(p.name) + 3}}axes {p.axes_mm:.2f} mm wide vs xlabel {p.xlabel_mm:.2f} mm"
                   + ("" if fits else "  <-- xlabel OVERHANGS: it now sets the crop width, so the "
                                      "box row no longer sums to its budget. Shorten it."))
-        if isinstance(p, DonutPlot):
-            fits = p.axes_mm >= DONUT_RING_MM
-            print(f"\n[{p.name}] ring pinned to {DONUT_RING_MM:g} mm; this panel's axes had "
-                  f"{p.axes_mm:.2f} mm"
-                  + ("" if fits else f"  <-- AXES NARROWER THAN THE RING: its legend is squeezing the "
-                                     f"axes, so the ring is being clipped. Shorten the longest label."))
         if isinstance(p, ArchitectureDonutPlot):
             print(f"{'':{len(p.name) + 3}}{p.counts} — snapshot, not a trend "
                   f"(45% dual-arch among 2021 models vs 77% among 2026)")
-
-    # What the pair ACTUALLY came out as. Both checks matter and neither is visible from the
-    # footprints: the crop is the space the panels take on the page, and the bar thickness is whether
-    # the two still read as one unit. A drift in either means the measured furniture constants above
-    # have gone stale.
-    if len(unit) == 2:
-        panels = [measured_stacks.get(f"{f.lower().replace(' ', '_')}_by_subtask") for f in unit]
-        if all(panels):
-            pages = [pdf_page_mm(os.path.join(output_dir, "pdf", p.name + ".pdf")) for p in panels]
-            page_h = sum(h for _, h in pages)
-            page_w = max(w for w, _ in pages)
-            print(f"\n[subtask stack] saved page "
-                  + ", ".join(f"{p.name} {w:.2f} x {h:.2f} mm"
-                              for p, (w, h) in zip(panels, pages))
-                  + f"; pair {page_w:.2f} x {page_h:.2f} mm vs budget "
-                  f"{_SUBTASK_STACK_WIDTH_MM:g} x {_SUBTASK_STACK_HEIGHT_MM:g}")
-            for what, got, want, const in (("width", page_w, _SUBTASK_STACK_WIDTH_MM, "_PAGE_PAD_W_MM"),
-                                           ("height", page_h, _SUBTASK_STACK_HEIGHT_MM, "_PAGE_PAD_MM")):
-                if got > want + 0.1:
-                    print(f"{'':16s}<-- OVER BUDGET on {what} by {got - want:.2f} mm: raise "
-                          f"{const} and re-run")
-            # The band is the figure height the axes did NOT get. The solver divides the budget by
-            # these two bands, so a drift here is exactly what makes the bars unequal.
-            print(f"{'':16s}axes band measured "
-                  + ", ".join(f"{p.name.split('_by_')[0]} {p.fig_h_mm - p.axes_h_mm:.4f} mm"
-                              for p in panels)
-                  + f" vs constants "
-                  + " / ".join(f"{_AXES_BAND_MM[p.show_xlabel]:.4f}" for p in panels))
-            bars = [p.bar_mm for p in panels]
-            ratio = max(bars) / min(bars)
-            print(f"{'':16s}measured bar thickness "
-                  + ", ".join(f"{p.name.split('_by_')[0]} {p.bar_mm:.3f} mm "
-                              f"(pitch {p.pitch_mm:.2f}, {p.n_bars} bars)" for p in panels)
-                  + (f" — EQUAL to {(ratio - 1) * 100:.1f}%" if ratio < 1.01 else
-                     f"  <-- UNEQUAL by {(ratio - 1) * 100:.1f}%: re-calibrate _AXES_BAND_MM from "
-                     f"the line above, which is what the solver splits the budget by"))
 
     with open(os.path.join(output_dir, "figure_cells.json"), "w") as f:
         json.dump(footprints, f, indent=2)
