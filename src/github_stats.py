@@ -103,7 +103,7 @@ def _public_repos() -> dict:
 
 
 def _fetch_participation(path: str, public: dict) -> None:
-    """One row per (author, kind, date, repo) of issues and pull requests in public repos."""
+    """One row per issue or pull request in public repos."""
     print("  organisation-wide issues and pull requests (quarterly sweep)...")
     rows = []
     for year in range(FIRST_YEAR, date.today().year + 1):
@@ -125,13 +125,15 @@ def _fetch_participation(path: str, public: dict) -> None:
                         if repo.split("/")[-1] not in public:
                             continue
                         rows.append({"login": user["login"], "kind": kind,
-                                     "created_at": item["created_at"][:10], "repo": repo})
+                                     "created_at": item["created_at"][:10], "repo": repo,
+                                     "number": item["number"]})
             print(f"    {window}: {len(rows)} cumulative")
     frame = pd.DataFrame(rows)
-    unique = frame.drop_duplicates()
-    print(f"    {len(frame) - len(unique)} rows with the same author, kind, date and repo "
-          "collapsed into one")
-    _write(path, unique.sort_values("created_at"))
+    # Keyed on the number, so only a result returned twice is removed: several issues by one author
+    # in one repo on one day are all counted.
+    unique = frame.drop_duplicates(["repo", "number"])
+    print(f"    {len(frame) - len(unique)} results returned twice, removed")
+    _write(path, unique.sort_values(["created_at", "repo", "number"]))
 
 
 def _fetch_repo_set(path: str, public: dict) -> None:
