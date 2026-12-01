@@ -251,17 +251,17 @@ def run_coadd_exclusivity(pred_dir, coadd_root, config, train_cache):
     return records
 
 
-def run_all(pred_dir, coadd_root, models_root, config_path, output_dir):
+def run_all(pred_dir, coadd_root, datasets_dir, config_path, output_dir):
     """Run the CoAdd analyses and write the summary CSVs into ``output_dir``.
 
     A thin orchestrator, mirroring ``eval_euopenscreen.run_all``. Returns a dict of the written
     DataFrames.
     """
     config = pd.read_csv(config_path)  # columns: pathogen, code, eosid
-    train_cache = {code: training_inchikeys(models_root, code) for code in config["code"]}
+    train_cache = {code: training_inchikeys(datasets_dir, code) for code in config["code"]}
     if all(v is None for v in train_cache.values()):
         print("[leakage] no training sets found under "
-              f"{os.path.join(models_root, 'output', '07_datasets')} — reporting RAW only")
+              f"{datasets_dir} — reporting RAW only (run 00_download_data.py)")
 
     print("[CoAdd] evaluating own-strain AUROC (inhib_50 + mic_10) ...")
     coadd_df = pd.DataFrame(run_coadd(pred_dir, coadd_root, config, train_cache))

@@ -27,6 +27,7 @@ Outputs
     data/raw/euopenscreen_data/            EU OpenScreen merged data, binarised assays, subsets
     data/raw/coadd_data/                   CoAdd binarised tasks and screening-library SMILES
     data/raw/chembl_model_reports/         ChEMBL model per-fold reports and summaries
+    data/raw/chembl_model_datasets/        ChEMBL model training sets (steps 05-06 leakage filter)
     data/raw/chembl_curation/              ChEMBL curation summaries
     data/raw/lazyqsar_benchmark/           LazyQSAR benchmark results
     data/raw/compound_lists/               reference library and DrugBank SMILES
@@ -153,6 +154,15 @@ COMPANION_SOURCES = [
         "repo": "chembl-antimicrobial-models",
         "src_dir": "output/10_reports",
         "dst_dir": os.path.join(chembl_reports_dir, "10_reports"),
+        "include": lambda f: f.endswith(".csv"),
+    },
+    # Training InChIKeys for the leakage (dedup) filter of steps 05-06. CSVs only (skips the PNG).
+    {
+        "description": "ChEMBL models — training datasets",
+        "repo": "chembl-antimicrobial-models",
+        "src_dir": "output/07_datasets",
+        "dst_dir": os.path.join(raw_dir, "chembl_model_datasets"),
+        "recursive": True,
         "include": lambda f: f.endswith(".csv"),
     },
     {
