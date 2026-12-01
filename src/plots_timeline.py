@@ -40,7 +40,7 @@ from plotting_colors import (REFERENCE_LINE, TIMELINE_COLORS, TIMELINE_FILL_ALPH
                              TIMELINE_HUES, TIMELINE_SECONDARY_LIGHTEN, hue)
 from plotting_utils import LEGEND_KW
 
-#: Half page width, four very thin tracks: 90 x 29.4 mm nominal, which crops to about 32.5 mm tall —
+#: Half page width, four tracks: 87.6 x 41.9 mm nominal, which saves at about 90 x 45 mm —
 #: the size actually placed on the page, and the number that was tuned. The nominal figure is
 #: smaller than the crop because the outermost tick labels sit outside the axes rectangle; picking
 #: `rows` from the nominal height would miss the target by ~10%.
@@ -48,7 +48,7 @@ from plotting_utils import LEGEND_KW
 #: Each track gets ~4.4 mm of drawing height. Everything below (the inter-track gap, which ticks get
 #: labels, hand-placed axes) is a consequence of that budget. The script prints the measured
 #: per-track height on every run so the margin stays checkable rather than assumed.
-TIMELINE_CELLS = (0.98, 3)
+TIMELINE_CELLS = (1.397, 2.92)  # saves at 90 x 45 mm: 1.2 x the height of the other Figure 1 rows
 
 #: One year tick per year. The 45 mm community panels need ``YearLocator(2)`` because six labels
 #: collide at that width; at 90 mm all of them still fit.
@@ -59,7 +59,7 @@ _YEAR_TICK_STEP = 1
 #: The floor is therefore one tick-label height; this is that, measured (see ``_place_axes``), plus
 #: a little air. Every mm here comes straight out of the tracks, so it is kept as small as the
 #: labels allow rather than set by eye.
-_TRACK_GAP = 0.06
+_TRACK_GAP = 0.042
 
 #: Axes rectangle in figure coordinates. The tracks are placed by hand inside it (see
 #: ``_place_axes``).
@@ -70,8 +70,8 @@ _TRACK_GAP = 0.06
 #: clips a label.
 _MARGIN_LEFT = 0.21
 _MARGIN_RIGHT = 0.99
-_MARGIN_BOTTOM = 0.20
-_MARGIN_TOP = 0.98
+_MARGIN_BOTTOM = 0.14
+_MARGIN_TOP = 0.986
 
 #: Bins handed to ``MaxNLocator`` purely to pick a ROUND top value — 160 rather than 215, 1,000
 #: rather than 1,366. Only the first and last of the positions it returns survive
