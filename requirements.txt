@@ -2,7 +2,7 @@ eosvc==1.2.0
 isaura==2.4.1
 git+https://github.com/ersilia-os/eosframes.git@v1.1.0
 pandas==2.3.0
-numpy==2.5.1
+numpy==2.4.6
 stylia==1.0.1
 matplotlib==3.11.1
 requests==2.32.5
