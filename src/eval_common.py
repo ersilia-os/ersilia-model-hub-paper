@@ -62,14 +62,16 @@ def load_predictions(pred_dir, library, eosid, score_col=SCORE_COL):
     return df.rename(columns={"input": "smiles", use: "score"})[["smiles", "score"]]
 
 
-def training_inchikeys(models_root, code):
-    """Union of training InChIKeys for a pathogen from the ChEMBL models repo.
+def training_inchikeys(datasets_dir, code):
+    """Union of training InChIKeys for a pathogen from the ChEMBL models' training sets.
 
-    Reads ``output/07_datasets/{code}/*.csv`` (columns inchikey, smiles, bin). Returns a
-    set, or None (logged once) when the training repo/path is absent — in which case
-    de-duplication becomes a no-op and only ``raw`` metrics are reported.
+    Reads ``{datasets_dir}/{code}/*.csv`` (columns inchikey, smiles, bin): the
+    ``output/07_datasets/`` folder of ``chembl-antimicrobial-models``, staged by
+    ``00_download_data.py`` into ``data/raw/chembl_model_datasets/``. Returns a set, or None
+    when the folder is absent — in which case de-duplication becomes a no-op and only ``raw``
+    metrics are reported.
     """
-    dpath = os.path.join(models_root, "output", "07_datasets", code)
+    dpath = os.path.join(datasets_dir, code)
     if not os.path.isdir(dpath):
         return None
     keys = set()

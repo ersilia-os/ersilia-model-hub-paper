@@ -13,8 +13,8 @@ strain at the two headline cutoffs:
   - Leakage report: overlap between each model's ChEMBL training set and its CoAdd eval strain.
 
 Every metric is reported both ``raw`` and InChIKey-``dedup`` (leakage-filtered against the ChEMBL
-training sets). The CoAdd model eos3dys is NOT evaluated here — it is validated the other way
-round (on EU OpenScreen) in step 05's ``eos3dys_validation/``. Missing step-04 model files are
+training sets). The CoAdd model eos3dys is NOT evaluated here: scoring it on CoAdd labels
+would be in-sample. Missing step-04 model files are
 skipped with a logged message, so the step runs on partial data and re-runs cleanly once step 04
 finishes. The richer multi-strain / multi-cutoff CoAdd matrix is deferred to a later version.
 
@@ -36,12 +36,12 @@ sys.path.append(os.path.join(root, "..", "src"))
 from eval_coadd import run_all  # noqa: E402
 from plots_coadd import save_coadd_figures  # noqa: E402
 
-# Predictions from step 04 (eosvc-tracked, read locally).
+# Predictions from step 04: `eosvc download --path output/04_ersilia_predictions` (not fetched by 00).
 pred_dir = os.path.join(root, "..", "output", "04_ersilia_predictions")
 # CoAdd ground-truth labels staged by 00_download_data.py.
 coadd_root = os.path.join(root, "..", "data", "raw", "coadd_data")
-# Sibling ChEMBL models repo (leakage/dedup training sets; degrades gracefully if absent).
-models_root = os.path.join(root, "..", "..", "chembl-antimicrobial-models")
+# ChEMBL training sets of the pathogen models (for the leakage/dedup filter), staged by 00.
+datasets_dir = os.path.join(root, "..", "data", "raw", "chembl_model_datasets")
 config_path = os.path.join(root, "..", "config", "pathogens_of_interest.csv")
 output_dir = os.path.join(root, "..", "output", "06_coadd_validation")
 os.makedirs(output_dir, exist_ok=True)
@@ -49,7 +49,7 @@ os.makedirs(output_dir, exist_ok=True)
 run_all(
     pred_dir=pred_dir,
     coadd_root=coadd_root,
-    models_root=models_root,
+    datasets_dir=datasets_dir,
     config_path=config_path,
     output_dir=output_dir,
 )

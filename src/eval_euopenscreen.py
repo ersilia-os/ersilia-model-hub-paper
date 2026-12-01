@@ -561,7 +561,7 @@ def run_hit_promiscuity(euos_root, config):
     return dist_rows, hit_rows
 
 
-def shared_training_inchikeys(models_root):
+def shared_training_inchikeys(datasets_dir):
     """Union of the 7 shared-organism models' ChEMBL training InChIKeys, or None if unavailable.
 
     The leakage filter for the multi-model analyses (summed/max consensus, own-model rank). Those
@@ -572,7 +572,7 @@ def shared_training_inchikeys(models_root):
     """
     keys = set()
     for code in SHARED_ORGANISMS:
-        k = training_inchikeys(models_root, code)
+        k = training_inchikeys(datasets_dir, code)
         if k:
             keys.update(k)
     if not keys:
@@ -1007,14 +1007,13 @@ def _filter_set(df, set_name, fname):
     return sub
 
 
-def run_all(pred_dir, euos_root, models_root, config_path, output_dir):
+def run_all(pred_dir, euos_root, datasets_dir, config_path, output_dir):
     """Run the EU OpenScreen analyses and write the summary CSVs into ``output_dir``.
 
     Outputs are split three ways so the leakage status of every number is unambiguous: the FULL
     analysis (training-set compounds kept) under ``full/``, the DEDUPLICATED one (leakage-filtered)
     under ``deduplicated/``, and anything with no leakage dimension — label-only tables, and the
-    leakage audit itself — at the top level. ``individual_performance/`` and (in the caller)
-    ``eos3dys_validation/`` are separate analysis families and keep their own layout.
+    leakage audit itself — at the top level. ``individual_performance/`` is a separate analysis family and keeps its own layout.
 
     Returns a dict of the written DataFrames keyed by path relative to ``output_dir`` (also useful
     for testing). Prints a short coverage summary; nothing here mutates git-tracked or step-04 data.
@@ -1022,10 +1021,10 @@ def run_all(pred_dir, euos_root, models_root, config_path, output_dir):
     config = load_euos_config(config_path)  # columns: pathogen, code, eosid
 
     # Cache training InChIKeys per pathogen once (dedup source; may be None if absent).
-    train_cache = {code: training_inchikeys(models_root, code) for code in config["code"]}
+    train_cache = {code: training_inchikeys(datasets_dir, code) for code in config["code"]}
     if all(v is None for v in train_cache.values()):
         print("[leakage] no training sets found under "
-              f"{os.path.join(models_root, 'output', '07_datasets')} — reporting RAW only")
+              f"{datasets_dir} — reporting RAW only (run 00_download_data.py)")
 
     print("[EU OpenScreen] evaluating own-assay, exclusivity and cross-organism ...")
     own, excl, cross, roc, excl_pct = run_euopenscreen(pred_dir, euos_root, config, train_cache)
@@ -1047,7 +1046,7 @@ def run_all(pred_dir, euos_root, models_root, config_path, output_dir):
     # Leakage-filtered twins of the two multi-model figures: every compound present in ANY of the 7
     # models' ChEMBL training sets is dropped (both classes, so the comparison stays like-for-like).
     print("[EU OpenScreen] leakage-filtered (dedup) twins ...")
-    shared_train = shared_training_inchikeys(models_root)
+    shared_train = shared_training_inchikeys(datasets_dir)
     key_map = euos_inchikeys(euos_root, config) if shared_train else None
     maxd_stats, maxd_actives, maxd_roc = [], [], []
     sumd_stats, sumd_actives = [], []

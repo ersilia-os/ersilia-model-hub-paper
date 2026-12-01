@@ -1,12 +1,12 @@
 model_id,slug,column_name,direction,organism,organism_class,sensitivity,assay_type,selected
 eos18ie,antibiotics-ai-saureus,saureus_inhibition_probability,higher,Staphylococcus aureus,Gram-positive bacteria,wild-type,bioactivity,Yes
-eos1lb5,mycobacterium-permeability,diff_proba,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,permeability,No
-eos1lb5,mycobacterium-permeability,epr_proba,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,permeability,No
-eos1lb5,mycobacterium-permeability,perm_proba_janardhan,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,permeability,No
-eos1lb5,mycobacterium-permeability,perm_proba_lepori_msm,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,permeability,No
-eos1lb5,mycobacterium-permeability,perm_proba_lepori_mtb,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,permeability,No
-eos1lb5,mycobacterium-permeability,perm_proba_mtbpen,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,permeability,No
-eos1soi,non-growing-antimicrobial,antimicrobial_proba,higher,Escherichia coli,Gram-negative bacteria,wild-type,bioactivity,Yes
+eos1lb5,mycobacterium-permeability,diff_rank,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,permeability,No
+eos1lb5,mycobacterium-permeability,epr_rank,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,permeability,No
+eos1lb5,mycobacterium-permeability,perm_rank_janardhan,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,permeability,No
+eos1lb5,mycobacterium-permeability,perm_rank_lepori_msm,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,permeability,No
+eos1lb5,mycobacterium-permeability,perm_rank_lepori_mtb,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,permeability,No
+eos1lb5,mycobacterium-permeability,perm_rank_mtbpen,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,permeability,No
+eos1soi,non-growing-antimicrobial,nongrowing_antimicrobial_rank,higher,Escherichia coli,Gram-negative bacteria,wild-type,bioactivity,Yes
 eos21dr,antimicrobial-activity-abaumannii,chembl_dose_response_0,higher,Acinetobacter baumannii,Gram-negative bacteria,wild-type,bioactivity,Yes
 eos21dr,antimicrobial-activity-abaumannii,chembl_dose_response_1,higher,Acinetobacter baumannii,Gram-negative bacteria,wild-type,bioactivity,Yes
 eos21dr,antimicrobial-activity-abaumannii,chembl_dose_response_2,higher,Acinetobacter baumannii,Gram-negative bacteria,wild-type,bioactivity,Yes
@@ -33,12 +33,12 @@ eos2e3s,antimicrobial-activity-paeruginosa,chembl_single_point_3,higher,Pseudomo
 eos2e3s,antimicrobial-activity-paeruginosa,chembl_single_point_4,higher,Pseudomonas aeruginosa,Gram-negative bacteria,wild-type,bioactivity,Yes
 eos2e3s,antimicrobial-activity-paeruginosa,chembl_single_point_5,higher,Pseudomonas aeruginosa,Gram-negative bacteria,wild-type,bioactivity,Yes
 eos2e3s,antimicrobial-activity-paeruginosa,consensus_score,higher,Pseudomonas aeruginosa,Gram-negative bacteria,wild-type,bioactivity,Yes
-eos2l0q,schisto-swisstph,adult_ic50,higher,Schistosoma mansoni,Helminths,wild-type,bioactivity,Yes
-eos2l0q,schisto-swisstph,adult_perc,higher,Schistosoma mansoni,Helminths,wild-type,bioactivity,Yes
-eos2l0q,schisto-swisstph,adult_perc_33,higher,Schistosoma mansoni,Helminths,wild-type,bioactivity,Yes
-eos2l0q,schisto-swisstph,nts_ic50,higher,Schistosoma mansoni,Helminths,wild-type,bioactivity,Yes
-eos2l0q,schisto-swisstph,nts_perc,higher,Schistosoma mansoni,Helminths,wild-type,bioactivity,Yes
-eos2l0q,schisto-swisstph,nts_perc_10,higher,Schistosoma mansoni,Helminths,wild-type,bioactivity,Yes
+eos2l0q,schisto-swisstph,adult_ic50_rank,higher,Schistosoma mansoni,Helminths,wild-type,bioactivity,Yes
+eos2l0q,schisto-swisstph,adult_perc_rank,higher,Schistosoma mansoni,Helminths,wild-type,bioactivity,Yes
+eos2l0q,schisto-swisstph,adult_perc_33_rank,higher,Schistosoma mansoni,Helminths,wild-type,bioactivity,Yes
+eos2l0q,schisto-swisstph,nts_ic50_rank,higher,Schistosoma mansoni,Helminths,wild-type,bioactivity,Yes
+eos2l0q,schisto-swisstph,nts_perc_rank,higher,Schistosoma mansoni,Helminths,wild-type,bioactivity,Yes
+eos2l0q,schisto-swisstph,nts_perc_10_rank,higher,Schistosoma mansoni,Helminths,wild-type,bioactivity,Yes
 eos2xeq,antibiotics-downselection,betalactam_motif,higher,,,,structural_alert,No
 eos2xeq,antibiotics-downselection,carbepenem_motif,higher,,,,structural_alert,No
 eos2xeq,antibiotics-downselection,fluoroquinolone_motif,higher,,,,structural_alert,No
@@ -76,7 +76,7 @@ eos3f8h,eu-openscreen-hts,efaecalis,higher,Enterococcus faecalis,Gram-positive b
 eos3f8h,eu-openscreen-hts,kpneumoniae,higher,Klebsiella pneumoniae,Gram-negative bacteria,wild-type,bioactivity,Yes
 eos3f8h,eu-openscreen-hts,paeruginosa,higher,Pseudomonas aeruginosa,Gram-negative bacteria,wild-type,bioactivity,Yes
 eos3f8h,eu-openscreen-hts,saureus,higher,Staphylococcus aureus,Gram-positive bacteria,wild-type,bioactivity,Yes
-eos3lyd,efflux-pump-avoidance-gram-negative,efflux_evader_proba,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
+eos3lyd,efflux-pump-avoidance-gram-negative,efflux_evader_rank,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
 eos3ujl,mtb-permeability,permeability_probability,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,permeability,No
 eos43d6,antimicrobial-activity-mtuberculosis,chembl_dose_response_00,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,bioactivity,Yes
 eos43d6,antimicrobial-activity-mtuberculosis,chembl_dose_response_01,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,bioactivity,Yes
@@ -180,16 +180,16 @@ eos4cxk,image-mol-sars-cov2,mers_ppe_cs,higher,SARS-CoV-2,Viruses,wild-type,bioa
 eos4cxk,image-mol-sars-cov2,tmprss2,higher,SARS-CoV-2,Viruses,wild-type,bioactivity,No
 eos4cxk,image-mol-sars-cov2,truhit,higher,SARS-CoV-2,Viruses,wild-type,bioactivity,No
 eos4e40,chemprop-antibiotic,inhibition_50um,higher,Escherichia coli,Gram-negative bacteria,wild-type,bioactivity,Yes
-eos4f95,mycetos,mycetoma_inhibition_probability,higher,Madurella mycetomatis,Fungi,wild-type,bioactivity,Yes
+eos4f95,mycetos,mycetoma_inhibition_rank,higher,Madurella mycetomatis,Fungi,wild-type,bioactivity,Yes
 eos4n4d,gram-negative-accumulation,weighted_accumulation,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
-eos4r1g,entry-classifier,entry_proba,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
-eos4rta,malaria-mmv,ic50_nf54_ldh_72h_1uM,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,Yes
-eos4rta,malaria-mmv,ic50_nf54_lum_72h_1uM,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,Yes
-eos4rta,malaria-mmv,perc_nf54_ldh_72h_50,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,Yes
-eos4rta,malaria-mmv,perc_nf54_lum_72h_50,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,Yes
+eos4r1g,entry-classifier,entry_rank,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
+eos4rta,malaria-mmv,ic50_nf54_ldh_72h_1um_rank,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,Yes
+eos4rta,malaria-mmv,ic50_nf54_lum_72h_1um_rank,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,Yes
+eos4rta,malaria-mmv,perc_nf54_ldh_72h_50_rank,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,Yes
+eos4rta,malaria-mmv,perc_nf54_lum_72h_50_rank,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,Yes
 eos4zfy,maip-malaria,maip_score,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,Yes
-eos5bsw,ecoli-retention,retention_proba,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
-eos5cl7,ngonorrhoeae-inhibition,ngonorrhoeae_inhibition_probability,higher,Neisseria gonorrhoeae,Gram-negative bacteria,wild-type,bioactivity,Yes
+eos5bsw,ecoli-retention,retention_rank,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
+eos5cl7,ngonorrhoeae-inhibition,ngonorrhoeae_inhibition_rank,higher,Neisseria gonorrhoeae,Gram-negative bacteria,wild-type,bioactivity,Yes
 eos5eya,antimicrobial-activity-ecoli,chembl_dose_response_0,higher,Escherichia coli,Gram-negative bacteria,wild-type,bioactivity,Yes
 eos5eya,antimicrobial-activity-ecoli,chembl_dose_response_1,higher,Escherichia coli,Gram-negative bacteria,wild-type,bioactivity,Yes
 eos5eya,antimicrobial-activity-ecoli,chembl_dose_response_2,higher,Escherichia coli,Gram-negative bacteria,wild-type,bioactivity,Yes
@@ -316,10 +316,10 @@ eos7kpb,h3d-virtual-screening-cascade-light,pf_k1,higher,Plasmodium falciparum,P
 eos7kpb,h3d-virtual-screening-cascade-light,pf_k1_norm,higher,Plasmodium falciparum,Protozoa,resistant,bioactivity,No
 eos7kpb,h3d-virtual-screening-cascade-light,pf_nf54,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,Yes
 eos7kpb,h3d-virtual-screening-cascade-light,pf_nf54_norm,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,No
-eos7l5m,efflux-gram-negative,effluxed_proba,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
-eos7l5m,efflux-gram-negative,pumped_proba,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
-eos7yti,osm-series4,ic50_1um,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,Yes
-eos7yti,osm-series4,ic50_2point5um,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,Yes
+eos7l5m,efflux-gram-negative,effluxed_rank,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
+eos7l5m,efflux-gram-negative,pumped_rank,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
+eos7yti,osm-series4,ic50_1um_rank,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,Yes
+eos7yti,osm-series4,ic50_2point5um_rank,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,Yes
 eos80ch,malaria-mam,asexual_blood_stage,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,Yes
 eos80ch,malaria-mam,sexual_stage,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,Yes
 eos81zy,antimicrobial-activity-efaecium,chembl_dose_response_0,higher,Enterococcus faecium,Gram-positive bacteria,wild-type,bioactivity,Yes
@@ -331,7 +331,7 @@ eos81zy,antimicrobial-activity-efaecium,chembl_dose_response_5,higher,Enterococc
 eos81zy,antimicrobial-activity-efaecium,chembl_dose_response_6,higher,Enterococcus faecium,Gram-positive bacteria,wild-type,bioactivity,Yes
 eos81zy,antimicrobial-activity-efaecium,chembl_single_point_0,higher,Enterococcus faecium,Gram-positive bacteria,wild-type,bioactivity,Yes
 eos81zy,antimicrobial-activity-efaecium,consensus_score,higher,Enterococcus faecium,Gram-positive bacteria,wild-type,bioactivity,Yes
-eos8d8a,mycpermcheck,mycpermcheck,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,permeability,No
+eos8d8a,mycpermcheck,mycpermcheck_rank,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,permeability,No
 eos8fth,redial-2020,3cl,higher,SARS-CoV-2,Viruses,wild-type,bioactivity,No
 eos8fth,redial-2020,ace2,higher,SARS-CoV-2,Viruses,wild-type,bioactivity,No
 eos8fth,redial-2020,alphalisa,higher,SARS-CoV-2,Viruses,wild-type,bioactivity,No
@@ -394,9 +394,39 @@ eos9bpi,antimicrobial-activity-enterobacter,chembl_single_point_0,higher,Enterob
 eos9bpi,antimicrobial-activity-enterobacter,consensus_score,higher,Enterobacter,Gram-negative bacteria,wild-type,bioactivity,Yes
 eos9eyo,antimicrobial-activity-hpylori,chembl_dose_response_0,higher,Helicobacter pylori,Gram-negative bacteria,wild-type,bioactivity,Yes
 eos9f6t,chemprop-sars-cov-inhibition,activity,higher,SARS-CoV-2,Viruses,wild-type,bioactivity,No
-eos9f7c,paeruginosa-permeation,permeability_proba,higher,Pseudomonas aeruginosa,Gram-negative bacteria,wild-type,permeability,No
-eos9ivc,anti-mtb-seattle,mic50_10um,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,bioactivity,Yes
-eos9ivc,anti-mtb-seattle,mic90_10um,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,bioactivity,Yes
-eos9ivc,anti-mtb-seattle,wcs_70percent,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,bioactivity,Yes
+eos9f7c,paeruginosa-permeation,permeability_rank,higher,Pseudomonas aeruginosa,Gram-negative bacteria,wild-type,permeability,No
+eos9ivc,anti-mtb-seattle,mic50_10um_rank,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,bioactivity,Yes
+eos9ivc,anti-mtb-seattle,mic90_10um_rank,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,bioactivity,Yes
+eos9ivc,anti-mtb-seattle,wcs_70percent_rank,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,bioactivity,Yes
 eos9n1s,hemozoin-inhibition-physchem,tmm_proba,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,No
 eos9x3z,gram-negative-permeability-proxy,gn_activity,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
+eos7s53,mtbaim,ds_prob_active,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,bioactivity,Yes
+eos7s53,mtbaim,ds_pmic,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,bioactivity,Yes
+eos7s53,mtbaim,ds_pmic90,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,bioactivity,Yes
+eos7s53,mtbaim,ds_pmic99,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,bioactivity,Yes
+eos7s53,mtbaim,dr_prob_active,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),resistant,bioactivity,Yes
+eos7s53,mtbaim,dr_pmic,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),resistant,bioactivity,Yes
+eos7s53,mtbaim,dr_pmic90,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),resistant,bioactivity,Yes
+eos7s53,mtbaim,dr_pmic99,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),resistant,bioactivity,Yes
+eos7s53,mtbaim,ds_clf_sim,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),,applicability_domain,No
+eos7s53,mtbaim,dr_clf_sim,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),,applicability_domain,No
+eos7s53,mtbaim,ds_pmic_sim,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),,applicability_domain,No
+eos7s53,mtbaim,ds_pmic90_sim,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),,applicability_domain,No
+eos7s53,mtbaim,ds_pmic99_sim,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),,applicability_domain,No
+eos7s53,mtbaim,dr_pmic_sim,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),,applicability_domain,No
+eos7s53,mtbaim,dr_pmic90_sim,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),,applicability_domain,No
+eos7s53,mtbaim,dr_pmic99_sim,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),,applicability_domain,No
+eos8bpb,ecoli-permeation-efflux,activity_score,higher,Escherichia coli,Gram-negative bacteria,wild-type,bioactivity,Yes
+eos8bpb,ecoli-permeation-efflux,activity_percentile,higher,Escherichia coli,Gram-negative bacteria,wild-type,bioactivity,No
+eos8bpb,ecoli-permeation-efflux,activity_call,higher,Escherichia coli,Gram-negative bacteria,wild-type,bioactivity,No
+eos8bpb,ecoli-permeation-efflux,ompf_score,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
+eos8bpb,ecoli-permeation-efflux,ompf_percentile,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
+eos8bpb,ecoli-permeation-efflux,ompf_cut,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
+eos8bpb,ecoli-permeation-efflux,multiporin_score,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
+eos8bpb,ecoli-permeation-efflux,multiporin_percentile,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
+eos8bpb,ecoli-permeation-efflux,multiporin_cut,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
+eos8bpb,ecoli-permeation-efflux,lipid_score,lower,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
+eos8bpb,ecoli-permeation-efflux,lipid_percentile,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
+eos8bpb,ecoli-permeation-efflux,lipid_cut,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
+eos8bpb,ecoli-permeation-efflux,efflux_score,lower,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No
+eos8bpb,ecoli-permeation-efflux,efflux_percentile,higher,Escherichia coli,Gram-negative bacteria,wild-type,permeability,No

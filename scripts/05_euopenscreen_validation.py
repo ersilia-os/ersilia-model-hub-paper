@@ -29,14 +29,6 @@ training. Analyses:
      Two panels — raw consensus scores, and scores converted to within-model percentiles first
      (the raw scores are not calibrated across models).
   + Per-submodel breakdown (every output column, not just consensus) and a leakage report.
-  + eos3dys sub-analysis (subfolder ``eos3dys_validation/``): the CoAdd model eos3dys, whose many
-    endpoints are scored against every EU OpenScreen assay (endpoint x assay heatmap + a
-    same-vs-different-organism swarm). This tests the CoAdd model's generalization to EU OpenScreen
-    — the opposite direction from the ChEMBL-models-on-CoAdd step (src/eval_coadd.py). Plus two
-    own-assay analyses mirroring the ChEMBL ones, over the 6 organisms with BOTH an EU OpenScreen
-    assay and an eos3dys endpoint (efaecium has no eos3dys endpoint): CoAdd-training overlap with
-    the EU OpenScreen library and its actives, and exclusive-vs-shared hit AUROC per endpoint.
-    Labels are always EU OpenScreen; CoAdd is only the dedup source.
 
 Enterococcus: EU OpenScreen assay EOS300080 tests E. faecalis ATCC 29212, but it is scored with
 our only Enterococcus model, the E. faecium ChEMBL model eos81zy. Every step-05 output labels that
@@ -44,9 +36,8 @@ row "Enterococcus faecalis*" (EUOS_PATHOGEN_LABEL in src/default.py), and any fi
 needs the caption note in EUOS_LABEL_FOOTNOTE, which is printed at the end of each run.
 
 Every metric (AUROC, AUPRC, BEDROC, EF@1%, EF@5%) is reported both ``raw`` and InChIKey-
-``dedup`` (leakage-filtered against the ChEMBL training sets; for eos3dys, against its own CoAdd
-training compounds). Missing step-04 model files are skipped with a logged message. Reads local
-step-04 outputs and staged labels only; writes nothing outside output/05_euopenscreen_validation.
+``dedup`` (leakage-filtered against the ChEMBL training sets). Missing step-04 model files are
+skipped with a logged message. Reads local step-04 outputs and staged labels only; writes nothing outside output/05_euopenscreen_validation.
 
 The ChEMBL-models-on-CoAdd validation is a separate concern and lives in its own step (see
 src/eval_coadd.py + src/plots_coadd.py).
@@ -88,20 +79,12 @@ The long-form metric tables appear in BOTH subfolders, filtered to that folder's
 The AUROC-family figures sit under ``deduplicated/`` because they plot the leakage-filtered values;
 their ``full/`` counterparts exist as data, not as figures.
 
-``individual_performance/`` and ``eos3dys_validation/`` are separate analysis families and keep
-their own layout (their CSVs carry a ``set`` column with both variants):
+``individual_performance/`` is a separate analysis family and keeps its own layout (its CSVs
+carry a ``set`` column with both variants):
 
     output/05_euopenscreen_validation/individual_performance/05_submodel_auroc.csv
     output/05_euopenscreen_validation/individual_performance/{code}_submodel_corr.csv
     output/05_euopenscreen_validation/individual_performance/{png,pdf}/<panel>.{png,pdf}
-    output/05_euopenscreen_validation/eos3dys_validation/eos3dys_euos_auroc.csv
-    output/05_euopenscreen_validation/eos3dys_validation/eos3dys_overlap_report.csv
-    output/05_euopenscreen_validation/eos3dys_validation/eos3dys_hit_exclusivity.csv
-    output/05_euopenscreen_validation/eos3dys_validation/eos3dys_exclusive_rank.csv
-    output/05_euopenscreen_validation/eos3dys_validation/eos3dys_exclusive_rank_compounds.csv
-    output/05_euopenscreen_validation/eos3dys_validation/eos3dys_consensus_max_boxstats.csv
-    output/05_euopenscreen_validation/eos3dys_validation/eos3dys_consensus_max_actives.csv
-    output/05_euopenscreen_validation/eos3dys_validation/{png,pdf}/<panel>.{png,pdf}
 """
 
 import os
@@ -110,22 +93,19 @@ import sys
 root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
-from default import EUOS_LABEL_FOOTNOTE  # noqa: E402
-from eval_euopenscreen import run_all  # noqa: E402
-from plots_euopenscreen import (  # noqa: E402
+from default import EUOS_LABEL_FOOTNOTE
+from eval_euopenscreen import run_all
+from plots_euopenscreen import (
     save_euopenscreen_figures,
     save_individual_performance_figures,
 )
-from eval_eos3dys import run_all as run_eos3dys_all  # noqa: E402
-from plots_eos3dys import save_eos3dys_figures  # noqa: E402
 
-# Predictions from step 04 (eosvc-tracked, read locally).
+# Predictions from step 04: `eosvc download --path output/04_ersilia_predictions` (not fetched by 00).
 pred_dir = os.path.join(root, "..", "output", "04_ersilia_predictions")
 # Ground-truth labels staged by 00_download_data.py.
 euos_root = os.path.join(root, "..", "data", "raw", "euopenscreen_data")
-coadd_root = os.path.join(root, "..", "data", "raw", "coadd_data")
-# Sibling ChEMBL models repo (leakage/dedup training sets; degrades gracefully if absent).
-models_root = os.path.join(root, "..", "..", "chembl-antimicrobial-models")
+# ChEMBL training sets of the pathogen models (for the leakage/dedup filter), staged by 00.
+datasets_dir = os.path.join(root, "..", "data", "raw", "chembl_model_datasets")
 config_path = os.path.join(root, "..", "config", "pathogens_of_interest.csv")
 output_dir = os.path.join(root, "..", "output", "05_euopenscreen_validation")
 os.makedirs(output_dir, exist_ok=True)
@@ -133,19 +113,12 @@ os.makedirs(output_dir, exist_ok=True)
 run_all(
     pred_dir=pred_dir,
     euos_root=euos_root,
-    models_root=models_root,
+    datasets_dir=datasets_dir,
     config_path=config_path,
     output_dir=output_dir,
 )
 save_euopenscreen_figures(output_dir)
 save_individual_performance_figures(os.path.join(output_dir, "individual_performance"))
-
-# CoAdd model (eos3dys) validated on EU OpenScreen — its own subfolder (dedup removes each
-# endpoint's CoAdd-training compounds). Distinct from the ChEMBL-models-on-CoAdd step.
-eos3dys_dir = os.path.join(output_dir, "eos3dys_validation")
-os.makedirs(eos3dys_dir, exist_ok=True)
-run_eos3dys_all(pred_dir, euos_root, coadd_root, config_path, eos3dys_dir)
-save_eos3dys_figures(eos3dys_dir)
 
 print(f"\nDone → {output_dir}")
 

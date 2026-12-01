@@ -51,17 +51,18 @@ and the unused `secondary/` subset. Report upstream; do not work around it here.
 (50 MB) are staged but unused. They are kept on purpose, since dropping a staged input is a data
 decision.
 
-**Scaffold vs random AUROC is not published (2026-11-30).** `chembl-antimicrobial-models` has not
-uploaded `output/09c_scaffold_vs_random/`, so `09c_delta_auroc.csv` (read by step 03) is missing. Its
-inputs (`09_reports/`, `09b_reports/`, `07_datasets/07_datasets_metadata.csv`) are published, so
-running that repo's `scripts/09c_plot_scaffold_vs_random.py` and uploading the folder fixes it.
+**Scaffold vs random AUROC (2026-11-30).** `09c_delta_auroc.csv` (read by step 03) was missing from
+eosvc when the clean re-run started, because `chembl-antimicrobial-models` had not uploaded
+`output/09c_scaffold_vs_random/`. It was published the same day and is now staged by stage 1. If it
+goes missing again, that repo's `scripts/09c_plot_scaffold_vs_random.py` rebuilds it from published
+inputs (`09_reports/`, `09b_reports/`, `07_datasets/07_datasets_metadata.csv`).
 
-**Training data for step 16 is placed by hand.** `data/raw/training_data_annotation/` (~590 MB, 114
-model folders, generated 2026-10-05) has no automated source yet. It was downloaded from the shared
-Drive folder `training_data_annotation` and extracted as-is (2026-11-05). **Licence warning:** its
-README lists 14 models with NonCommercial / NoDerivatives terms and 24 with `NOASSERTION`. Do not
-`eosvc upload` this folder to the public bucket (`access.json` marks `data/` as public) until that
-is cleared.
+**Training data for step 16 is not available for now (2026-12-01).** Step 16 reads
+`data/raw/training_data_annotation/`, which used to be copied by hand from a shared Drive folder. That
+route was dropped and the folder removed; how it will be fetched is still to be decided, so step 16
+cannot run until then. **Licence warning:** that data includes models with NonCommercial /
+NoDerivatives terms and others with `NOASSERTION`, so it must not be uploaded to this repo's public
+eosvc (`access.json` marks `data/` as public).
 
 **The eosquality reference library is not fetched here.** It (~2.2 GB) lands in the `~/.eosquality/`
 package cache, like Ersilia models under `~/eos`; `scripts/xx_eosquality.py` fetches it on first
@@ -163,21 +164,33 @@ Projection), `eos5g6m` (glacier-embeddings), `eos5mnx` (sand-shape-descriptor), 
 `eos1lb5` went to *In maintenance*. Ready-only Task counts: Annotation 131 → 130, Representation
 58 → 61, Sampling 19 → 23.
 
-### TODO — add the new annotation models to the endpoint selection (open since 2026-11-09)
+### Endpoint selection updated for the 2026-11-30 snapshot (selection 306 → 315)
 
-Eight annotation models reached the catalogue after `config/08_endpoint_selection.csv` was curated
-and have **no Isaura predictions yet**, so they are not in the selection. Once their predictions are
-available, fetch them with `00_download_data.py` and add their columns to the selection:
+**33 column names renamed to the new model versions.** Fourteen models now output calibrated rank
+scores (0.65 beats 99% of the Ersilia reference library) instead of probabilities, under new column
+names, e.g. `ngonorrhoeae_inhibition_probability` → `ngonorrhoeae_inhibition_rank` and eos1soi
+`antimicrobial_proba` → `nongrowing_antimicrobial_rank`. 31 renames are in
+`config/08_endpoint_selection.csv` (18 of them selected) and 2 in `config/cytotoxicity_models.csv`
+(eos3le9). Direction and selection are unchanged. Downstream steps rank compounds rather than apply
+probability cut-offs, so the change of scale does not change the analysis.
 
-- **Pathogen-relevant (candidates for `selected = Yes`):** `eos7s53` (mtbaim, *M. tuberculosis*),
-  `eos8bpb` (ecoli-permeation-efflux, *E. coli*).
-- **Not organism-specific** (target organism "Any" or human; like the 76 older models the selection
-  leaves out, likely `selected = No` but still to be listed): `eos531m` (hlm-half-life), `eos7eos`,
-  `eos2srx`, `eos3wzy` (qupkake), `eos3xhm`, `eos48ue`.
+**eos7s53 (mtbaim) and eos8bpb (ecoli-permeation-efflux) added** (user decision 2026-11-30), with
+every output column listed and field values taken from each model's own column descriptions:
+- eos7s53, *M. tuberculosis*: **8 selected** — `ds_prob_active` and `dr_prob_active` plus the six
+  pMIC regressors (`ds_`/`dr_` × `pmic`, `pmic90`, `pmic99`). `ds_*` rows are `wild-type` (H37Rv),
+  `dr_*` rows `resistant`. The 8 `*_sim` columns (similarity to the training set) are listed as
+  `applicability_domain`, not selected.
+- eos8bpb, *E. coli*: **1 selected** — `activity_score`. The permeation columns (OmpF, multi-porin,
+  lipid route, efflux) are `permeability`, not selected, like the other permeability models;
+  `lipid_score` and `efflux_score` are `direction = lower` because higher means held back or pumped
+  out. `activity_percentile` ranks like `activity_score`, and the 0/1 calls cannot rank, so neither is
+  selected.
 
-Also re-check the 17 models still on an old-version prediction file (next entry) and update the
-selection's column names if their new version renames outputs, as eos3dys v2 did. Then re-run steps
-07–15.
+**eos5jv3 (MycoPermeNet) stays unselected** (user decision 2026-11-30), like the other permeability
+models. Its column, direction (`lower` = more permeable) and training size are correct.
+
+**Still not in the selection:** the non-organism-specific models `eos531m`, `eos7eos`, `eos2srx`,
+`eos3wzy`, `eos3xhm`, `eos48ue`, and `eos9bll` (pkasso, added 2026-11-25).
 
 ### Isaura predictions refreshed 2026-11-09 — 17 models still on an old version
 
@@ -580,7 +593,12 @@ fewer models than the Target Organism bar panel**, which still counts every Airt
 e.g. *E. coli* is 12 dots here against 13 bars there. Training sizes for the 15 shipped
 ChEMBL/PubChem pathogen models are unique-compound counts over each model's retained endpoints;
 eos3dys is counted per organism over its CoAdd strain files; the rest were curated by hand from
-their publications.
+their publications. Two rows were added on 2026-11-30 (user decision) from the models' own
+documentation: **eos7s53** (mtbaim) = 25,645, its drug-susceptible classifier set (ChEMBL 37); its
+resistant set of 3,749 is left out because the overlap between the two is not published, so this is a
+lower bound. **eos8bpb** (ecoli-permeation-efflux) = 73,154, the CO-ADD set its permeation and efflux
+models and percentiles are built on; its ChEMBL activity model has no published size and is not
+counted.
 
 ### Cumulative models over time (`models_over_time_by_task.csv`)
 
@@ -769,33 +787,28 @@ colormap; the low anchor sits below the 0.5 chance level because fitting at exac
 chance-level curve white and invisible.
 
 ## 04_ersilia_predictions.sh
-First live **Ersilia CLI** step (all earlier predictions came from the Isaura precalc cache). Runs
-`ersilia fetch → serve → run (both libraries) → close → delete` per model, writing
-`{eosid}_{vMajor}.csv` per model per library to `output/04_ersilia_predictions/{euopenscreen,coadd}/`
-(consolidated inputs in `inputs/`).
-**Model-major ordering (2026-11-09, was library-major):** each model is fetched once, runs EU OpenScreen
-then CoAdd, and is deleted before the next one is fetched, so only one image (~5–11 GB) is on disk at a
-time instead of ~133 GB for all 16.
-**Versioned outputs (2026-11-09):** the file name carries the major version of the model that was
-actually fetched (its card's `Release`), which must match the Airtable snapshot's major version — the
-one steps 05–06 look up through `eval_common.prediction_file`. A mismatch fails that model rather than
-writing a file nothing would read. Full release, Docker image digest, row count and date go to the
-append-only `_versions.tsv`; failures to `_failures.log`. Idempotent (skip-if-exists); predictions are
-written to `_partial/` and moved into place only on success.
-**Models:** the 15 in `config/pathogens_of_interest.csv` plus the CoAdd model `eos3dys`, **minus
-`EXCLUDE` (default `eos43d6`, *M. tuberculosis*)**: it is *In maintenance* in Airtable and is held back
-until checked by hand (user decision 2026-11-09); `EXCLUDE=""` runs it.
-**Libraries:** EU OpenScreen reuses `data/raw/euopenscreen_data/02_merged/02_only_smiles.csv`
-(106,290 compounds); CoAdd uses the `std_smiles` column of `data/raw/coadd_data/00_smiles_info.csv`,
-dropping 199 rows with empty `std_smiles` (failed upstream standardization) and deduplicating →
-100,005. Both are ~100k compounds. Blank SMILES are filtered from both inputs so Ersilia is never
-fed an empty row.
-**Environment:** requires `ersilia` in a conda env (`ERSILIA_ENV`, default `ersilia`; deliberately
-not a `requirements.txt` dependency).
-**Compute:** ~16 × ~206k predictions — **several days, not overnight**. In the July 2026 run most models
-took ~2–6 h per library, but eos4an7 (*P. falciparum*) took ~55 h on CoAdd alone. Launch with
-`caffeinate -i` so the Mac does not sleep. `SMOKE=1` runs one model over
-~1,500-compound subsets for a fast end-to-end check.
+Template of how the step-04 predictions were made: for each of the 15 pathogen models in
+`config/pathogens_of_interest.csv`, `ersilia fetch → serve → run (both libraries) → close → delete`,
+writing `{eosid}_{vMajor}.csv` per library to `output/04_ersilia_predictions/{euopenscreen,coadd}/`.
+The 2026-11 run was done on the AI2050 cluster instead (libraries split into 10,000-compound chunks),
+so this script is kept as a record, not run; step 04b collects the results.
+**Versions:** the major version in the Airtable snapshot (v6 for eos21dr and eos81zy, v5 for the other
+13 in the 2026-11-30 snapshot).
+**Libraries:** EU OpenScreen = `data/raw/euopenscreen_data/02_merged/02_only_smiles.csv` (106,290
+compounds); CoAdd = the `std_smiles` column of `data/raw/coadd_data/00_smiles_info.csv`, dropping 199
+rows with empty `std_smiles` (failed upstream standardization) and deduplicating → 100,005.
+**eos3dys not run (user decision 2026-11-30):** the CoAdd model was not included in the cluster run,
+and its step-05 validation was removed.
+
+## 04b_collect_cluster_predictions.py
+Downloads the cluster's step-04 predictions from the private `s3://ai2050-ersilia-cluster` bucket
+(AWS profile `ai2050`), joins the 11 shards of each model and library into one
+`{eosid}_{vMajor}.csv`, and appends a row per file to `_versions.tsv`. It also saves the cluster's own
+input chunks as `inputs/{euopenscreen,coadd}_smiles.csv` and stops if any output row differs from
+its input, in order. The joined outputs are in this repo's public eosvc (uploaded 2026-12-01), so
+**team members do not run 04 or 04b**: get the predictions with
+`eosvc download --path output/04_ersilia_predictions` before running steps 05-06. Script 00 does not
+fetch them.
 
 ## 05_euopenscreen_validation.py
 Evaluates how well the ChEMBL pathogen models predict the **EU OpenScreen** screening library from
@@ -980,8 +993,8 @@ carry both variants in a `set` column, so they are written into **both** subfold
 folder's variant — each subfolder is self-contained. The AUROC-family figures live under
 `deduplicated/` because they plot the leakage-filtered values (`EuosRocGridPlot(set_name="dedup")`,
 `_prefer` picking dedup, the dedup-derived specificity index); their `full/` counterparts exist as
-data, not as figures. `individual_performance/` and `eos3dys_validation/` are separate analysis
-families and keep their own layout, with both variants in their `set` column.
+data, not as figures. `individual_performance/` is a separate analysis family and keeps its own
+layout, with both variants in its `set` column.
 **Leakage-filtered twins (`*_dedup*`).** The max-consensus and rank figures each get a second
 version with every compound present in **any of the 7 models' ChEMBL training sets** removed
 (`shared_training_inchikeys` + `euos_inchikeys`; all 101,024 classified compounds carry an InChIKey,
@@ -1005,9 +1018,9 @@ per-pathogen effect. On the percentile ranking the per-pathogen rank-1 rates are
 *P. aeruginosa* 1/1, *E. faecium* 0/4 — available per compound in
 `05_exclusive_hit_model_rank_compounds.csv`.
 **Leakage:** every metric is reported both `raw` and InChIKey-`dedup` (removing compounds in the
-model's ChEMBL training set, read from `chembl-antimicrobial-models/output/07_datasets/{code}/*.csv`).
-If that sibling repo is absent, dedup silently becomes a no-op and only `raw` rows are written
-(logged). Dedup AUROCs run slightly below raw, as expected.
+model's ChEMBL training set, read from `data/raw/chembl_model_datasets/{code}/*.csv`, the
+`output/07_datasets/` folder of `chembl-antimicrobial-models` staged by `00_download_data.py`).
+If that folder is absent, dedup becomes a no-op and only `raw` rows are written (logged). Dedup AUROCs run slightly below raw, as expected.
 **Headline score:** `consensus_score` where present; single-dataset pathogen models (campylobacter,
 hpylori, ngonorrhoeae) have no consensus and expose one output column, which is used as the headline
 (logged). Multiple outputs with no consensus would be skipped, never silently averaged.
@@ -1022,60 +1035,8 @@ differently. Correlation is label-free, so computed on all rows; AUROC uses the 
 A **cross-pathogen summary** (`submodel_auroc_summary`, top-level figure) overlays, per organism,
 every sub-model's own-assay AUROC (small dots) with the `consensus_score` as a larger bubble —
 the whole-hub view of where the consensus sits within its ensemble's spread.
-**CoAdd model on EU OpenScreen** (`eos3dys_validation/` subfolder): the CoAdd model `eos3dys` emits
-many endpoints (`{organism}_{strain}_{inhib_50|mic_25}` + cytotoxicity/hemolytic); each is scored
-against every EU OpenScreen primary assay → `eos3dys_euos_auroc.csv`, drawn as an endpoint×assay
-heatmap (diagonal = matching organism) plus a same-vs-different-organism AUROC swarm. This is the
-*opposite direction* from the ChEMBL-models-on-CoAdd step (`src/eval_coadd.py`): it tests the CoAdd
-model's generalization to EU OpenScreen. Dedup here removes each endpoint's own CoAdd-training
-compounds (`data/raw/coadd_data/{03_binarised_inhibition,05_binarised_mic}/{strain}.csv`). Endpoints
-are heterogeneous (strains, inhibition vs MIC), so read the matrix as indicative. Code:
-`src/eval_eos3dys.py` + `src/plots_eos3dys.py`.
-**Two own-assay eos3dys analyses mirroring the ChEMBL ones**, over the **6 organisms with both an
-EU OpenScreen assay and an eos3dys endpoint** — abaumannii, calbicans, ecoli, kpneumoniae,
-paeruginosa, saureus (`matched_endpoints`; *E. faecium* has an EUOS assay but no eos3dys endpoint and
-is logged as skipped). Labels are always EU OpenScreen — the out-of-sample direction for this model —
-and CoAdd serves only as the dedup source; scoring eos3dys against CoAdd labels would be in-sample.
-- **Training overlap** (`eos3dys_overlap_report.csv` + `eos3dys_overlap_{inhib_50,mic_25}`, the shared
-  `EuosOverlapTwinPlot` reused once per endpoint metric): how much of the EU OpenScreen library, and
-  of its actives, eos3dys already saw in CoAdd training — matched on **InChIKey**, because the two
-  sources standardise SMILES differently. Only ~450 of the ~101k EUOS compounds are in the
-  `inhib_50` training set (~95 for `mic_25`), but they are enriched in actives: e.g. 31 of
-  *S. aureus*' 378 actives and 18 of *C. albicans*' 171, and 3 of *P. aeruginosa*' 14. So dedup
-  barely changes the library but removes a real slice of the positives.
-- **Exclusive vs shared hits** (`eos3dys_hit_exclusivity.csv` + `eos3dys_hit_exclusivity`): the twin
-  of the ChEMBL `hit_exclusivity_auroc` panel, using the **same upstream exclusivity subsets** so the
-  two compare directly (those subsets are defined over all 7 assays, including the *E. faecium* one
-  eos3dys cannot score). Four bars per organism — `inhib_50`/`mic_25` × exclusive/shared, subset by
-  hue and endpoint by saturation, with `n=` labels. Dedup AUROCs: shared hits score 0.80–0.95
-  everywhere, exclusive hits drop sharply for the Gram-negatives (*E. coli* 0.48, *K. pneumoniae*
-  0.56 on `inhib_50`) but hold up for *S. aureus* (0.85) and *C. albicans* (0.88). Several exclusive
-  subsets are tiny (*P. aeruginosa* n=1, *A. baumannii* n=9–10) — read those bars off the counts.
-**Strain pinning (bug fixed 2026-07-29).** Several organisms have more than one strain endpoint per
-metric (`ecoli` has ATCC25922/lpxC/tolC, `paeruginosa` has ATCC27853/PAO1/PAO397). `matched_endpoints`
-now pins the strain to `COADD_REF_STRAINS` — the same reference strain the CoAdd step uses — and logs
-any fallback. Before the fix it silently kept whichever strain came last, so *E. coli* was scored with
-the efflux-deficient `tolC` mutant (73,391 training compounds) and *P. aeruginosa* with `PAO397`
-(14,373) instead of their wild-type references (~81,600 each). Mutant strains are not interchangeable
-with the reference, so any earlier *E. coli* / *P. aeruginosa* eos3dys number is superseded.
-**Three further eos3dys analyses, all over the same 6 matched organisms and all EU OpenScreen-labelled:**
-- **Own-organism rank for exclusive hits** (`eos3dys_exclusive_rank{,_compounds}.csv` +
-  `eos3dys_exclusive_rank_{raw,percentile}`): each organism gets ONE score per compound —
-  `inhib_50 + mic_25` summed, since both are probabilities from one model (summed rather than
-  max'd because `mic_25` runs systematically above `inhib_50`, 50–86% of compounds depending on
-  organism, so a max would just return the MIC head). The 6 organisms are ranked and the position of
-  the hit's own organism recorded. **Exclusivity is recounted over the 6 matched organisms**, not read
-  from the upstream 7-assay subsets, so the ranking candidates and the exclusivity definition span the
-  same set — a compound hit in *E. faecium* plus one matched organism counts as exclusive here but
-  shared in the ChEMBL panels. Dedup drops hits in ANY matched endpoint's CoAdd training set (25 of
-  438 → 413). Both rankings are written, as for the ChEMBL models: rank-1 = 99/413 raw vs **137/413
-  percentile** (chance 68.8), the gap again reflecting per-organism score-scale differences.
-- **Max endpoint probability, active vs inactive** (`eos3dys_consensus_max_{boxstats,actives}.csv` +
-  `eos3dys_consensus_max_by_activity`): per compound the highest of the 12 matched endpoint
-  probabilities. **No percentile normalisation**, unlike the ChEMBL twin: the 7 ChEMBL models' maxima
-  ran 0.753–0.974 so low-scoring ones could never win a max, whereas all 12 eos3dys endpoints top out
-  at ~1.0. Dedup medians 0.734 (inactive, n=100,007) vs 0.865 (active, n=535). Note the max of 12
-  correlated probabilities is high by construction, so read the gap, not the absolute level.
+**No eos3dys analysis (removed 2026-11-30):** the CoAdd model was not part of the step-04
+cluster run, so its EU OpenScreen validation was removed from this step.
 
 ### Score-distribution boxes
 
@@ -1160,8 +1121,8 @@ and `mic_10` (≈ ChEMBL dose-response 10 µM) → own-strain AUROC bars per org
 (`06_coadd_auroc.csv` + the `coadd_shared_auroc` figure).
 **Leakage** (`06_coadd_leakage_report.csv`): overlap between each model's ChEMBL training InChIKeys
 and its CoAdd reference-strain data; metrics reported `raw` + `dedup` as in step 05.
-**Not evaluated here:** the CoAdd model `eos3dys` (it is validated the *other* way — on EU OpenScreen —
-in step 05's `eos3dys_validation/`). **Partial data:** missing step-04 CoAdd predictions are skipped
+**Not evaluated here:** the CoAdd model `eos3dys` (scoring it on CoAdd labels would be in-sample).
+**Partial data:** missing step-04 CoAdd predictions are skipped
 with a logged message; re-runs cleanly as step 04 completes. **Deferred:** the full multi-strain /
 multi-cutoff CoAdd matrix, cross-organism/specificity, ROC grid and per-submodel breakdown.
 ## 07_score_matrices.py
@@ -2082,8 +2043,8 @@ AUROC, NaN excluded from ever entering a top-N set) — no special-casing was ne
   (top)/`col_model`/`model_ids`/`model_colors` variables were deleted, not just left unused. Only the
   row-side (left) organism-class band remains.
 - **Cells are now literally square**, not stretched rectangles: `heatmap()` gained an `aspect`
-  parameter (default `"auto"`, unchanged for every other caller — `plots_eos3dys.py` and
-  `plots_euopenscreen.py` also share this function) and the two matrix classes pass `aspect="equal"`.
+  parameter (default `"auto"`, unchanged for every other caller — `plots_euopenscreen.py`
+  also shares this function) and the two matrix classes pass `aspect="equal"`.
   Panel footprint narrowed from the 27-column-era `cells=(3, 6)` (180 x 90 mm landscape) to
   `cells=(3, 3.6)` (108 x 90 mm), sized for the new 17-column width; `aspect="equal"` makes the cells
   exactly square regardless of any residual mismatch between this footprint and the actual data
@@ -2938,8 +2899,8 @@ trained on? One group per (model, organism) of the pathogen-subset endpoints (ru
 `eval_predictor_performance.pathogen_subset_endpoints`, re-derived from `config/08_endpoint_selection.csv`
 alone — 70 endpoints that way, vs the "59" in `src/default.py`; see the open question in the
 hand-over notes), plus the cytotoxicity
-models and `eos11sm` `abx_score`. Training data: `data/raw/training_data_annotation/` (placed manually
-from Drive, see the `NOTE:` in `00_download_data.py`). Writes per-molecule scores, a per-group
+models and `eos11sm` `abx_score`. Training data: `data/raw/training_data_annotation/`, currently not available (see the note under
+`00_download_data.py`). Writes per-molecule scores, a per-group
 summary (`16_summary.csv`) and, with `--plot-only`, five panels (`src/plots_eosquality_training.py`):
 `16_eosquality_training` (5 score columns × one row per endpoint group, 9 × 6 cells) and
 `16_eosquality_inner_outer` (Tanimoto similarity of the training set to itself, "inner", vs the
