@@ -161,6 +161,39 @@ Script-specific footprints and page arrangements. Footprints are also written to
 
 ### 01_ersilia_metadata.py (`save_metadata_figures`, `src/plots_metadata.py`)
 
+#### Figure 1: current layout and colours (2026-12-01)
+
+**This subsection is current. Where the older notes below give a different size, colour or
+arrangement for these panels, they are superseded.** The page is 180 mm wide.
+
+| Figure 1 | panel | saved page (mm) |
+|---|---|---|
+| a | schematic, drawn by hand | about 89 × 45 |
+| b | `hub_timeline` (step 01b) | 90.3 × 45 |
+| c | `task_subtask_waffle` (25 × 10 squares, legend in 3 columns) | 65.9 × 35 |
+| d | `output_by_subtask` | 55 × 37.5 |
+| e | `source_type_by_subtask` | 55 × 37.5 |
+| f | `biomedical_area_donut`, `license_class_donut`, `docker_architecture` | 20.4 wide each, 26–33 tall |
+| g | `runtime_100`, `image_size`, `output_dimension` | 48.4, 32.8, 32.9 × 37.5 |
+
+**Alignment** (applied by `tools/assemble_figure1.py`, a layout preview with panel letters; the
+publication figure is assembled in Illustrator): the outer donuts of f span exactly the squares of
+c; d's left axis and e's right axis match the outer axes of g; b's right axis matches them too.
+
+**Fixed positions.** The waffle grid and the donut rings are placed with `add_axes`, so
+`tight_layout` cannot move them: the PNG and PDF agree, and every ring is 18.5 mm
+(`DONUT_RING_MM`) at the same height whatever the legend length. `pin_ring` no longer exists.
+d and e sit side by side, each with its own axis title; the vertical-stack sizing code is no
+longer used.
+
+**Colours** (`src/plotting_colors.py`). Red, amber and lime mean the three Tasks (c, d, e, g).
+The other panels avoid them:
+- Biomedical area donut: five orange tones, no textures, darkest for the largest group.
+- Licence donut: greys, darker for more open terms, lightest for Not recorded.
+- Architecture donut: muted purple, darker for AMD + ARM.
+- Timeline: four blues, light to dark from the top track (Models, People, Commits, Issues).
+
+
 Thirteen panels, sized for a **183 × 170 mm** page laid out as rows of three 60 mm panels
 (3 across × ~2.8 rows), with `pathogen_circles` taking a 63 mm block of its own.
 
@@ -337,6 +370,8 @@ still holds with no exceptions: 95 Ready models carry a named Target Organism an
 Biomedical Area, **0 of either non-Annotation**.
 
 #### The two `*_by_subtask` stacks are sized to a page budget (2026-08-05)
+
+*Superseded 2026-12-01: d and e now sit side by side (see "current layout" above). Kept as history.*
 
 **They fill 52 × 50 mm between them, and their bars are the same thickness.** Those two
 requirements are the whole specification, and everything below follows from them. `Output` (4 bars)
@@ -573,43 +608,15 @@ side, which both shrinks the ring and opens a ~3.5 mm gap above a legend anchore
 hole, and the key beneath. One implementation, so they cannot drift apart; a subclass only prepares
 `(labels, values, colors)`.
 
-**The ring is pinned, not inherited** (`DONUT_RING_MM = 19.6`, `DonutPlot.pin_ring`). Left to itself the
-ring's size is a side effect of label length: `tight_layout` shrinks the axes to fit a legend wider than
-it, so the two-row architecture key squeezed its own ring to **18.18 mm against the other two panels'
-19.81 mm** — an 8 % difference driven by nothing but the string `"AMD64+ARM64"`. `pin_ring` runs after
-`tight_layout` (it needs the axes' final size in mm) and scales the *axis limits*, not the radius, so
-wedges, hatching and hole all scale together. Because a pie axis draws no frame, this also makes the
-**crop widths uniform** — the crop is ring + savefig pad in every case, **24.89 mm** for all three.
+**The ring is placed, not inherited** (`DONUT_RING_MM = 18.5`, `DonutPlot._place_ring_axes`). With a
+default subplot, `tight_layout` shrinks the axes to fit a legend wider than it, so the ring's size
+followed the length of the longest label. Each donut now draws on an `add_axes` axes at a fixed
+position at the top of its figure, which `tight_layout` leaves alone. Panel heights still differ,
+because the legends have different row counts; align the set on the rings.
 
-`DONUT_RING_MM` must stay **at or below the narrowest natural axes width**, or the ring overflows its
-axes and is clipped. The script prints each panel's natural axes width against the pin every run and
-says so loudly if one is short — that check is what caught the architecture panel twice, first at
-18.18 mm and again at 18.71 mm after the legend spacing was tightened. It was fixed properly by
-shortening the labels to **`AMD only` / `AMD + ARM`**, which restores the full 19.81 mm; the full
-`AMD64` / `ARM64` are the Docker platform identifiers and belong in a caption if precision matters.
-
-*Heights still differ and that is structural.* The panel is ring + legend band, so the two-entry
-architecture donut comes out **24.89 × 30.45 mm** against the others' **24.89 × 35.00 mm**. Widths and
-rings now match exactly, so **align the set on the rings or the left edges; the panel boxes differ in
-height only.**
-
-*No hue means two things across the set.* Licence holds turquoise / periwinkle / silver / fuchsia, so
-architecture moved off turquoise + periwinkle to **cobalt (AMD + ARM) / tangerine (AMD only)** —
-both substantive, since silver would cast x86-only as a residual rather than a real build target.
-Tangerine is a plain categorical hue here, as it is for Single Point in script 02; **a caption must not
-read it as flagging x86-only builds as a problem.** Architecture is ordered base-capability first
-("x86 only, then also ARM"), not by size.
-
-*The biomedical donut spends no colour at all.* Every wedge is the Annotation crimson, because every
-model in that panel *is* an Annotation model — colour would encode nothing. Groups separate by
-**pattern** (`BIOAREA_GROUP_HATCH`): solid for the largest, then progressively lighter-inked patterns
-so ink ordering matches size ordering, with the cross-hatch on the catch-all where it reads as "mixed".
-Patterns are white over the crimson (matplotlib hatches take the patch edge colour), so a wedge still
-registers as red at a glance, and the legend swatches carry the same patterns so the key cannot
-describe a mark the ring does not draw. **Hatch density is the repeat count** — nine repeats, because at
-three the ring showed finger-thick stripes and dots as thick as the ring itself — paired with
-`hatch.linewidth = 0.35` set in `plotting_base` (matplotlib's 1.0 default is the weight of a bar
-outline and turns a fill into damage).
+*Each donut has its own colour family (2026-12-01):* orange (biomedical area), grey (licence) and
+purple (architecture), none of them used by the Tasks. Textures were dropped from the biomedical
+donut. Architecture is ordered base-capability first ("x86 only, then also ARM"), not by size.
 
 *Legend rows carry the count but **not** the share.* That is what sets the panel size: the legend must
 stay narrower than the ring or `tight_layout` shrinks the axes to fit it and the ring collapses, and at
@@ -643,11 +650,11 @@ sweep of this panel gave 29.88 mm where the real run gave 30.48 mm at the same f
 `_DONUT_CROP_PAD_MM` is calibrated against the script. The same trap applies to any other panel
 calibrated by measurement.
 
-`docker_architecture` is the two-wedge member of the donut set: **AMD only 79 (38%)** in tangerine,
-**AMD + ARM 129 (62%)** in cobalt.
+`docker_architecture` is the two-wedge member of the donut set: **AMD only 46 (19%)** in pale
+purple, **AMD + ARM 198 (81%)** in muted purple.
 The field only ever holds `AMD64` or `AMD64,ARM64` — there is no ARM-only build, so this is "also built
 for ARM" versus "x86 only". It is a **snapshot, not a trend**: dual-arch is 45% among models
-incorporated in 2021 and 77% among 2026 ones, so the 62% is accumulated stock rather than current
+incorporated in 2021 and 77% among 2026 ones, so the 81% is accumulated stock rather than current
 build practice, and a caption must give the metadata snapshot date.
 
 **Legends across this figure's subtask panels.** `task_subtask` uses `SUBTASK_COLORS` (not
@@ -661,17 +668,17 @@ key.**
 
 ### 01b_community_stats.py (`save_timeline_figure`, `src/plots_timeline.py`)
 
-**One** panel, `hub_timeline`, `cells=(1.05, 6)` = **180 × 31.5 mm**, containing four stacked
+**One** panel, `hub_timeline`, saved at **90 × 45 mm** (2026-12-01; the notes on a 180 mm, 31.5 mm
+tall version further below are superseded), containing four stacked
 tracks on a single shared year axis. The only figure in the repo that is deliberately not one
-chart per file — see the shared-axis note above, which prescribes exactly this. Measured page
-after tight crop: **181.6 × 32.8 mm**.
+chart per file — see the shared-axis note above, which prescribes exactly this.
 
 | track | y measure | hue | source |
 |---|---|---|---|
-| Models | cumulative | cobalt | read from `output/01_models_metadata/models_over_time_by_task.csv` |
-| People | cumulative | turquoise | aggregated in-script from `commit_weeks.csv` |
-| Commits | per month | lime | aggregated in-script from `commit_weeks.csv` |
-| Issues | per month | tangerine | aggregated in-script from `org_participation.csv` |
+| Models | cumulative | lightest blue | read from `output/01_models_metadata/models_over_time_by_task.csv` |
+| People | cumulative | light blue | aggregated in-script from `commit_weeks.csv` |
+| Commits | per month | mid blue | aggregated in-script from `commit_weeks.csv` |
+| Issues | per month | dark blue | aggregated in-script from `org_participation.csv` |
 
 Only the Models track is read; the other three are aggregated by the script itself from
 `data/raw/github_stats/`, scoped to the **247** repos that are the Model Hub (`repo_set.csv`) and
@@ -763,15 +770,11 @@ decorations"). `save_timeline_figure` catches that message and reports it as one
 regression guard. It deliberately does **not** report "not compatible with tight_layout", which
 `add_axes` always raises and which is the mechanism working as intended.
 
-**One hue per track, at full strength, and it is decorative.** `TIMELINE_HUES` /
-`TIMELINE_COLORS` in `plotting_colors.py` — cobalt, turquoise, lime, tangerine. Assigned
-**explicitly**, not by zipping `_CATEGORICAL_HUES`: People takes turquoise, which the pick order
-would have given to a fifth track. Spending the repo's default/positive hue on a decorative track
-is only acceptable because no track here encodes a category — each is named by its label and no
-two share a scale. `TIMELINE_FILL_ALPHA = 1.0`: the fills are the **full hue, not a wash**, since
-at 3.4 mm a tinted band is barely distinguishable from white. Hues are stored as **names**, not
-resolved colours, so a nested second series can be asked for via `hue(name, lighten=...)`;
-`distinct_colors()` returns tuples that cannot be lightened.
+**One blue per track, and it is decorative.** `TIMELINE_COLORS` in `plotting_colors.py` holds four
+shades of blue, light to dark from the top track to the bottom one (2026-12-01), set explicitly
+because lightening one hue four times gave steps too close to tell apart. No track encodes a
+category: each is named by its label and no two share a scale. `TIMELINE_FILL_ALPHA = 1.0`: the
+fills are the **full colour, not a wash**.
 
 **Year ticks every year** (`YearLocator(1)`). At 180 mm all seven labels fit with room to spare;
 a 45 mm panel would need step 2.
