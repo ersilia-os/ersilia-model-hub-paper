@@ -259,8 +259,8 @@ record of the last genuine Airtable pull. **To revert once the sync lands:** bum
 the f-string, re-run `00_download_data.py`. Both `00` and `01` now print the *filename* alongside the
 date, so no run can be mistaken for a dated snapshot.
 
-Schema is identical (same 44 columns). The four `In progress` models (`eos1tt2`, `eos48ue`, `eos6ru5`,
-`eos6wdw`) are gone, so the total falls 222 → 218 while **Ready is unchanged at 218** — no panel loses
+Schema is identical (same 44 columns). The four `In progress` models (`eos1tt2`, `eos48ue`, `eos6ru5` and
+one other) are gone, so the total falls 222 → 218 while **Ready is unchanged at 218** — no panel loses
 a model. Every model's Description and Interpretation was rewritten; `Image Size` and the five
 `Computational Performance` columns differ on most rows but only in the second decimal (rounding, not
 re-measurement).
