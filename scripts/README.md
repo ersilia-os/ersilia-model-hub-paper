@@ -4,10 +4,14 @@ Numbered scripts run in order. Figure and plotting conventions (sizing, formats,
 layouts) live in [`docs/figure_conventions.md`](../docs/figure_conventions.md).
 
 ## 00_download_data.py
-Stages all input data in five stages: companion repos (published data in the public eosvc bucket),
-GitHub compound lists (Ersilia reference library, DrugBank), the dated Airtable snapshot, Isaura
-reference-library predictions, and a validation report. Skip-if-exists, so it is safe to re-run.
-`--skip-isaura` stops after the Airtable snapshot.
+Stages all input data: companion repos (published data in the public eosvc bucket), GitHub compound
+lists (Ersilia reference library, DrugBank), the dated Airtable snapshot, run_columns, GitHub
+activity, Isaura reference-library predictions, and a validation report. Skip-if-exists, so it is
+safe to re-run. `--skip-isaura` stops before the Isaura predictions.
+**GitHub activity (for step 01b):** issues, pull requests and weekly commits, written to
+`data/raw/github_stats/` by `src/github_stats.py`. **Public repositories only** (2026-12-01):
+`data/` is public, and an authenticated `gh` also sees private repositories. To refresh, delete the
+folder and re-run; `snapshot.json` records the collection date.
 **Airtable snapshot (2026-11-30):** committed to git as `config/airtable_metadata_{YYYYMMDD}.csv`, so
 every clone has the exact file the analysis used. Script 00 downloads a snapshot only when
 `AIRTABLE_SNAPSHOT_DATE` is today. If the file is missing on any other day, it stops with an error
@@ -685,7 +689,7 @@ figure-fraction positions on one `xlim`. Separately-saved panels cannot do this 
 sizes each file's tick-label column to its own content, which is what leaves the two subtask
 stacks in step 01 0.25 mm out of register (see `docs/figure_conventions.md`).
 
-**Size: 180 × 31.5 mm nominal, 32.3 mm as cropped** — the cropped number is the one tuned, since
+**Size: 90 × 29.4 mm nominal, about 92 × 32.5 mm as saved** (half page width, 2026-12-01) — the saved height is the one tuned, since
 the outermost tick labels sit outside the axes box. Each track gets **4.4 mm** of drawing height.
 That budget is what forces hand-placed axes, a measured inter-track gap, two y ticks per track,
 horizontal rather than rotated track labels, x ticks on the bottom track only, and summing away
@@ -715,10 +719,7 @@ ends before the snapshot month. `models_cumulative` is blank for the partial mon
 01's series stops at the last month carrying an Incorporation Date, which is not the same claim as
 "no models were added".
 
-**EXPLORATORY — outside the `00_download_data.py` convention.** The GitHub input is collected by
-the standalone `tools/fetch_github_stats.py` rather than by step 00, because this figure may not
-survive review. If it is kept, fold the collector into a "Section 5 — GitHub" of step 00 and
-delete the tool.
+**Input.** The GitHub data is collected by step 00 (public repositories only, 2026-12-01).
 
 **Snapshot-dependent.** Unlike every other step, re-running this on a different day gives
 different numbers. The collection date is in `data/raw/github_stats/snapshot.json` and copied to
