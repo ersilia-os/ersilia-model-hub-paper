@@ -14,10 +14,14 @@ every clone has the exact file the analysis used. Script 00 downloads a snapshot
 instead of saving a later state of Airtable under the pinned date. To take a new snapshot, set the
 date to today and re-run.
 **Isaura models:** every Ready Annotation model in the snapshot, plus `EXTRA_ISAURA_MODELS` in
-`src/default.py` (`eos4djh` physicochemical descriptors and `eos1klk` 2D projection, both
-Representation models). All go to one folder, `data/processed/isaura_preds_ref_library/`, as
+`src/default.py` (`eos4djh` physicochemical descriptors and the seven Projection models,
+`eos1klk` among them; all Representation models). All go to one folder, `data/processed/isaura_preds_ref_library/`, as
 `{model_id}_{vMajor}.csv`. The major version always comes from the snapshot
 (`airtable_utils.prediction_version`), never pinned by hand (2026-11-30).
+**run_columns:** the output-column table of each of those models (`name`, `type`, `direction`,
+`description`), from the model's GitHub repo at the release tag the snapshot gives, saved as
+`data/raw/run_columns/{model_id}_{release}_run_columns.csv`. A bad or missing file prints a warning
+and does not stop the script.
 **Key decision:** ChEMBL model performance metrics are recomputed downstream from the per-fold
 `09_reports`; the staged `10_reports/` CSVs are kept only for fields that cannot be reconstructed
 (quality weights, decision cutoffs, discarded-model reasons).
