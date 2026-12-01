@@ -108,13 +108,10 @@ never drift onto different hues. `SOURCE_TYPE_COLORS` now survives only for the 
 - `task_subtask` — bars, one per subtask, grouped by task and ordered by count within it. Best for
   reading counts. No legend: each bar is named on the axis next to its own colour, which makes this
   panel the subtask colour key.
-- `task_subtask_waffle` — one square per model, **16 wide × 14 rows** (the script prints `blank`,
-  currently **6**). A ragged last row is unavoidable at 218 = 2 × 109, which has no divisor in the
-  usable 13–18 column range; 16 divided the earlier 208 exactly and is kept for the aspect ratio. Shows n
-  rather than stating it; reading 52 vs 39 means counting. Carries its own legend with counts, so it
-  is self-contained and can serve as the key too. That legend band is also what squares the panel —
-  the grid alone crops landscape (1.23 at 60 mm), and at quarter width the legend labels have to be
-  abbreviated (`_LEGEND_ABBREV`) or the key sets the crop and the squares fall to 1.99 mm.
+- `task_subtask_waffle` — one square per model, **25 wide × 10 rows** at 65.9 mm (2026-12-01; the
+  script prints `blank`, the unfilled cells of the last row). Shows n rather than stating it; reading
+  52 vs 39 means counting. Carries its own legend with counts, in three columns of abbreviated labels
+  (`_LEGEND_ABBREV`), so it can serve as the key too.
 
 **Legends:** the two `*_by_subtask` stacks carry none — no room at ~52 × 25 mm each, where a 6-entry
 key would be several times taller than the plot, and they are meant to sit beside a key panel. **So if either goes into the figure, `task_subtask` or
@@ -392,7 +389,7 @@ exactly as designed. Rather than folding it into Antimicrobial, the fungal areas
 `eos3f8h`, `eos8jx6`, `eos4f95`). Consequences to know:
 - **A caption saying "antimicrobial" no longer covers antifungal activity** — it is reported
   separately. The protozoal/helminth stretches (Malaria, Schistosomiasis) are unchanged.
-- The donut's hatch scheme gained a fifth pattern. `Antifungal` takes the **backslash, mirroring
+- *(Superseded 2026-12-01: the donut no longer uses textures.)* The donut's hatch scheme gained a fifth pattern. `Antifungal` takes the **backslash, mirroring
   ADMET's forward slash**, so the two read as a pair; this is a **deliberate exception to the
   ink-ordering rule** (its ink matches ADMET's despite being the smallest group), documented in
   `src/plotting_colors.py`. Every pattern lighter than the dots aliased on a wedge that thin.
@@ -476,34 +473,25 @@ its panel and buried the swarm underneath. Pass `face=` only where the box has m
 or no swarm at all; on a filled box the median reverts to `INK` so it survives an opaque body.
 **Scripts 02, 03 and 05 need a re-run to pick this up.**
 
-**Three donuts, one family** (`DonutPlot`), **25 mm wide each** (75 mm for the set): ring, total in the
-hole, key beneath with names and counts. Labels cannot go around the ring at this width — it is
-geometrically impossible, not just tight ("Non-commercial 1 (<1%)" alone is 20 mm of text) — and the
-legend is also the only way a 1.7° wedge gets named at all. **Legend rows carry the count but not the
-share**, because the legend has to stay narrower than the ring or it collapses it, and the share is
-what the ring already encodes. **The ring is pinned to a fixed 19.6 mm in all three** (`DonutPlot.pin_ring`) — otherwise
-`tight_layout` sizes it around the legend and a longer label silently shrinks the ring; crop widths are
-an identical 24.89 mm. **Heights still differ** (the two-entry architecture donut is 30.45 mm tall, the
-others 35.00 mm), so align the set on the rings or the left edges.
+**Three donuts, one family** (`DonutPlot`, about 20 mm wide each): ring, total in the hole, key
+beneath with names and counts. Labels cannot go around the ring at this width, and the legend is also
+the only way a very thin wedge gets named. **Legend rows carry the count but not the share.** Each
+ring is placed at a fixed position and size (`DONUT_RING_MM = 18.5`), so the three align whatever
+their legend length (2026-12-01).
 
-- `license_class_donut` — Permissive 116 turquoise, Copyleft 67 periwinkle, Not recorded 31 silver,
-  Non-commercial 4 **fuchsia** (the one use of that hue in the repo, because a 4-of-218 wedge in any
-  calmer colour is invisible). Four **reuse classes, not the twelve licences**: five licences have
-  exactly one model each, a 1.7° wedge that cannot be seen or labelled, so per-licence detail stays in
-  `license_grouped_counts.csv` (and the ungrouped `license_counts.csv` beside it, which keeps the
-  `-or-later` / `-only` distinction the grouped file collapses). A licence with no `LICENSE_CLASS`
-  entry **raises** (added 2026-08-14) rather than being dropped from the donut — the same guard the
-  Biomedical Area grouping has.
-- `docker_architecture` — **AMD only 77 tangerine, AMD + ARM 141 cobalt**, ordered base-capability
-  first. Moved off turquoise/periwinkle so no hue means two things across the set; tangerine is a plain
-  categorical hue here, **not** a warning about x86-only builds.
-- `biomedical_area_donut` — the alternative to the bar strip, on the same five groups. **One hue, five
-  patterns**: every model in it is an Annotation model, so colour would encode nothing; groups separate
-  by hatch instead (solid → diagonal → dots → cross-hatch for the catch-all, with Antifungal on the
-  mirrored backslash). **The hole reads 95 while the legend rows add to 98** — three models carry areas
-  in two groups. That is real; a caption should say so. **At n = 3 the Antifungal wedge is a sliver and
-  its hatch is not legible in the ring itself** — only in the legend swatch. If that group matters to
-  the argument, prefer the bar strip, where it reads cleanly.
+- `license_class_donut` — Permissive 133, Copyleft 68, Not recorded 30, Non-commercial 13, in greys,
+  darker for more open terms and lightest for Not recorded (2026-12-01; red, amber and lime are left
+  to the Tasks). Four **reuse classes, not the twelve licences**: several licences cover too few models for
+  a visible wedge, so per-licence detail stays in `license_grouped_counts.csv` (and the ungrouped
+  `license_counts.csv` beside it, which keeps the `-or-later` / `-only` distinction the grouped file
+  collapses). A licence with no `LICENSE_CLASS` entry **raises** (added 2026-08-14) rather than
+  being dropped from the donut — the same guard the Biomedical Area grouping has.
+- `docker_architecture` — **AMD only 46 (pale purple), AMD + ARM 198 (muted purple)**, ordered
+  base-capability first.
+- `biomedical_area_donut` — the alternative to the bar strip, on the same five groups, in **five
+  orange tones without textures** (2026-12-01), darkest for the largest group. **The hole reads 95
+  while the legend rows add to 98** — models carry areas in two groups. That is real; a caption should
+  say so.
 
 **Runtime batch size: 100 molecules** (`RUNTIME_BATCH` in `src/default.py`; the five
 `Computational Performance` columns are 1/10/100/1,000/10,000 molecules). A `-1` in those columns means
@@ -517,7 +505,7 @@ and representation models the number is container startup, **not throughput — 
 indicative only; every tick label carries its `n` and the script prints coverage on each run.
 
 The architecture donut is a **snapshot, not a trend** (45% dual-arch among 2021 models vs 77% among
-2026 — the 62% is accumulated stock, not current practice), so a caption needs the metadata snapshot
+2026 — the 81% is accumulated stock, not current practice), so a caption needs the metadata snapshot
 date.
 
 **Panel sizes:** `task_subtask` is 60 × 60 mm (`cells=(2,2)`); the waffle and the two box panels are
@@ -641,7 +629,10 @@ been run. This script is the merge of the former steps 08 (community aggregation
 timeline figure), reduced to only what the timeline needs — the eight community panels, the
 contributor region map and the workflow-runs series were dropped on 2026-08-04.
 
-**Hub-scoped, not org-wide: 7 core + 240 model = 247 repos.** Core is `ersilia`, `ersilia-pack`,
+**Every issue counts (2026-12-01).** Several issues opened by one person in one repo on one day were
+previously merged into one; each is now counted.
+
+**Hub-scoped, not org-wide: 7 core repos plus every public model repo (276 on 2026-12-01).** Core is `ersilia`, `ersilia-pack`,
 `ersilia-pack-utils`, `ersilia-maintenance`, `ersilia-model-workflows`, `eos-template`,
 `ersilia-apptainer`. Models are matched by `^eos[0-9a-z]{4}$` — **an `eos` prefix is not enough**,
 since it also catches `eosvc`, `eosbench`, `eosframes`, `eosquality`, `eosdev` and `eos-demo`,
@@ -689,9 +680,8 @@ figure-fraction positions on one `xlim`. Separately-saved panels cannot do this 
 sizes each file's tick-label column to its own content, which is what leaves the two subtask
 stacks in step 01 0.25 mm out of register (see `docs/figure_conventions.md`).
 
-**Size: 90 × 29.4 mm nominal, about 92 × 32.5 mm as saved** (half page width, 2026-12-01) — the saved height is the one tuned, since
-the outermost tick labels sit outside the axes box. Each track gets **4.4 mm** of drawing height.
-That budget is what forces hand-placed axes, a measured inter-track gap, two y ticks per track,
+**Size: 90 × 45 mm as saved** (half page width, 2026-12-01), four shades of blue from light to dark.
+The thin tracks are what force hand-placed axes, a measured inter-track gap, two y ticks per track,
 horizontal rather than rotated track labels, x ticks on the bottom track only, and summing away
 any category breakdown. The figure sits near the height at which matplotlib's `tight_layout`
 refuses to run; the script warns if a future change crosses that line.
