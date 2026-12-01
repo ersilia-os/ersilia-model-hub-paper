@@ -40,7 +40,7 @@ from plotting_colors import (REFERENCE_LINE, TIMELINE_COLORS, TIMELINE_FILL_ALPH
                              TIMELINE_HUES, TIMELINE_SECONDARY_LIGHTEN, hue)
 from plotting_utils import LEGEND_KW
 
-#: Full page width, four very thin tracks: 29.4 mm nominal, which crops to **32.3 mm** —
+#: Half page width, four very thin tracks: 90 x 29.4 mm nominal, which crops to about 32.5 mm tall —
 #: the size actually placed on the page, and the number that was tuned. The nominal figure is
 #: smaller than the crop because the outermost tick labels sit outside the axes rectangle; picking
 #: `rows` from the nominal height would miss the target by ~10%.
@@ -48,10 +48,10 @@ from plotting_utils import LEGEND_KW
 #: Each track gets ~4.4 mm of drawing height. Everything below (the inter-track gap, which ticks get
 #: labels, hand-placed axes) is a consequence of that budget. The script prints the measured
 #: per-track height on every run so the margin stays checkable rather than assumed.
-TIMELINE_CELLS = (0.98, 6)
+TIMELINE_CELLS = (0.98, 3)
 
 #: One year tick per year. The 45 mm community panels need ``YearLocator(2)`` because six labels
-#: collide at that width; at 180 mm all seven fit with room to spare.
+#: collide at that width; at 90 mm all of them still fit.
 _YEAR_TICK_STEP = 1
 
 #: Gap between tracks, in figure coordinates. Not cosmetic: with the tracks touching, a track's "0"
@@ -68,8 +68,8 @@ _TRACK_GAP = 0.06
 #: the single shared year axis. Both are deliberately a little generous: ``bbox_inches="tight"``
 #: crops whatever is unused, so over-reserving costs nothing on the page, while under-reserving
 #: clips a label.
-_MARGIN_LEFT = 0.105
-_MARGIN_RIGHT = 0.995
+_MARGIN_LEFT = 0.21
+_MARGIN_RIGHT = 0.99
 _MARGIN_BOTTOM = 0.20
 _MARGIN_TOP = 0.98
 
@@ -82,7 +82,7 @@ _Y_TICK_BINS = 3
 #: Set past the widest tick label ("1,000") so the two never collide. Because every track uses the
 #: same value, the four labels are left-aligned with each other by construction — which is also
 #: what ``fig.align_ylabels`` would do, kept as well since it costs nothing.
-_YLABEL_X = -0.055
+_YLABEL_X = -0.125
 
 
 def _line_handle(color, label):
@@ -248,7 +248,7 @@ class HubTimelinePlot(MultiPanelPlot):
         # HORIZONTAL track label, against the house default of a rotated one. Rotated, "Commits"
         # is ~7 mm of type standing in a ~4 mm track: the four labels overlapped each other into a
         # single unreadable column ("IssuesCommitsPeopleModels"). Laid flat, each is ~2.1 mm tall
-        # and fits, at the cost of ~8 mm of the 180 mm width — 4%, which this figure can afford
+        # and fits, at the cost of ~8 mm of the 90 mm width, which this figure can afford
         # and the vertical budget cannot.
         ax.yaxis.label.set(rotation=0, ha="right", va="center")
         ax.yaxis.set_label_coords(_YLABEL_X, 0.5, transform=ax.transAxes)
