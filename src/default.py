@@ -505,7 +505,7 @@ CONSENSUS_COLUMN = "consensus_score"
 CURATED_PREDICTORS = {
     "physchem": ["mw", "tpsa", "clogp"],
     "cytotox": ["cytotoxicity_hepg2", "cytotoxicity_hskmc", "cytotoxicity_imr90",
-                "cytotoxicity_ic50", "ic50_hepg2_72h_5um", "ic50_hepg2_72h_10um"],
+                "cytotoxicity_ic50", "ic50_hepg2_72h_5um_rank", "ic50_hepg2_72h_10um_rank"],
     "abx": ["abx_score", "num_sim_0_5_all", "num_sim_0_5_subset"],
 }
 
@@ -561,7 +561,7 @@ AUROC_MATRIX_CMAP = "crimson_cobalt"
 # `physchem` (mw/clogp/tpsa) is not here — it was dropped from the matrix entirely, not merged.
 MERGED_PREDICTOR_GROUPS = {
     "cytotox": ["cytotoxicity_ic50",                              # eos3dys
-                "ic50_hepg2_72h_5um", "ic50_hepg2_72h_10um",       # eos3le9
+                "ic50_hepg2_72h_5um_rank", "ic50_hepg2_72h_10um_rank",       # eos3le9
                 "cytotoxicity_hepg2", "cytotoxicity_hskmc", "cytotoxicity_imr90"],  # eos42ez
     "abx": ["abx_score", "num_sim_0_5_all", "num_sim_0_5_subset"],
 }
