@@ -30,6 +30,18 @@ def pale(colour, amount=0.68):
     return tuple(c + (1.0 - c) * amount for c in to_rgb(colour))
 
 
+def sheet_cells(geo, cols=None):
+    """Figure footprint ``(rows, cols)`` in 3 cm cells for a sheet, keeping each atlas cell square.
+
+    ``cols`` defaults to 4 for the 13-column endpoint sheet and to the full page width (6) for a
+    wider sheet that also holds the Chemical space country.
+    """
+    nr, nc = geo["shape"]
+    if cols is None:
+        cols = 4 if nc <= 14 else 6
+    return (int(round(cols * (nr + 2 * MARGIN) / (nc + 2 * MARGIN))), cols)
+
+
 def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
     """Draw hatched paper, optional territory tint, borders, names and the map-sheet frame.
 
@@ -47,17 +59,17 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
     tiles : bool
         Draw the irregular endpoint tiles (``geo["tiles"]``) as thin white outlines over the terrain.
     """
-    grid = geo["grid"]
+    nr, nc = geo["shape"]
     m = MARGIN
-    ax.set_xlim(-m, grid + m)
-    ax.set_ylim(grid + m, -m)
+    ax.set_xlim(-m, nc + m)
+    ax.set_ylim(nr + m, -m)
     ax.set_aspect("equal")
     ax.axis("off")
     ax.add_patch(
         Rectangle(
             (-m, -m),
-            grid + 2 * m,
-            grid + 2 * m,
+            nc + 2 * m,
+            nr + 2 * m,
             facecolor="white",
             edgecolor="none",
             zorder=0,
@@ -68,7 +80,7 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
         table = np.array([pale(tint[k]) for k in geo["provinces"]])
         ax.imshow(
             table[geo["label_province"]],
-            extent=(0, grid, grid, 0),
+            extent=(0, nc, nr, 0),
             interpolation="nearest",
             zorder=1,
         )
@@ -112,7 +124,7 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
     )
     # Country borders: white casing, a crisp stripe in each side's category colour, then the dark
     # dash-dot line on top. Widths are in cells so they scale with the figure.
-    cell = ax.figure.get_figwidth() * 72.0 / (grid + 2 * m)  # points per cell
+    cell = ax.figure.get_figwidth() * 72.0 / (nc + 2 * m)  # points per cell
     ax.add_collection(
         LineCollection(
             cty, colors="white", linewidths=0.24 * cell, zorder=5, capstyle="round"
@@ -167,7 +179,7 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
             )
         )
 
-    ppc = ax.figure.get_figwidth() * 72.0 / (grid + 2 * m)  # points per cell
+    ppc = ax.figure.get_figwidth() * 72.0 / (nc + 2 * m)  # points per cell
     halo = [patheffects.withStroke(linewidth=2.2, foreground="white", alpha=0.9)]
     for nm in geo["names"]:
         if nm["kind"] == "country":
@@ -211,15 +223,15 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
     # Map-sheet frame: a thin inner neatline, an alternating ruler band (one cell per bar) and a
     # heavier outer line, as on a printed sheet.
     band = 0.07
-    for t in range(grid):
+    for t in range(max(nr, nc)):
         if t % 2:
             continue
-        for rect in (
-            (t, -band, 1, band),
-            (t, grid, 1, band),
-            (-band, t, band, 1),
-            (grid, t, band, 1),
-        ):
+        rects = []
+        if t < nc:
+            rects += [(t, -band, 1, band), (t, nr, 1, band)]
+        if t < nr:
+            rects += [(-band, t, band, 1), (nc, t, band, 1)]
+        for rect in rects:
             ax.add_patch(
                 Rectangle(rect[:2], rect[2], rect[3], facecolor=INK, edgecolor="none", zorder=9)
             )
@@ -227,8 +239,8 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
         ax.add_patch(
             Rectangle(
                 (-off, -off),
-                grid + 2 * off,
-                grid + 2 * off,
+                nc + 2 * off,
+                nr + 2 * off,
                 fill=False,
                 edgecolor=INK,
                 linewidth=lw,
@@ -240,7 +252,9 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
 class BaseMapPlot(BasePlot):
     """The atlas geography on its own: tinted territories, borders, names, frame."""
 
-    def __init__(self, geo, tint, ax=None, cells=(4, 4)):
+    def __init__(self, geo, tint, ax=None, cells=None):
+        if cells is None:
+            cells = sheet_cells(geo)
         BasePlot.__init__(self, ax=ax, cells=cells)
         self.name = "19_basemap"
         draw_sheet(self.ax, geo, tint)
@@ -251,29 +265,33 @@ CONTOUR_STEP = 0.025
 INDEX_STEP = 0.10
 
 
-def draw_terrain(ax, t, rgb, grid):
+def draw_terrain(ax, t, rgb, shape):
     """Draw the lit terrain and its contour hierarchy under the territory borders.
 
     Parameters
     ----------
     t : numpy.ndarray
-        Stretched field in (0, 1), shape ``(grid*res, grid*res)``.
+        Stretched field in (0, 1), shape ``(rows*res, cols*res)``.
     rgb : numpy.ndarray
         Lit colours from ``atlas_terrain.relief_rgb``.
+    shape : tuple of int
+        ``(rows, cols)`` of the sheet in cells.
     """
-    ax.imshow(rgb, extent=(0, grid, grid, 0), interpolation="bilinear", zorder=1)
-    size = t.shape[0]
-    xs = (np.arange(size) + 0.5) / size * grid
+    nr, nc = shape
+    ax.imshow(rgb, extent=(0, nc, nr, 0), interpolation="bilinear", zorder=1)
+    ny, nx = t.shape
+    xs = (np.arange(nx) + 0.5) / nx * nc
+    ys = (np.arange(ny) + 0.5) / ny * nr
     thin = np.arange(CONTOUR_STEP, 1.0, CONTOUR_STEP)
     index = np.arange(INDEX_STEP, 1.0, INDEX_STEP)
     ax.contour(
-        xs, xs, t, levels=thin, colors="#5A3A2E", linewidths=0.12, alpha=0.30, zorder=2
+        xs, ys, t, levels=thin, colors="#5A3A2E", linewidths=0.12, alpha=0.30, zorder=2
     )
     ax.contour(
-        xs, xs, t, levels=index, colors="#5A3A2E", linewidths=0.28, alpha=0.55, zorder=2
+        xs, ys, t, levels=index, colors="#5A3A2E", linewidths=0.28, alpha=0.55, zorder=2
     )
     ax.contour(
-        xs, xs, t, levels=[0.5], colors="#3E2418", linewidths=0.55, alpha=0.85, zorder=2
+        xs, ys, t, levels=[0.5], colors="#3E2418", linewidths=0.55, alpha=0.85, zorder=2
     )
 
 
@@ -281,12 +299,14 @@ class TerrainMapPlot(BasePlot):
     """One molecule's terrain on the atlas geography."""
 
     def __init__(
-        self, geo, t, rgb, name, colors=None, tiles=False, ax=None, cells=(4, 4)
+        self, geo, t, rgb, name, colors=None, tiles=False, ax=None, cells=None
     ):
+        if cells is None:
+            cells = sheet_cells(geo)
         BasePlot.__init__(self, ax=ax, cells=cells)
         self.name = name
         draw_sheet(self.ax, geo, tint=None, colors=colors, tiles=tiles)
-        draw_terrain(self.ax, t, rgb, geo["grid"])
+        draw_terrain(self.ax, t, rgb, geo["shape"])
 
 
 class TerrainKeyPlot(BasePlot):

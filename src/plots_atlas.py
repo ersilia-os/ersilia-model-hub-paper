@@ -118,7 +118,9 @@ def save_atlas_figures(layouts, diagnostics, grid, output_dir):
     keys = zip(first["country"], first["province"].fillna(""))
     counts = dict(sorted(pd.Series(list(keys)).value_counts().items()))
     plots = [CategoryMapPlot(df, colors, name, grid) for name, df in layouts.items()]
-    plots += [CategoryKeyPlot(counts, colors), DecayPlot(diagnostics)]
+    plots += [CategoryKeyPlot(counts, colors)]
+    if len(diagnostics):
+        plots.append(DecayPlot(diagnostics))
     footprints = {}
     for p in plots:
         if p.is_available:

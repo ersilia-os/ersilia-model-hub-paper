@@ -8,6 +8,8 @@ endpoint) and no threshold.
 Depends only on numpy / pandas / pyarrow.
 """
 
+import re
+
 import numpy as np
 import pandas as pd
 import pyarrow.csv as pacsv
@@ -59,12 +61,68 @@ def _column_percentile(background, v):
     return v, p
 
 
+def _normal_name(name):
+    """Comparable form of a column name: lower case, no ``rank`` / ``proba`` / ``probability`` token,
+    Roman type numerals as digits (``polyketides_type_II`` -> ``polyketides_type_2``)."""
+    tokens = [t for t in name.lower().split("_") if t not in ("rank", "proba", "probability", "prob")]
+    for i, t in enumerate(tokens[1:], 1):
+        if tokens[i - 1] == "type" and t in ("i", "ii", "iii"):
+            tokens[i] = str(len(t))
+    return "_".join(tokens)
+
+
+def resolve_columns(header, wanted):
+    """Match the wanted column names (from the pair matrix) to the columns of a prediction file.
+
+    The matrix of endpoint pairs was computed from newer releases of some models than the ones staged
+    locally, so a few columns are named differently. Matching, in order: exact name; same name ignoring
+    case; same name after dropping ``rank`` / ``proba`` / ``probability`` tokens and reading Roman type
+    numerals as digits; finally, if exactly one wanted column and one file column remain unmatched, they
+    are paired. A ``*_rank`` column is taken to be a monotone transform of the file's score, so its
+    percentile against the library equals the percentile of the score (an assumption, reported).
+
+    Parameters
+    ----------
+    header : sequence of str
+        Column names of the prediction file (without ``key`` and ``input``).
+    wanted : sequence of str
+        Column names wanted.
+
+    Returns
+    -------
+    dict
+        ``{wanted name: (file column, how)}`` for every wanted name that could be matched; ``how`` is
+        ``exact``, ``case``, ``normalised`` or ``only-unmatched``.
+    """
+    header = [h for h in header if h not in ("key", "input")]
+    out = {}
+    taken = set()
+    for how, fn in (
+        ("exact", lambda x: x),
+        ("case", str.lower),
+        ("normalised", _normal_name),
+    ):
+        index = {}
+        for h in header:
+            index.setdefault(fn(h), []).append(h)
+        for w in wanted:
+            hits = index.get(fn(w), [])
+            if w not in out and len(hits) == 1 and hits[0] not in taken:
+                out[w] = (hits[0], how)
+                taken.add(hits[0])
+    left_w = [w for w in wanted if w not in out]
+    left_h = [h for h in header if h not in taken]
+    if len(left_w) == 1 and len(left_h) == 1:
+        out[left_w[0]] = (left_h[0], "only-unmatched")
+    return out
+
+
 def background_percentiles_from_csv(path, keys, endpoints):
     """Same as :func:`background_percentiles`, from one model's raw per-library prediction CSV.
 
     Only the ``key`` column and the wanted output columns are parsed (pyarrow), which is what makes
-    the multi-GB per-model files affordable. Endpoint ids are ``{model_id}:{column}``; columns the
-    file lacks stay NaN.
+    the multi-GB per-model files affordable. Endpoint ids are ``{model_id}:{column}``; the file's
+    column is found by :func:`resolve_columns`; columns it lacks stay NaN.
 
     Returns
     -------
@@ -73,7 +131,8 @@ def background_percentiles_from_csv(path, keys, endpoints):
     """
     cols = {e: e.split(":", 1)[1] for e in endpoints}
     header = pacsv.open_csv(path).schema.names
-    want = [c for c in dict.fromkeys(cols.values()) if c in header]
+    match = resolve_columns(header, list(cols.values()))
+    want = list(dict.fromkeys(f for f, _ in match.values()))
     table = pacsv.read_csv(
         path, convert_options=pacsv.ConvertOptions(include_columns=["key", *want])
     )
@@ -82,9 +141,10 @@ def background_percentiles_from_csv(path, keys, endpoints):
     values = pd.DataFrame(np.nan, index=sel.index, columns=list(endpoints))
     pct = values.copy()
     for e, c in cols.items():
-        if c in want:
+        if c in match:
+            f = match[c][0]
             values[e], pct[e] = _column_percentile(
-                df[c].to_numpy(dtype=float), sel[c].to_numpy(dtype=float)
+                df[f].to_numpy(dtype=float), sel[f].to_numpy(dtype=float)
             )
     return values, pct
 

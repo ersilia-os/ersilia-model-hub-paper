@@ -48,6 +48,9 @@ Outputs
     data/processed/annotation_preds_ref_library/{model_id}_{version}.csv
     data/processed/annotation_preds_ref_library/eos4djh_v1.csv
     data/processed/eos1klk_projection/eos1klk_v1.csv
+    data/processed/eos26a4_projection/eos26a4_v1.csv      (lazychemvis-coconut, Chemical space SOM)
+    data/processed/eos45di_projection/eos45di_v1.csv      (lazychemvis-enamine-hl, Chemical space SOM)
+    data/processed/eos19dk_projection/eos19dk_v1.csv      (MolCompass, Chemical space SOM)
 """
 
 import argparse
@@ -74,13 +77,19 @@ from default import (
     AIRTABLE_VIEW_ID,
     DRUGBANK_URL,
     EOSVC_PUBLIC_URL,
+    EQ_ARTIFACTS_SUBDIR,
+    ATLAS_CHEM_MODELS,
     PHYSCHEM_MODEL_ID,
     PROJECTION_MODEL_ID,
     PROJECTION_PREDS_SUBDIR,
     REFERENCE_LIBRARY_URL,
 )
 from airtable_utils import load_airtable_metadata
-from isaura_utils import download_from_isaura
+
+try:  # the isaura env has no eosquality and the eosquality env has no isaura: each flag needs only its own
+    from isaura_utils import download_from_isaura
+except ImportError:
+    download_from_isaura = None
 
 parser = argparse.ArgumentParser(
     description="Download and stage all input data for the analysis pipeline."
@@ -89,6 +98,26 @@ parser.add_argument(
     "--skip-isaura",
     action="store_true",
     help="Skip Section 4 (Isaura precalc predictions) and the validation summary — much faster.",
+)
+parser.add_argument(
+    "--atlas-projections-only",
+    nargs="*",
+    metavar="MODEL",
+    default=None,
+    help="Fetch only the projection models of the Chemical space country (all of ATLAS_CHEM_MODELS, or the "
+    "ones named) from Isaura, then exit. The reference library SMILES must already be staged.",
+)
+parser.add_argument(
+    "--annotation-only",
+    nargs="+",
+    metavar="MODEL",
+    default=None,
+    help="Fetch only the named annotation models from Isaura (release from the Airtable snapshot), then exit.",
+)
+parser.add_argument(
+    "--eosquality-only",
+    action="store_true",
+    help="Fetch only the pre-fitted eosquality artifacts (needs the eosquality env), then exit.",
 )
 args = parser.parse_args()
 
@@ -99,6 +128,107 @@ projection_dir = os.path.join(repo_root, "data", "processed", PROJECTION_PREDS_S
 os.makedirs(compound_lists_dir, exist_ok=True)
 os.makedirs(annotation_dir, exist_ok=True)
 os.makedirs(projection_dir, exist_ok=True)
+
+
+def fetch_atlas_projections(models=None):
+    """Fetch the reference-library outputs of the Chemical space projection models from Isaura.
+
+    One file per model, ``data/processed/<subdir>/<model>_v1.csv`` (``key``, ``input`` and the model's
+    coordinate columns), skip-if-exists. Release is pinned to v1, the major-version-only convention of
+    the annotation loop. ``eos1klk`` is Task = Representation, so the annotation loop never sees these
+    models; they are fetched here explicitly instead.
+    """
+    ref = os.path.join(compound_lists_dir, "reference_library_smiles.csv")
+    for model_id, spec in ATLAS_CHEM_MODELS.items():
+        if models and model_id not in models:
+            continue
+        out_dir = os.path.join(repo_root, "data", "processed", spec["subdir"])
+        os.makedirs(out_dir, exist_ok=True)
+        out_csv = os.path.join(out_dir, f"{model_id}_v1.csv")
+        print(f"\nDownloading {model_id} (2D projections, reference library)...", flush=True)
+        if os.path.exists(out_csv):
+            print(f"  Already exists: {model_id} v1")
+            continue
+        try:
+            download_from_isaura(
+                model_id=model_id, model_version="v1", input_csv=ref, output_path=out_dir
+            )
+            print(f"    -> {out_csv}")
+        except (Exception, SystemExit) as e:
+            print(f"  WARNING: {model_id} not available or failed: {e}")
+
+
+def fetch_annotation_models(models):
+    """Fetch the reference-library predictions of the named annotation models from Isaura.
+
+    The same download as the annotation loop of Section 4 (release from the Airtable snapshot, major
+    version only, skip-if-exists), for just the models named; used to add models after the main fetch,
+    for example the five atlas models that had no local file on 2026-12-01 (``eos2b6f``, ``eos531m``,
+    ``eos7eos``, ``eos7s53``, ``eos8bpb``).
+    """
+    ref = os.path.join(compound_lists_dir, "reference_library_smiles.csv")
+    meta = pd.read_csv(
+        os.path.join(raw_dir, AIRTABLE_METADATA_FILE), encoding="utf-8-sig", keep_default_na=False
+    ).set_index("Identifier")
+    for model_id in models:
+        release = str(meta.loc[model_id, "Release"]).strip() if model_id in meta.index else ""
+        if not release:
+            print(f"  Skipping {model_id}: no release version in metadata.")
+            continue
+        version = release.split(".")[0]
+        out_csv = os.path.join(annotation_dir, f"{model_id}_{version}.csv")
+        print(f"\nDownloading {model_id} {version} (reference library)...", flush=True)
+        if os.path.exists(out_csv):
+            print(f"  Already exists: {model_id} {version}")
+            continue
+        try:
+            download_from_isaura(
+                model_id=model_id, model_version=version, input_csv=ref, output_path=annotation_dir
+            )
+            print(f"    -> {out_csv}")
+        except (Exception, SystemExit) as e:
+            print(f"  WARNING: {model_id} {version} not available or failed: {e}")
+
+
+def fetch_eosquality_artifacts():
+    """Fetch every pre-fitted eosquality model of the public store into data/raw/.
+
+    One ``<eos_id>_<vN>_domain.zip`` per Ersilia model (reference and training modalities, fitted on the
+    Ersilia reference library v0). Uses ``eosquality.catalog()`` / ``eosquality.fetch()``, so it needs an
+    eosquality that has them (main from commit f320de6, after the 0.4.0 release). A file already present with
+    the stored size is kept; a file of the same name but another size (e.g. one fitted by an older eosquality,
+    which the current one refuses to read) is replaced. Used by step 16. The zips embed the training molecules.
+    """
+    import eosquality
+
+    out_dir = os.path.join(raw_dir, EQ_ARTIFACTS_SUBDIR)
+    os.makedirs(out_dir, exist_ok=True)
+    store = eosquality.catalog()
+    print(f"\nPre-fitted eosquality models: {len(store)} in the store (fitted with "
+          f"eosquality {', '.join(sorted(set(store['eosquality_version'].dropna())))})")
+    for row in store.itertuples():
+        name = f"{row.eos_id}_{row.version}_domain.zip"
+        path = os.path.join(out_dir, name)
+        stale = os.path.exists(path) and os.path.getsize(path) != row.size
+        if os.path.exists(path) and not stale:
+            print(f"  already there: {name}")
+            continue
+        print(f"  {'replacing' if stale else 'fetching'}: {name} ({row.size / 1e6:.0f} MB)", flush=True)
+        eosquality.fetch(row.eos_id, out_dir, version=row.version, force=stale)
+
+
+if args.eosquality_only:
+    fetch_eosquality_artifacts()
+    sys.exit(0)
+
+
+if args.atlas_projections_only is not None:
+    fetch_atlas_projections(args.atlas_projections_only)
+    sys.exit(0)
+
+if args.annotation_only is not None:
+    fetch_annotation_models(args.annotation_only)
+    sys.exit(0)
 
 
 # =============================================================================
@@ -386,6 +516,12 @@ SECTION1_SOURCES = [
 # (user-directed, 2026-11-30) from the user's Desktop/all.csv, unedited. Used by step 17. Too large
 # for git: eosvc-tracked like the rest of data/raw.
 
+# NOTE: data/raw/endpoint_pairs_slim.csv.gz (34 MB; 2,329,561 pairs of 2,159 Model Hub endpoints, 129
+# Annotation and 7 Projection models) has no automated source yet. The full matrix (46 statistics per
+# pair, 1.1 GB, received 2026-12-01 as ~/Downloads/endpoint_pairs_all.csv.gz, unedited) is reduced to
+# the columns step 17 reads by `tools/slim_endpoint_pairs.py`; nothing is filtered. Too large for git:
+# eosvc-tracked like the rest of data/raw. It supersedes data/raw/endpoints_correlations.csv (460 endpoints).
+
 # NOTE: the eosquality reference library (~2.2 GB: Morgan FP index, 50-NN self-neighbour
 # arrays, physchem/MACCS matrices, plus the library SMILES CSV) is NOT fetched here. It
 # lands in the ~/.eosquality/ PACKAGE CACHE, not in this repo's data/ tree — the same
@@ -412,6 +548,12 @@ for source in SECTION1_SOURCES:
         rename_fn=source.get("rename"),
         recursive=source.get("recursive", False),
     )
+
+try:
+    fetch_eosquality_artifacts()
+except ImportError:
+    print("\n[SKIP] eosquality is not installed here: run `00_download_data.py --eosquality-only` "
+          "in the eosquality env to fetch the pre-fitted artifacts (step 16).")
 
 
 # =============================================================================
@@ -582,24 +724,10 @@ else:
     except (Exception, SystemExit) as e:
         print(f"  WARNING: {PHYSCHEM_MODEL_ID} not available or failed: {e}")
 
-# eos1klk (2D projector, Task=Representation/Projection) is not "Annotation", so the loop above
-# never sees it — fetched here explicitly instead. Release is pinned to v1 (Airtable "v1.2.0"),
-# following the same major-version-only convention as the annotation loop.
-print(f"\nDownloading {PROJECTION_MODEL_ID} (2D projector, reference library)...")
-projection_output_csv = os.path.join(projection_dir, f"{PROJECTION_MODEL_ID}_v1.csv")
-if os.path.exists(projection_output_csv):
-    print(f"  Already exists: {PROJECTION_MODEL_ID} v1")
-else:
-    try:
-        download_from_isaura(
-            model_id=PROJECTION_MODEL_ID,
-            model_version="v1",
-            input_csv=ref_path,
-            output_path=projection_dir,
-        )
-        print(f"    -> {projection_output_csv}")
-    except (Exception, SystemExit) as e:
-        print(f"  WARNING: {PROJECTION_MODEL_ID} not available or failed: {e}")
+# The 2D projectors (Task=Representation/Projection, so not "Annotation") are fetched explicitly: eos1klk
+# for steps 10 to 13, and with eos26a4, eos45di and eos19dk for the Chemical space country of steps 18 and
+# 19 (ATLAS_CHEM_MODELS in src/default.py).
+fetch_atlas_projections()
 
 
 # =============================================================================

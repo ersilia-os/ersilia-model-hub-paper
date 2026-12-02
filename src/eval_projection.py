@@ -350,3 +350,52 @@ def run_coadd(proj, pred_path, selection_csv, output_dir, method=COADD_PROJECTIO
     table.to_csv(out_path, index=False)
     print(f"  -> {os.path.basename(out_path)} ({len(table)} rows)")
     return endpoints
+
+
+def load_chem_blocks(processed_dir, models):
+    """Join the 2D projections of several projection models, compound by compound.
+
+    Reads only the coordinate columns of each model's staged reference-library file
+    (``<processed_dir>/<subdir>/<model>_v1.csv``) and joins them on ``key``, so the order of compounds
+    in the files does not matter. Each 2D projection is one block.
+
+    Parameters
+    ----------
+    processed_dir : str
+        ``data/processed``.
+    models : dict
+        ``{model id: {"subdir": folder, "blocks": {block name: (x column, y column)}}}``, as
+        ``ATLAS_CHEM_MODELS`` in ``src/default.py``.
+
+    Returns
+    -------
+    tuple
+        ``(library, blocks)``: a DataFrame with ``key`` and one column per coordinate named
+        ``<model>:<block>:x`` / ``:y`` (compounds with any missing coordinate left out), and the list
+        of ``(block id, x column, y column)``.
+    """
+    frames, blocks = [], []
+    for model, spec in models.items():
+        path = os.path.join(processed_dir, spec["subdir"], f"{model}_v1.csv")
+        rename = {
+            src: f"{model}:{block}:{axis}"
+            for block, pair in spec["blocks"].items()
+            for axis, src in zip(("x", "y"), pair)
+        }
+        df = pd.read_csv(path, usecols=["key"] + list(rename)).rename(columns=rename)
+        n_dup = int(df["key"].duplicated().sum())
+        if n_dup:
+            print(f"  {model}: {n_dup} duplicate keys dropped")
+            df = df.drop_duplicates("key")
+        print(f"  {model}: {len(df)} compounds, {len(spec['blocks'])} projection(s)")
+        frames.append(df)
+        blocks += [(f"{model}:{b}", f"{model}:{b}:x", f"{model}:{b}:y") for b in spec["blocks"]]
+    library = frames[0]
+    for df in frames[1:]:
+        library = library.merge(df, on="key", how="inner")
+    print(f"  joined on key: {len(library)} compounds in every model")
+    cols = [c for _, x, y in blocks for c in (x, y)]
+    complete = library[cols].notna().all(axis=1)
+    if not complete.all():
+        print(f"  {int((~complete).sum())} compounds with a missing coordinate left out")
+    return library[complete].reset_index(drop=True), blocks

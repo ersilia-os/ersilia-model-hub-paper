@@ -17,6 +17,21 @@ Section 4 also fetches two Representation models explicitly, since the automatic
 version only (`v1`), matching the loop. **`eos4djh` lands in the annotation folder despite not being an
 annotation model** — the property steps read every property model from that one directory, and the model's real
 Task is recorded on `PHYSCHEM_MODEL_ID` in `src/default.py` rather than in the path.
+**Projection models for the Chemical space country** (`--atlas-projections-only [MODEL ...]` fetches just these and
+exits): besides `eos1klk`, `eos26a4` (lazychemvis-coconut, projections against COCONUT natural products), `eos45di`
+(lazychemvis-enamine-hl, against the Enamine Hit Locator) and `eos19dk` (MolCompass, a parametric t-SNE trained on
+ChEMBL), each into `data/processed/<model>_projection/<model>_v1.csv` (Isaura release `v1`; Hub incorporation 2026-03-23,
+2026-03-20 and 2026-08-06; Airtable snapshot 2026-11-09). All four are listed in `ATLAS_CHEM_MODELS` in `src/default.py`.
+Fetched 2026-12-01: 1,355,109 compounds each, the same keys as `eos1klk`, no missing values. Their UMAP and t-SNE are fitted
+surrogates and their TMAP is the nearest reference molecule's position (Hub descriptions), so coordinates mean something
+only relative to each model's own reference library.
+**Single annotation models** (`--annotation-only MODEL [MODEL ...]` fetches just these from Isaura and exits): the same download
+as the annotation loop (release from the Airtable snapshot, major version only, skip-if-exists), to add models after the main fetch.
+Used on 2026-12-01 for `eos2b6f`, `eos531m`, `eos7eos`, `eos7s53` and `eos8bpb`, which the endpoints atlas needed.
+**Endpoint-pair matrix for the endpoints atlas (no automated source yet):** `data/raw/endpoint_pairs_slim.csv.gz` (34 MB,
+2,329,561 pairs of 2,159 Model Hub endpoints). The full matrix (46 statistics per pair, 1.1 GB, received 2026-12-01) is
+reduced by `tools/slim_endpoint_pairs.py` to the columns step 17 reads; nothing is filtered. Too large for git
+(eosvc-tracked with `data/raw`). It supersedes `endpoints_correlations.csv` (460 endpoints).
 **Key decision:** ChEMBL model performance metrics are recomputed downstream from the per-fold
 `09_reports`; the staged `10_reports/` CSVs are kept only for fields that cannot be reconstructed
 (quality weights, decision cutoffs, discarded-model reasons).
@@ -2884,85 +2899,184 @@ not routed through `00_download_data.py`. See the `NOTE:` in Section 1 of that s
 **Run this script in the `paper` conda env** (which includes eosquality).
 
 ## 16_eosquality_training.py
-Fits `eosquality` on each model's **training sets** and scores a seeded random sample of the Ersilia
-reference library against them: how far does the library sit from what each Figure-3 model was
-trained on? One group per (model, organism) of the pathogen-subset endpoints (rule of
-`eval_predictor_performance.pathogen_subset_endpoints`, re-derived from `config/08_endpoint_selection.csv`
-alone — 70 endpoints that way, vs the "59" in `src/default.py`; see the open question in the
-hand-over notes), plus the cytotoxicity
-models and `eos11sm` `abx_score`. Training data: `data/raw/training_data_annotation/` (placed manually
-from Drive, see the `NOTE:` in `00_download_data.py`). Writes per-molecule scores, a per-group
-summary (`16_summary.csv`) and, with `--plot-only`, five panels (`src/plots_eosquality_training.py`):
-`16_eosquality_training` (5 score columns × one row per endpoint group, 9 × 6 cells) and
-`16_eosquality_inner_outer` (Tanimoto similarity of the training set to itself, "inner", vs the
-reference-library sample to the training set, "outer"; rows sorted by the inner median, IQR boxes only,
-5 × 3 cells), its label-free variant `_nolabels` (2 × 2), the pathogen-activity-only dumbbell
-`16_eosquality_dumbbell` (2.6 × 3: medians joined by a line, IQR bands, dot area = training-set size, outer dot
-coloured by pathogen, model ids spread down the left with leader curves) and `16_eosquality_dumbbell_violin`
-(same, with smoothed distributions from `16_density.csv`, trimmed to the 1st–99th percentile, instead of IQR bands).
-`--per-column eos6m2k,eos3dys,eos5eya` deconvolutes multi-output models into one fit per training column
-(`16_columns.csv`: training rows, rows kept, inner and outer median). The inner values (`16_inner_summary.csv`) come from the leave-one-out distances stored in
-each fitted eosquality artifact; for groups with several columns they are pooled across columns, which
-is not eosquality's per-molecule 66th-percentile rule (that is only defined for query molecules).
-**Sample:** 10,000 library molecules (`EQ_TRAINING_QUERY_N`, seed `RANDOM_SEED` = 42), the same for
-every model. A sample, not the whole library, only for cost: `run` is ~4 s per 1,000 molecules per
-model (~1.5 h per model for 1.36M). Easy to raise.
-**Consensus models:** the consensus has no training set of its own, so its group uses the training
-sets of *all* sub-endpoints. eosquality summarises across them itself (at most 10 medoid columns;
-66th percentile of the per-column values). No extra aggregation rule is applied.
-**Scores:** `trn_tanimoto` (5-NN Morgan similarity, raw and percentile), `trn_physchem`, `trn_match`, `trn_scaffold`
-(eosquality docs/concepts.md, "Training modality"). No cutoff is applied or drawn.
-**Not covered:** endpoints with no training file (confidential / unreleased / not a fitted model),
-listed with the reason in `output/16_eosquality_training/16_groups_skipped.csv`.
-**Environment:** needs eosquality ≥ 0.2.1 (run here with the clone at commit `1432dff`, RDKit
-2026.03.1) — the `eosquality` conda env, **not** the pinned `paper` env (`requirements.txt` still pins
-the older reference-only commit used by `xx_eosquality.py`). Plotting needs `stylia`: use `gradi`.
+Scores a seeded random sample of the Ersilia reference library against each model's **training sets**
+with the **pre-fitted eosquality artifacts** (nothing is fitted here): how far does the library sit from what
+each Figure-3 model was trained on? Artifacts are `<eos_id>_<vN>_domain.zip` files fetched by
+`00_download_data.py` (`--eosquality-only`, uses `eosquality.catalog()` / `fetch()`) into
+`data/raw/eosquality_artifacts/`, fitted on the Ersilia reference library v0 with eosquality 0.4.0.
+One group per (model, organism) of the pathogen-subset endpoints (`config/08_endpoint_selection.csv`),
+plus the cytotoxicity models and `eos11sm` `abx_score`. An artifact holds all training columns of its model;
+a group is scored with eosquality's public `run(columns=<group columns>)`, which searches only those columns'
+training sets and combines them at the 66th percentile (eosquality's own rule; no extra rule is added here).
+A `consensus_score` group uses every non-consensus column of the artifact.
+Writes per-molecule scores, a per-group summary (`16_summary.csv`) and, with `--plot-only` (needs stylia: use
+`gradi`), five panels (`src/plots_eosquality_training.py`): `16_eosquality_training`, `16_eosquality_inner_outer`
+(+ `_nolabels`), the pathogen-activity dumbbell `16_eosquality_dumbbell` and its violin version
+`16_eosquality_dumbbell_violin` (outer = library sample vs training, inner = training vs itself, dot area =
+training-set size).
+**Pooled rows (dumbbell only):** `eos3f8h` (EU OpenScreen) and `eos3dys` (CO-ADD) are each drawn as ONE row,
+because every pathogen of these models was trained on one compound library (user-directed, 2026-12-01; constant
+`EQ_POOLED_MODELS` in `src/default.py`): E. coli, K. pneumoniae and P. aeruginosa of `eos3f8h` share one identical
+training set, so their per-pathogen dots were identical. A pooled group (`pooled_<model>` in `16_groups.csv`,
+kind `pooled`) is scored with `run(columns=<all the model's pathogen columns>)` (`eos3dys`: all 16 columns, user-chosen,
+including the small MIC panels, which lowers its value to 0.268 against 0.267 to 0.351 per pathogen). Its inner values
+pool the distinct training sets once each, and its dot area is the library size (largest column), not the sum.
+The row is drawn with a pie dot and a striped outer violin in the pathogen colours. The per-pathogen groups stay
+in the CSVs and the other panels.
+**Inner values** are the leave-one-out distances stored in each artifact (eosquality has no public accessor, so they
+are read from the zip's `training_distance` files); for groups with several columns they are pooled across
+columns, which is not eosquality's per-molecule 66th-percentile rule (only defined for query molecules).
+**Sample:** 10,000 library molecules (`EQ_TRAINING_QUERY_N`, seed `RANDOM_SEED` = 42), the same for every model.
+**Not covered** (listed with the reason in `output/16_eosquality_training/16_groups_skipped.csv`): models with no
+artifact in the store (eos2l0q, eos4rta, eos4zfy, eos7kpb, eos9ivc, eos3le9), and group columns that are not in the
+artifact because the output column was renamed (eos1soi, eos5cl7, eos5nqn `hts_activity`, eos7yti): the artifact
+holds `*_rank` / other columns, so they are not mapped silently.
+**Environment:** the `eosquality` conda env with eosquality >= 0.4.0 (RDKit 2026.3.1, FPSim2 0.7.4, eosframes
+1.2.0 are exact pins of that release). The `paper` env still pins the older reference-only commit used by
+`xx_eosquality.py`.
 
 ## 17_molecule_atlas_map.py
-Lays every endpoint (Model Hub output column) out on a square grid for the endpoints atlas. Endpoints that agree
-in their top-scoring compounds are placed close together; countries and provinces become contiguous territories.
-Writes the layouts, diagnostics, a coverage table and category maps.
-**Affinity:** top-tail agreement. For a pair, the mean of the two log enrichments of one endpoint's top-10,000
-compounds inside the other's, over the largest possible log enrichment (0 = chance, 1 = identical top sets).
-Chosen over |Spearman| because they barely agree (rank correlation about 0.1 across cross-model pairs) and only
-the top compounds matter in practice. **Cutoff:** k = 10,000 (0.7% of the 1,355,109 library); Spearman and
-k = 1,000 / 100,000 layouts are written for comparison.
-**Arrangement:** classical MDS of `1 - affinity`, then Hungarian assignment to cells; for the territory layout each
-country, then each province, gets exactly its endpoint count of cells, then a greedy swap repair makes every
-country one blob. Deterministic, no seed.
-**Source:** `data/raw/endpoints_correlations.csv`, copied unedited from a local `all.csv` on 2026-11-30 (no
-automated source).
-**Categories:** curated in `config/atlas_categories.csv` (country, province; blank `column_name` = whole model,
-endpoint rows override). Left off the atlas for now but kept in `17_endpoint_categories.csv` (user decisions,
-2026-11-30): antivirals, chemical-space projections and the 240 PCA components. 164 endpoints on a 13x13 grid.
+Lays the weighted tiles of the endpoints atlas out on a square grid. Endpoint columns that agree in their
+top-scoring compounds are clustered into one tile; tiles that agree are placed close together; countries and
+provinces become contiguous territories whose area is the summed weight of their tiles. Writes the tiles, their
+members, the layout (a grid scaffold), diagnostics and a category map.
+**Endpoints and exclusions (user decisions, 2026-12-01):** the new endpoint-pair matrix has 2,159 endpoints of 136
+Model Hub models. On the atlas: the 686 columns of `config/atlas_tiers.csv`. Left off (kept in the categories
+table as `Excluded`): Human targets, ChEMBL targets (`eos1vms`), Antiviral, ToxCast (`eos481p`), the 140 flag
+columns of `eos7dg4` / `eos2egp` with fewer than 10,000 flagged compounds (no usable top tail), and the 7
+projection models, which train the Chemical space SOM instead of making tiles.
+**Affinity:** top-tail agreement (sign-off 2026-11-30): the mean of the two log enrichments of one endpoint's
+top-10,000 compounds inside the other's, over the largest possible log enrichment (0 = chance, 1 = identical top
+sets); chosen over |Spearman|, which barely agrees with it. **Cutoff:** k = 10,000 (0.7% of the 1,355,109 library).
+**Tiers (`config/atlas_tiers.csv`, user-editable):** every column has tier 1, 2 or 3, with weights 4 / 2 / 1
+(`ATLAS_TIER_WEIGHTS`). Tier 3: derived columns (consensus and aggregate scores, exact duplicates such as `_norm`
+and `_percentile`, cut-off calls, similarity-count features, structural-alert flags, plain descriptors),
+context-model preprints and unpublished models. Tier 1: individual models built by Ersilia (including the
+component models of the antimicrobial-activity models; their consensus is tier 3) and peer-reviewed pathogen-specific
+external models. Tier 2: peer-reviewed ADMET and Drug-likeness models, organism-agnostic antibacterial
+predictions, pathogen preprints. Internal ADMET columns stay at tier 1 (user decision).
+**Tiles (`src/atlas_tiles.py`):** columns are clustered by average linkage on `1 - affinity`, cut so that the mean
+affinity inside a tile is at least 0.7 (`ATLAS_REDUNDANCY_AFFINITY`, user sign-off 2026-12-01; 0.6 and 0.5 gave
+347 and 262 tiles and merged Gram-positive and Gram-negative activity). A column's weight is its tier weight divided
+by its cluster size, so a cluster of k near-duplicates counts as about one column; a tile's weight is the sum.
+686 columns make 475 tiles (87 of weight about 1, 185 of 2, 199 of 4). A tile that holds columns of several
+provinces goes to the province holding most of its weight (13 tiles; listed when the script runs). A tile's
+affinity to another is the mean over the pairs of their columns.
+**Arrangement:** classical MDS of `1 - affinity` between tiles, then Hungarian assignment to a grid in which each tile
+holds cells in proportion to its weight, scaled so that the grid is filled exactly (largest-remainder rounding, at least
+one cell per tile; the map covers the whole square, no sea; user decision 2026-12-01): each country, then
+each province, gets exactly its cell count, then a greedy swap repair makes every country (and province) one blob.
+Neighbouring tiles agree at 0.22 against 0.08 for all pairs. Deterministic, no seed. The grid is a scaffold: step 19
+draws the tiles as organic regions.
+**Source:** `data/raw/endpoint_pairs_slim.csv.gz`, made by `tools/slim_endpoint_pairs.py` from the full matrix
+received 2026-12-01 (no automated source yet, see step 00).
+**Chemical space:** `17_atlas_layout.csv` adds the Chemical space country, which takes 100 grid cells of the map
+(`ATLAS_CHEM_AREA_CELLS`), anchored in the middle (`ATLAS_CHEM_ANCHOR`), as 100 pseudo-tiles (`chem:<model>:area<i>`, no
+columns) that only reserve its area. It has four provinces of 25 grid cells, one per reference space (user decision
+2026-12-01; `ATLAS_CHEM_PROVINCES`): natural products (`eos26a4`), the Ersilia reference library (`eos1klk`), the Enamine Hit
+Locator (`eos45di`) and, as a fourth, medicinal chemistry (`eos19dk`, MolCompass), in the quadrants of the country in that
+order. A country whose cells are all pinned is placed first, as a blob around its anchor, and the others share the remaining
+cells; left to the global assignment, the large countries pushed it off the middle. 38 x 38 grid, 1,444 of 1,444 cells used.
+Step 19 divides each province into the 8 x 8 lattice of its SOM (see step 18), so Chemical space cells are smaller than
+endpoint cells.
 **Environment:** needs `stylia` (use `gradi`).
 
 ## 18_molecule_atlas_maps.py
-Builds the molecule x endpoint matrix for the 214 example molecules in `config/atlas_molecules.csv`: each value is
-read from the local per-model prediction files (fetched from Isaura by step 00) and converted to a percentile
-against the full 1.35M-compound library. Also reports how distinguishable the molecule maps are on each candidate
-layout.
+Builds the molecule x tile matrix for the 214 example molecules in `config/atlas_molecules.csv`: each column's value
+is read from the local per-model prediction files (fetched from Isaura by step 00) and converted to a percentile
+against the full 1.35M-compound library; a tile's percentile is the mean of its member columns' percentiles. The
+per-column tables are written too.
 **Molecules:** ChEMBL 37 (2026-05-01) approved small molecules found in the library by exact flat-SMILES match
 (the library is only read): all 154 anti-infectives (WHO ATC J01, J04, P01, J02/D01, P02), plus 30 random
 withdrawn-or-black-box and 30 random other approved drugs (seed 42). Built by `tools/select_atlas_molecules.py`.
-**Percentile:** raw (no direction flip, no threshold). `eos2b6f` has no local prediction file, so 2 of the 164
-endpoints have no values.
+**Percentile:** raw (no direction flip, no threshold). Columns in step 07's matrix are read from it, the others from
+the model's own prediction file. The pair matrix was computed from newer releases of some models than the local
+files, so 56 columns have another name in the file: matched by case (20), by dropping `rank` / `proba` /
+`probability` and reading Roman numerals as digits (35), or as the only unmatched column of a one-column model (1);
+every match is listed in `18_column_map.csv`. **Assumption:** a `*_rank` column is a monotone transform of the file's
+score, so its percentile against the library is the same; not checked against the newer release.
+**Missing models:** `eos2b6f`, `eos531m`, `eos7eos`, `eos7s53` and `eos8bpb` had no local prediction file on
+2026-12-01 (37 columns, 21 flat tiles). They were fetched from Isaura the same day with
+`00_download_data.py --annotation-only` (1,355,109 compounds each; NaN in `eos2b6f` 3.6%, `eos8bpb` 0.9%, none in the others), and
+every tile now has values.
+**Chemical space (SOM):** one province per reference space (`ATLAS_CHEM_PROVINCES`, user decision 2026-12-01); the
+province is an 8 x 8 lattice (`ATLAS_CHEM_LATTICE`, 64 cells, row-major) of a self-organizing map trained on the 2D projections of
+that model alone, staged by step 00 (the same 1,355,109 reference-library compounds): PCA, UMAP, t-SNE and TMAP (8
+numbers per compound) for `eos26a4`, `eos1klk` and `eos45di`, the single MolCompass t-SNE (2 numbers) for `eos19dk`.
+Each projection is one block, centred and scaled to unit spread (one factor for both axes, the pooled standard
+deviation), so every projection counts equally (scaling by extent let TMAP and t-SNE dominate and crushed PCA and UMAP
+into their dense cores). Batch SOM, numpy only, deterministic: PCA initialisation, 40 passes on a seeded random sample of
+200,000 compounds (`RANDOM_SEED`), neighbourhood narrowing from 3 to 1 cells (`ATLAS_SOM_*`, the start widened to 0.6 of the lattice side; tried on 2026-12-01 on a 49-cell
+joint SOM: ending at 0.5 cells gave topographic error 18%, 1.0 gave 4%, 1.5 gave 3% with very uneven cells; 1.0 was taken).
+Fit on 2026-12-01 at 8 x 8, topographic error 2.3% / 3.4% / 3.0% / 0.1% (natural products / reference library / Enamine / ChEMBL),
+no empty cells, 7,000 to 57,000 compounds per cell. All compounds are assigned to a cell. Each molecule gets, per cell, the
+share of library compounds that lie farther from the cell's weight than the molecule does (a closeness percentile, ties
+mid-rank), added to `18_percentiles.csv` as `chem:<model>:<i>`. Written: `18_som_cells_<model>.csv` (cell, row, col,
+weights, compounds per cell). A molecule far from a reference space (a drug in natural-product space) has no close cell there:
+that province stays flat, which is information, not a failure. Distances are in the projection frames, not chemical
+distances. 2D projections carry only position, so the terrain is a hill around the molecule's region; the SOM sets its shape
+and scale. An earlier joint SOM (`eos1klk` + `eos19dk`, 100 cells) was replaced by these four.
+**Why 64 cells (2026-12-01).** A 5 x 5 lattice (25 cells) looked too simple: the 214 molecules landed on 19 to 24 cells and the 1.4-cell
+terrain blur merged each province into one hill. Retraining the SOM at 25, 64, 100, 144 and 196 cells (`eos1klk`, `eos19dk`): the
+cells that are some molecule's best cell grow from 23 (of 25) to 49 (of 64), 66 (of 100) and 92 (of 196) for `eos1klk` (22, 38, 58 and
+73 for `eos19dk`), quantization error falls by half from 25 to 100 cells, topographic error stays at 5% or less, and class grouping (ATC
+level-4 subgroups, distance between best cells as a fraction of the lattice side) is unchanged. 64 was taken (user decision); the
+cells are drawn smaller than endpoint cells, and their hills use a narrower blur (`ATLAS_CHEM_SIGMA` = 0.8 cells, against 1.4).
+**Which models help in ONE SOM (ablation, 2026-12-01, joint 49-cell SOM; superseded by one SOM per province).** The SOM was trained on every subset of the four models. *z* compares how far
+apart the best cells of molecules of one ATC level-4 subgroup lie (14 subgroups with at least 4 molecules, 138 molecules)
+with shuffled labels (more negative = classes cluster more tightly). *Best value* is each molecule's highest cell value
+across the 214 molecules: a low 10th percentile means many molecules are far from every cell and their country is flat.
+Neither measure is a goal in itself.
+
+| Models (ref = eos1klk, coconut = eos26a4, enamine = eos45di, molcompass = eos19dk) | Blocks | Topographic error | Within-group distance | z | Best value: median | 10th pct | Min |
+|---|---|---|---|---|---|---|---|
+| molcompass | 1 | 0.011 | 2.75 | -8.2 | 0.95 | 0.84 | 0.69 |
+| coconut | 4 | 0.032 | 3.10 | -6.3 | 0.86 | 0.04 | 0.00 |
+| enamine | 4 | 0.034 | 3.74 | -5.4 | 0.95 | 0.79 | 0.23 |
+| ref | 4 | 0.041 | 2.97 | -9.0 | 0.88 | 0.59 | 0.03 |
+| coconut+molcompass | 5 | 0.034 | 3.37 | -6.2 | 0.84 | 0.03 | 0.00 |
+| enamine+molcompass | 5 | 0.025 | 3.09 | -7.0 | 0.90 | 0.74 | 0.22 |
+| ref+molcompass | 5 | 0.047 | 2.82 | -10.8 | 0.84 | 0.54 | 0.05 |
+| coconut+enamine | 8 | 0.057 | 3.47 | -7.0 | 0.84 | 0.07 | 0.00 |
+| ref+coconut | 8 | 0.038 | 3.16 | -11.0 | 0.78 | 0.05 | 0.00 |
+| ref+enamine | 8 | 0.025 | 3.19 | -7.1 | 0.89 | 0.60 | 0.08 |
+| coconut+enamine+molcompass | 9 | 0.053 | 3.32 | -6.5 | 0.81 | 0.09 | 0.00 |
+| ref+coconut+molcompass | 9 | 0.043 | 3.84 | -4.6 | 0.76 | 0.07 | 0.00 |
+| ref+enamine+molcompass | 9 | 0.030 | 3.15 | -6.7 | 0.86 | 0.56 | 0.09 |
+| ref+coconut+enamine | 12 | 0.034 | 3.45 | -8.2 | 0.83 | 0.14 | 0.00 |
+| ref+coconut+enamine+molcompass | 13 | 0.039 | 3.75 | -4.3 | 0.80 | 0.12 | 0.00 |
+
+Reading: MolCompass (`eos19dk`) is the best single addition: alone it clusters classes about as well as `eos1klk` and every
+molecule has a close cell (best-value minimum 0.69); `eos1klk` + `eos19dk` is the best balance of the two measures. COCONUT
+(`eos26a4`) raises class clustering when paired with `eos1klk` (z -11.0) but leaves about one molecule in ten far from every
+cell (10th percentile 0.05), because reference-library compounds and drugs are out of domain in natural-product space. All
+four together cluster classes least well (z -4.3). Equal weighting means each model's blocks count in proportion to their
+number (`eos1klk`, `eos26a4`, `eos45di` four each, `eos19dk` one).
 
 ## 19_atlas_terrain_maps.py
-Draws the atlas as a map: territories rebuilt on a fine raster with seeded noise so borders wind, borders traced once
-per pair of neighbours with a category-colour stripe on each side, names set along each territory's main axis,
-hatched out-of-bounds cells and a map-sheet frame. Then, per molecule, the endpoint values become a landscape with a
-multi-hue palette, contours and soft-light relief, in two modes: raw percentile, and difference from the average
-example molecule.
-**Landscape (`ATLAS_TERRAIN_METHOD = "soft"`):** each endpoint is a Gaussian bump (0.8 cell) of its deviation from the
-neutral value (0.5 for percentiles, 0 for differences); the landscape is the neutral value plus the p-norm (p = 3) of
-the high bumps minus the p-norm of the low bumps. A Gaussian average ("average") flattened isolated extremes: only
-60% of endpoints at or above the 90th percentile were drawn in a strong colour (stretched value >= 0.85, 80
-molecules), against 78% for the soft maximum (98% for a hard maximum, which leaves angular ridges).
+Draws the atlas as a map: territories rebuilt on a fine raster (`ATLAS_GEO_RES` = 40 pixels per cell) with seeded
+noise so borders wind, borders traced once per pair of neighbours with a category-colour stripe on each side, names
+set along each territory's main axis, hatched out-of-bounds cells and a map-sheet frame. Then, per molecule, the tile
+values become a landscape with a multi-hue palette, contours and soft-light relief, in two modes: raw percentile, and
+difference from the average example molecule.
+**Tiles are not squares (user suggestion, 2026-12-01):** inside each province the land pixels are divided among its
+tiles by an area-weighted Voronoi (power) diagram started at the tiles' grid positions, so every tile's area is its
+weight over the province's summed weight (exact, no rounding to whole cells) and edges never cross a border; a tile
+cut in pieces by a winding border keeps its largest piece. `--tiles` draws the outlines.
+**Landscape:** each tile is a hill that is flat over the whole tile and falls off outside it as a Gaussian of the
+distance to the tile (sigma 1.4 cells, `ATLAS_TERRAIN_SOFT_SIGMA`); the landscape is the neutral value (0.5 for
+percentiles, 0 for differences) plus the p-norm (p = 3) of the high hills minus the p-norm of the low hills (the
+soft maximum of the earlier atlas: a Gaussian average flattened isolated extremes). Hills are precomputed once per
+tile (`src/atlas_terrain.py`), so a map takes a few seconds. Sigma was chosen by eye on 2026-12-01: 0.8, the value for the
+15 x 15 atlas, gave one spot per small tile; 2.0 blurred the detail.
 **Stretch:** one logistic stretch per mode, fitted on the 2nd to 98th percentile of all 214 maps so maps are
 comparable. Contours every 2.5%, index lines every 10%, bold at 50%. The palette runs through saturated magenta
 and reaches white at 0.975, where the highest values peak, so only the true summits glow pale while high
 ground stays vivid (user decision, 2026-11-30). The palette has 4096 steps so the short ramp to white shows no banding.
-**Tiles:** `--tiles` draws irregular endpoint tiles as thin outlines; cosmetic only. Each tile stays inside its own province (pixels go to the nearest centre among that province's endpoints; centres start jittered, seed 42, and are relaxed three Lloyd steps), so tile edges never cross a border. **Empty cells** (no endpoint) are drawn as an irregular hatched sea with a coastline (blurred cells plus smooth noise), not as square cells. The sheet frame is a thin ruler band, one bar per cell.
+**Chemical space:** one more country of the square map, in the middle so it borders several countries. Its 100 cells,
+in four provinces (one SOM each, step 18), carry a value per molecule like any tile, so the standard terrain code draws it: a
+landscape per molecule whose summit sits near the molecule's best cells. In `relative` mode a cell is the difference
+from the average example molecule, as for every endpoint. Designs tried and rejected (user, 2026-12-01): margin insets; a terrain of the percentile of distance; a
+separate landmass; a fixed library density with a dot (the same for every molecule).
 **Output:** molecule maps are PNG only (hundreds of files); the base map and colour keys also get a PDF.
-Border and name placement are indicative, not data. Needs `stylia` (use `gradi`).
+Names: a small country with several provinces (Chemical space) gets a shorter name so its provinces find room for theirs; long province names have short display forms (`SHORT_NAMES` in `src/atlas_geography.py`). Border and name placement are indicative, not data. Needs `stylia` (use `gradi`).

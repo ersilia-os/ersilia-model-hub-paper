@@ -1,4 +1,4 @@
-"""Step 19 — the endpoints atlas drawn as a map (base map first; terrain per molecule comes next).
+"""Step 19 — the endpoints atlas drawn as a map: the base map and one terrain per molecule.
 
 Rebuilds the step-17 territory layout as a map: every country and province becomes a smoothed,
 noise-perturbed territory on a fine raster so that borders wind like real ones, borders are traced
@@ -7,13 +7,23 @@ once per pair of neighbours, and names are set along each territory's main axis
 dash-dot country borders, dotted provinces, spaced-capital names, hatched out-of-bounds cells, a
 double neat line with graticule ticks (``src/plots_atlas_terrain.py``).
 
-Layout: ``ATLAS_MOLECULE_LAYOUT`` from ``src/default.py``. Border noise is seeded with ``RANDOM_SEED``.
+**Tiles.** Inside a province every tile (a cluster of near-duplicate endpoint columns, step 17) is an
+organic region whose area is proportional to its weight: the province's pixels are divided among its tiles
+by an area-weighted Voronoi diagram around the tiles' grid positions. A molecule's value in a tile is the
+mean percentile of the tile's columns (step 18), and its hill is flat over the tile and falls off outside it
+(``src/atlas_terrain.py``: soft maximum of the hills and pits, as before).
+
+Chemical space is one more country, laid out in step 17 in the middle of the map. Its cells (``chem:som:<i>``)
+are the lattice of a self-organizing map of the 2D projections (step 18, ``src/atlas_som.py``) and carry a
+value per molecule like any tile: the share of the library farther from the cell than the molecule is.
 
     python 17_molecule_atlas_map.py && python 18_molecule_atlas_maps.py
     python 19_atlas_terrain_maps.py [--names Ciprofloxacin ...] [--all] [--mode percentile|relative|both] [--tiles]
 
+Border noise and tile seeds are seeded with ``RANDOM_SEED``.
+
 Outputs (output/19_atlas_terrain_maps/)
-    19_geography.json      border polylines and name placements (cell units), for other renderers
+    19_geography.json      border polylines, name placements and tile outlines (cell units), for other renderers
     png/, pdf/, figure_cells.json   the base map and colour keys (PNG + PDF), and per molecule
                            19_terrain_<mode>_<ChEMBL id> (PNG only)
 """
@@ -34,13 +44,15 @@ from atlas_terrain import (  # noqa: E402
     fit_stretch,
     relief_rgb,
     stretch,
-    terrain_field,
-    terrain_field_soft,
+    terrain_field_tiles,
+    tile_kernels,
 )
 from default import (  # noqa: E402
-    ATLAS_MOLECULE_LAYOUT,
-    ATLAS_TERRAIN_METHOD,
-    ATLAS_TERRAIN_SIGMA,
+    ATLAS_CHEM_COUNTRY,
+    ATLAS_CHEM_LATTICE,
+    ATLAS_CHEM_PROVINCES,
+    ATLAS_CHEM_SIGMA,
+    ATLAS_GEO_RES,
     ATLAS_TERRAIN_SOFT_P,
     ATLAS_TERRAIN_SOFT_SIGMA,
     RANDOM_SEED,
@@ -56,7 +68,7 @@ os.makedirs(output_dir, exist_ok=True)
 
 
 REVIEW = ["Ciprofloxacin", "Chloroquine", "Albendazole", "Fluconazole"]
-FIT_RES = 16  # coarse raster used only to fit the global stretch
+FIT_STRIDE = 4  # the global stretch is fitted on every 4th pixel of the raster (4x4 fewer pixels)
 
 parser = argparse.ArgumentParser()
 parser.add_argument(
@@ -84,26 +96,27 @@ args = parser.parse_args()
 NEUTRAL = {"percentile": 0.5, "relative": 0.0}  # value drawn as flat ground, per mode
 
 
-def make_field(layout, values, grid, res, mode):
-    """Landscape of one molecule by ``ATLAS_TERRAIN_METHOD`` (see ``src/atlas_terrain.py``)."""
-    if ATLAS_TERRAIN_METHOD == "soft":
-        return terrain_field_soft(
-            layout,
-            values,
-            grid,
-            res,
-            ATLAS_TERRAIN_SOFT_SIGMA,
-            ATLAS_TERRAIN_SOFT_P,
-            NEUTRAL[mode],
-        )
-    return terrain_field(layout, values, grid, res, ATLAS_TERRAIN_SIGMA)
-
-
-def terrain_maps(layout, geo, grid):
+def terrain_maps(geo, colors):
     """Draw the selected molecules in the requested value modes; returns {name: cells}."""
     pct = pd.read_csv(os.path.join(molecule_dir, "18_percentiles.csv"), index_col=0)
     mols = pd.read_csv(os.path.join(molecule_dir, "18_molecules.csv")).set_index("key")
-    pct = pct.loc[mols.index]
+    pct = pct.loc[mols.index].reindex(columns=geo["tile_names"])
+    # Hill of every tile, once: at full resolution for the maps and on a coarse raster for the stretch.
+    label = geo["label_tile"]
+    # Chemical space cells are lattice points of a SOM, smaller than a tile: a narrower hill keeps their structure.
+    sigma = np.array(
+        [ATLAS_CHEM_SIGMA if t.startswith("chem:") else ATLAS_TERRAIN_SOFT_SIGMA for t in geo["tile_names"]]
+    )
+    kernels = tile_kernels(label, geo["res"], sigma, ATLAS_TERRAIN_SOFT_P)
+    coarse = label[::FIT_STRIDE, ::FIT_STRIDE]
+    coarse_kernels = tile_kernels(coarse, geo["res"] / FIT_STRIDE, sigma, ATLAS_TERRAIN_SOFT_P)
+
+    def make_field(values, mode, fine=True):
+        k, shape = (kernels, label.shape) if fine else (coarse_kernels, coarse.shape)
+        return terrain_field_tiles(
+            k, values.to_numpy(float), shape, NEUTRAL[mode], ATLAS_TERRAIN_SOFT_P
+        )
+
     sel = (
         mols
         if args.all
@@ -121,7 +134,7 @@ def terrain_maps(layout, geo, grid):
         # One stretch for all molecules of a mode, fitted on a coarse raster of every molecule.
         pooled = np.concatenate(
             [
-                make_field(layout, vals.loc[k], grid, FIT_RES, mode).ravel()
+                make_field(vals.loc[k], mode, fine=False).ravel()
                 for k in vals.index
             ]
         )
@@ -129,14 +142,14 @@ def terrain_maps(layout, geo, grid):
         print(f"{mode}: stretch centre {centre:.3f}, scale {scale:.3f}")
         stretches[mode] = {"centre": centre, "scale": scale}
         for key, m in sel.iterrows():
-            field = make_field(layout, vals.loc[key], grid, geo["res"], mode)
+            field = make_field(vals.loc[key], mode)
             t = stretch(field, centre, scale)
             plot = TerrainMapPlot(
                 geo,
                 t,
                 relief_rgb(t, geo["res"]),
                 f"19_terrain_{mode}_{m['chembl_id']}",
-                colors=category_colors(layout),
+                colors=colors,
                 tiles=args.tiles,
             )
             plot.save(
@@ -154,10 +167,9 @@ def terrain_maps(layout, geo, grid):
     with open(os.path.join(output_dir, "19_terrain_params.json"), "w") as f:
         json.dump(
             {
-                "method": ATLAS_TERRAIN_METHOD,
-                "sigma": ATLAS_TERRAIN_SOFT_SIGMA
-                if ATLAS_TERRAIN_METHOD == "soft"
-                else ATLAS_TERRAIN_SIGMA,
+                "method": "soft, tile hills",
+                "sigma": ATLAS_TERRAIN_SOFT_SIGMA,
+                "sigma_chemical_space": ATLAS_CHEM_SIGMA,
                 "p": ATLAS_TERRAIN_SOFT_P,
                 "neutral": NEUTRAL,
                 "stretch": stretches,
@@ -169,11 +181,22 @@ def terrain_maps(layout, geo, grid):
 
 
 def main():
-    layout = pd.read_csv(
-        os.path.join(atlas_dir, f"17_layout_{ATLAS_MOLECULE_LAYOUT}.csv")
-    )
+    layout = pd.read_csv(os.path.join(atlas_dir, "17_atlas_layout.csv"))
+    tiles = pd.read_csv(os.path.join(atlas_dir, "17_tiles.csv"))
+    weights = dict(zip(tiles["tile"], tiles["weight"]))
+    weights.update({t: 1.0 for t in layout["tile"] if t.startswith("chem:")})
+    lattices = {
+        (ATLAS_CHEM_COUNTRY, province): [
+            f"chem:{model}:{i}" for i in range(ATLAS_CHEM_LATTICE**2)
+        ]
+        for province, model in ATLAS_CHEM_PROVINCES
+    }
     grid = int(layout[["row", "col"]].to_numpy().max()) + 1
-    geo = build_geography(layout, grid, seed=RANDOM_SEED)
+    shape = (grid, grid)
+    colors = category_colors(layout)
+    geo = build_geography(
+        layout, shape, weights=weights, lattices=lattices, res=ATLAS_GEO_RES, seed=RANDOM_SEED
+    )
     n_paths = sum(len(b["paths"]) for b in geo["borders"])
     print(
         f"{len(geo['countries'])} countries, {len(geo['provinces'])} provinces, "
@@ -181,28 +204,28 @@ def main():
     )
 
     keep = {
-        k: geo[k]
-        for k in ("countries", "provinces", "borders", "names", "res", "grid", "tiles", "sea")
+        k: geo[k] for k in ("countries", "provinces", "borders", "names", "res", "shape", "sea")
     }
+    keep["tiles"] = {k: geo["tiles"][k] for k in ("centres", "owner", "province", "polys")}
     # For the interactive page: empty cells, and the province raster at 10 px per cell as one
     # base-36 character per pixel (index into ``provinces``), row by row.
     keep["empty"] = [[int(r), int(c)] for r, c in zip(*np.nonzero(geo["empty"]))]
-    n_coarse = grid * 10
-    idx = (
-        (np.arange(n_coarse) + 0.5) / n_coarse * geo["label_province"].shape[0]
-    ).astype(int)
-    coarse = geo["label_province"][np.ix_(idx, idx)]
+    lab = geo["label_province"]
+    n_rows, n_cols = shape[0] * 10, shape[1] * 10
+    iy = ((np.arange(n_rows) + 0.5) / n_rows * lab.shape[0]).astype(int)
+    ix = ((np.arange(n_cols) + 0.5) / n_cols * lab.shape[1]).astype(int)
+    coarse = lab[np.ix_(iy, ix)]
     keep["label_raster"] = "".join(
         np.base_repr(int(v), 36).lower() for v in coarse.ravel()
     )
-    keep["label_raster_n"] = n_coarse
+    keep["label_raster_shape"] = [n_rows, n_cols]
     with open(os.path.join(output_dir, "19_geography.json"), "w") as f:
         json.dump(keep, f, separators=(",", ":"))
 
-    plot = BaseMapPlot(geo, category_colors(layout))
+    plot = BaseMapPlot(geo, colors)
     plot.save(output_dir)
     footprints = {plot.name: list(plot.cells)}
-    footprints.update(terrain_maps(layout, geo, grid))
+    footprints.update(terrain_maps(geo, colors))
     merge_figure_cells(output_dir, footprints)
 
 

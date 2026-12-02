@@ -17,7 +17,7 @@ Depends only on numpy / scipy / matplotlib.
 
 import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import distance_transform_edt, find_objects, gaussian_filter
 
 #: Violet -> blue -> teal -> lime -> yellow -> orange -> red -> magenta -> white. White is reached at
 #: 0.975 on the stretched scale, just where the highest values peak (a 100th-percentile endpoint
@@ -42,8 +42,13 @@ PALETTE_STOPS = [
 TERRAIN_CMAP = LinearSegmentedColormap.from_list("terrain_atlas", PALETTE_STOPS, N=4096)
 
 
+def _shape(grid):
+    """``(rows, cols)`` from a grid side or a ``(rows, cols)`` pair."""
+    return (grid, grid) if np.isscalar(grid) else tuple(grid)
+
+
 def terrain_field(layout, values, grid, res, sigma):
-    """Smooth endpoint values into a ``(grid*res, grid*res)`` field.
+    """Smooth endpoint values into a ``(rows*res, cols*res)`` field.
 
     Parameters
     ----------
@@ -51,14 +56,16 @@ def terrain_field(layout, values, grid, res, sigma):
         ``endpoint``, ``row``, ``col``.
     values : pandas.Series
         value per endpoint id (NaN = no value, left out of the average).
-    grid, res : int
-        Grid side and fine-raster pixels per cell.
+    grid : int or tuple of int
+        Grid side, or ``(rows, cols)``.
+    res : int
+        Fine-raster pixels per cell.
     sigma : float
         Gaussian scale in cells.
     """
-    size = grid * res
-    num = np.zeros((size, size))
-    den = np.zeros((size, size))
+    nr, nc = _shape(grid)
+    num = np.zeros((nr * res, nc * res))
+    den = np.zeros((nr * res, nc * res))
     for e, r, c in zip(layout["endpoint"], layout["row"], layout["col"]):
         v = values.get(e, np.nan)
         if np.isfinite(v):
@@ -87,8 +94,10 @@ def terrain_field_soft(layout, values, grid, res, sigma, p, neutral):
         ``endpoint``, ``row``, ``col``.
     values : pandas.Series
         value per endpoint id (NaN = no value, ignored).
-    grid, res : int
-        Grid side and fine-raster pixels per cell.
+    grid : int or tuple of int
+        Grid side, or ``(rows, cols)``.
+    res : int
+        Fine-raster pixels per cell.
     sigma : float
         Gaussian scale of each bump in cells.
     p : float
@@ -96,21 +105,100 @@ def terrain_field_soft(layout, values, grid, res, sigma, p, neutral):
     neutral : float
         Value shown as flat ground (0.5 for percentiles, 0 for differences from the average).
     """
-    size = grid * res
-    ax = (np.arange(size) + 0.5) / res
-    pos = np.zeros((size, size))
-    neg = np.zeros((size, size))
+    nr, nc = _shape(grid)
+    ay = (np.arange(nr * res) + 0.5) / res
+    ax = (np.arange(nc * res) + 0.5) / res
+    pos = np.zeros((nr * res, nc * res))
+    neg = np.zeros((nr * res, nc * res))
     for e, r, c in zip(layout["endpoint"], layout["row"], layout["col"]):
         v = values.get(e, np.nan)
         if not np.isfinite(v) or v == neutral:
             continue
-        gy = np.exp(-p * (ax - (r + 0.5)) ** 2 / (2 * sigma**2))
+        gy = np.exp(-p * (ay - (r + 0.5)) ** 2 / (2 * sigma**2))
         gx = np.exp(-p * (ax - (c + 0.5)) ** 2 / (2 * sigma**2))
         bump = abs(v - neutral) ** p * np.outer(gy, gx)
         if v > neutral:
             pos += bump
         else:
             neg += bump
+    return neutral + pos ** (1.0 / p) - neg ** (1.0 / p)
+
+
+def tile_kernels(label, res, sigma, p, reach=3.0):
+    """Hill profile of every tile, computed once and reused for every molecule.
+
+    A tile is a region of the map (a pixel label raster); its hill is flat over the whole region and
+    falls off outside it as ``exp(-p d^2 / (2 sigma^2))`` with ``d`` the distance (cells) to the region.
+    A one-cell tile therefore gives the bump of the older cell-based atlas, and a larger tile a plateau
+    of its own shape.
+
+    Parameters
+    ----------
+    label : numpy.ndarray
+        Integer raster of tile indices, -1 outside every tile.
+    res : int
+        Pixels per cell of ``label``.
+    sigma : float or array-like
+        Gaussian scale in cells, one for all tiles or one per tile index.
+    p : float
+        Norm exponent (as in :func:`terrain_field_soft`).
+    reach : float
+        The profile is cut off at ``reach`` sigmas from the region.
+
+    Returns
+    -------
+    list
+        One entry per tile index ``0 .. label.max()``: ``(y0, y1, x0, x1, profile)`` or None for a
+        tile with no pixels.
+    """
+    n = int(label.max()) + 1
+    sig = np.broadcast_to(np.asarray(sigma, dtype=float), (n,))
+    pad = int(np.ceil(reach * sig.max() * res))
+    sy, sx = label.shape
+    out = [None] * n
+    # ``find_objects`` numbers labels from 1, so tile i (label i) is entry i of ``label + 1`` (label -1 is 0).
+    objs = find_objects(label + 1)
+    for i in range(int(label.max()) + 1):
+        sl = objs[i] if i < len(objs) else None
+        if sl is None:
+            continue
+        y0, y1 = max(sl[0].start - pad, 0), min(sl[0].stop + pad, sy)
+        x0, x1 = max(sl[1].start - pad, 0), min(sl[1].stop + pad, sx)
+        inside = label[y0:y1, x0:x1] == i
+        d = distance_transform_edt(~inside) / res
+        profile = np.exp(-p * d**2 / (2.0 * sig[i] ** 2)).astype(np.float32)
+        profile[d > reach * sig[i]] = 0.0
+        out[i] = (y0, y1, x0, x1, profile)
+    return out
+
+
+def terrain_field_tiles(kernels, values, shape, neutral, p):
+    """Soft-maximum landscape of one molecule from precomputed tile hills.
+
+    Same field as :func:`terrain_field_soft` (``neutral`` plus the p-norm of the positive hills minus
+    the p-norm of the negative ones), with every tile's hill taken from :func:`tile_kernels`.
+
+    Parameters
+    ----------
+    kernels : list
+        From :func:`tile_kernels`.
+    values : array-like
+        Value per tile, in tile-index order (NaN = no value, ignored).
+    shape : tuple of int
+        ``(rows * res, cols * res)`` of the raster the kernels were built on.
+    neutral : float
+        Value shown as flat ground.
+    p : float
+        Norm exponent.
+    """
+    pos = np.zeros(shape, dtype=np.float32)
+    neg = np.zeros(shape, dtype=np.float32)
+    for k, v in zip(kernels, values):
+        if k is None or not np.isfinite(v) or v == neutral:
+            continue
+        y0, y1, x0, x1, prof = k
+        target = pos if v > neutral else neg
+        target[y0:y1, x0:x1] += (abs(v - neutral) ** p) * prof
     return neutral + pos ** (1.0 / p) - neg ** (1.0 / p)
 
 

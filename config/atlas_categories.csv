@@ -1,130 +1,231 @@
 model_id,column_name,country,province,note
-eos11sm,,Antibacterial,Broad-spectrum,multi-organism or organism-agnostic; per-endpoint rows override where an organism is known
+eos11sm,,Antibacterial,Broad-spectrum,
 eos12x7,,Drug-likeness and synthesis,Synthetic accessibility,
-eos157v,,ADMET,Absorption and solubility,
+eos157v,,ADMET,Solubility and lipophilicity,
 eos18ie,,Antibacterial,Gram-positive,
-eos19dk,,Excluded,Projection,chemical-space projection coordinates; not on the atlas for now (user decision 2026-11-30)
-eos1af5,,ADMET,Absorption and solubility,
-eos1amr,,ADMET,Metabolism and distribution,
-eos1klk,,Excluded,Projection,chemical-space projection coordinates; not on the atlas for now (user decision 2026-11-30)
-eos1n4b,,Human targets,,
+eos19dk,,Excluded,Projection,"chemical-space projection coordinates: they train the Chemical space SOM, not tiles"
+eos19mt,,Antibacterial,Antibiotic classes,model default; column rows override
+eos19mt,antifungal,Antifungal,,column assigned by what it measures
+eos1af5,,ADMET,Absorption and permeability,
+eos1amr,,ADMET,Distribution and binding,
+eos1klk,,Excluded,Projection,"chemical-space projection coordinates: they train the Chemical space SOM, not tiles"
+eos1lb5,,Bacterial permeability and accumulation,Mycobacterial permeability,
+eos1n4b,,Excluded,Human targets,Human targets removed from the atlas (user decision 2026-12-01)
 eos1pu1,,ADMET,Cardiotoxicity,
-eos1vms,,Unassigned,,PCA-only model with no clear category; to review
+eos1soi,,Antibacterial,Gram-negative,
+eos1vms,,Excluded,Human targets,ChEMBL targets: removed from the atlas (user decision 2026-12-01)
 eos21dr,,Antibacterial,Gram-negative,
-eos22io,,ADMET,Metabolism and distribution,
-eos24jm,,Antibacterial,Mycobacteria (acid-fast),
-eos26a4,,Excluded,Projection,chemical-space projection coordinates; not on the atlas for now (user decision 2026-11-30)
-eos2b6f,,ADMET,Absorption and solubility,
-eos2db3,,Excluded,Projection,chemical-space projection coordinates; not on the atlas for now (user decision 2026-11-30)
+eos21q7,,ADMET,Toxicity,
+eos22io,,ADMET,Distribution and binding,
+eos238c,,Excluded,Human targets,Human targets removed from the atlas (user decision 2026-12-01)
+eos24jm,,Antibacterial,Mycobacteria,
+eos26a4,,Excluded,Projection,"chemical-space projection coordinates: they train the Chemical space SOM, not tiles"
+eos2b6f,,ADMET,Solubility and lipophilicity,
+eos2db3,,Excluded,Projection,"chemical-space projection coordinates: they train the Chemical space SOM, not tiles"
 eos2e3s,,Antibacterial,Gram-negative,
-eos2egp,,Unassigned,,PCA-only model with no clear category; to review
-eos2fy6,,ADMET,General toxicity,
-eos2hbd,,ADMET,Absorption and solubility,
-eos2lqb,,ADMET,Metabolism and distribution,
-eos2mhp,,Human targets,,
+eos2egp,,Excluded,Substructure flags,"flags with fewer than 10,000 flagged compounds have no usable top tail; left out (user decision 2026-12-01)"
+eos2egp,catechol_ether,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos2egp,n_hits,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos2fy6,,ADMET,Toxicity,
+eos2hbd,,ADMET,Absorption and permeability,
+eos2l0q,,Antiparasitic,Helminths,
+eos2lqb,,ADMET,Absorption and permeability,
+eos2mhp,,Excluded,Human targets,Human targets removed from the atlas (user decision 2026-12-01)
 eos2r5a,,Drug-likeness and synthesis,Synthetic accessibility,
 eos2ta5,,ADMET,Cardiotoxicity,
+eos2xeq,,Antibacterial,Broad-spectrum,
+eos2zmb,,Excluded,Human targets,Human targets removed from the atlas (user decision 2026-12-01)
 eos30f3,,ADMET,Cardiotoxicity,
 eos30gr,,ADMET,Cardiotoxicity,
-eos31ve,,ADMET,Metabolism and distribution,
+eos31ve,,ADMET,Metabolism and clearance,
 eos3804,,Antibacterial,Gram-negative,
-eos39dp,,Unassigned,,PCA-only model with no clear category; to review
+eos39dp,,ADMET,Metabolism and clearance,model default; column rows override
+eos39dp,bbb_permeability,ADMET,Distribution and binding,column assigned by what it measures
+eos39dp,caco2_permeability,ADMET,Absorption and permeability,column assigned by what it measures
+eos39dp,cns_activity,ADMET,Distribution and binding,column assigned by what it measures
+eos39dp,ob_05,ADMET,Absorption and permeability,column assigned by what it measures
+eos39dp,ob_08,ADMET,Absorption and permeability,column assigned by what it measures
+eos39dp,ppb,ADMET,Distribution and binding,column assigned by what it measures
 eos3b5e,,Drug-likeness and synthesis,Basic physchem,
-eos3dys,,Antibacterial,Broad-spectrum,multi-organism or organism-agnostic; per-endpoint rows override where an organism is known
-eos3ev6,,ADMET,Metabolism and distribution,
-eos3f8h,,Antibacterial,Broad-spectrum,multi-organism or organism-agnostic; per-endpoint rows override where an organism is known
-eos3ujl,,Bacterial permeability and accumulation,,
-eos3xip,,Drug-likeness and synthesis,Basic physchem,
-eos42ez,,ADMET,General toxicity,
+eos3dys,,Antibacterial,Gram-negative,model default; column rows override
+eos3dys,calbicans_atcc90028_inhib_50,Antifungal,,column assigned by what it measures
+eos3dys,calbicans_atcc90028_mic_25,Antifungal,,column assigned by what it measures
+eos3dys,cdeuterogattii_cbs7750_mic_25,Antifungal,,column assigned by what it measures
+eos3dys,cglabrata_atcc90030_mic_25,Antifungal,,column assigned by what it measures
+eos3dys,cneoformans_h99_inhib_50,Antifungal,,column assigned by what it measures
+eos3dys,cneoformans_h99_mic_25,Antifungal,,column assigned by what it measures
+eos3dys,cytotoxicity_ic50,ADMET,Toxicity,column assigned by what it measures
+eos3dys,hemolitic_activity,ADMET,Toxicity,column assigned by what it measures
+eos3dys,saureus_atcc43300_inhib_50,Antibacterial,Gram-positive,column assigned by what it measures
+eos3dys,saureus_atcc43300_mic_25,Antibacterial,Gram-positive,column assigned by what it measures
+eos3ev6,,ADMET,Metabolism and clearance,
+eos3f8h,,Antibacterial,Gram-negative,model default; column rows override
+eos3f8h,calbicans,Antifungal,,column assigned by what it measures
+eos3f8h,efaecalis,Antibacterial,Gram-positive,column assigned by what it measures
+eos3f8h,saureus,Antibacterial,Gram-positive,column assigned by what it measures
+eos3le9,,ADMET,Toxicity,
+eos3lyd,,Bacterial permeability and accumulation,Entry and efflux (Gram-negative),
+eos3ujl,,Bacterial permeability and accumulation,Mycobacterial permeability,
+eos3xip,,Drug-likeness and synthesis,Quantum properties,
+eos42ez,,ADMET,Toxicity,
 eos43at,,ADMET,Cardiotoxicity,
-eos43d6,,Antibacterial,Mycobacteria (acid-fast),
-eos45di,,Excluded,Projection,chemical-space projection coordinates; not on the atlas for now (user decision 2026-11-30)
-eos46ev,,Antibacterial,Mycobacteria (acid-fast),
-eos481p,,ADMET,General toxicity,
+eos43d6,,Antibacterial,Mycobacteria,
+eos45di,,Excluded,Projection,"chemical-space projection coordinates: they train the Chemical space SOM, not tiles"
+eos46ev,,Antibacterial,Mycobacteria,
+eos481p,,Excluded,In vitro toxicology,ToxCast: left out of the atlas (user decision 2026-12-01)
 eos4an7,,Antiparasitic,Protozoa,
 eos4e40,,Antibacterial,Gram-negative,
-eos4n4d,,Bacterial permeability and accumulation,,
-eos4tcc,,ADMET,Cardiotoxicity,
+eos4f95,,Antifungal,,
+eos4n4d,,Bacterial permeability and accumulation,Entry and efflux (Gram-negative),
+eos4r1g,,Bacterial permeability and accumulation,Entry and efflux (Gram-negative),
+eos4rta,,Antiparasitic,Protozoa,
+eos4xb1,,Excluded,Human targets,Human targets removed from the atlas (user decision 2026-12-01)
 eos4zfy,,Antiparasitic,Protozoa,
-eos5505,,ADMET,Metabolism and distribution,
+eos526j,,Drug-likeness and synthesis,Synthetic accessibility,
+eos531m,,ADMET,Metabolism and clearance,
+eos5505,,ADMET,Metabolism and clearance,
+eos5bsw,,Bacterial permeability and accumulation,Entry and efflux (Gram-negative),
+eos5cl7,,Antibacterial,Gram-negative,
 eos5eya,,Antibacterial,Gram-negative,
-eos5gge,,ADMET,General toxicity,
-eos5jz9,,ADMET,Metabolism and distribution,
+eos5gge,,ADMET,Toxicity,
+eos5jv3,,Bacterial permeability and accumulation,Mycobacterial permeability,
+eos5jz9,,ADMET,Metabolism and clearance,
 eos5nqn,,Antibacterial,Gram-negative,
 eos5pt8,,Drug-likeness and synthesis,Basic physchem,
 eos5q52,,Antibacterial,Gram-positive,
 eos5qya,,Antibacterial,Gram-negative,
-eos5smc,,ADMET,General toxicity,
+eos5smc,,ADMET,Toxicity,
 eos5xng,,Antibacterial,Gram-negative,
-eos65rt,,ADMET,Absorption and solubility,
+eos60mw,,Excluded,Antiviral,antiviral columns left out of the atlas (user decision 2026-12-01)
+eos60mw,leishmania_chemberta,Antiparasitic,Protozoa,non-antiviral column of a mixed model
+eos60mw,leishmania_mlp,Antiparasitic,Protozoa,non-antiviral column of a mixed model
+eos60mw,leishmania_rf,Antiparasitic,Protozoa,non-antiviral column of a mixed model
+eos65rt,,ADMET,Solubility and lipophilicity,
 eos69jj,,Antibacterial,Gram-negative,
-eos69p9,,ADMET,General toxicity,
-eos6ao8,,ADMET,Metabolism and distribution,
-eos6fza,,ADMET,General toxicity,
-eos6hy3,,Excluded,Antiviral,antivirals not in the atlas for now (user decision 2026-11-30)
-eos6m2k,,Antibacterial,Broad-spectrum,multi-organism or organism-agnostic; per-endpoint rows override where an organism is known
-eos6o0z,,Drug-likeness and synthesis,Basic physchem,
-eos6ojg,,Antibacterial,Broad-spectrum,multi-organism or organism-agnostic; per-endpoint rows override where an organism is known
-eos6oli,,ADMET,Absorption and solubility,
+eos69p9,,ADMET,Toxicity,
+eos6ao8,,ADMET,Distribution and binding,
+eos6fza,,ADMET,Toxicity,
+eos6hy3,,Excluded,Antiviral,antiviral columns left out of the atlas (user decision 2026-12-01)
+eos6m2k,,Antibacterial,Broad-spectrum,
+eos6o0z,,Drug-likeness and synthesis,Quantum properties,
+eos6ojg,,Antibacterial,Broad-spectrum,
+eos6oli,,ADMET,Solubility and lipophilicity,
 eos6wb7,,Antibacterial,Gram-negative,
-eos74bo,,ADMET,Absorption and solubility,
-eos74km,,Antibacterial,Broad-spectrum,multi-organism or organism-agnostic; per-endpoint rows override where an organism is known
-eos77w8,,ADMET,General toxicity,
+eos74bo,,ADMET,Solubility and lipophilicity,
+eos74km,,Antibacterial,Broad-spectrum,model default; column rows override
+eos74km,acid_fast,Antibacterial,Mycobacteria,column assigned by what it measures
+eos74km,fungi,Antifungal,,column assigned by what it measures
+eos74km,gram_negative,Antibacterial,Gram-negative,column assigned by what it measures
+eos74km,gram_positive,Antibacterial,Gram-positive,column assigned by what it measures
+eos77w8,,ADMET,Toxicity,
 eos7a45,,Drug-likeness and synthesis,Synthetic accessibility,
-eos7dg4,,Unassigned,,PCA-only model with no clear category; to review
+eos7dg4,,Excluded,Substructure flags,"flags with fewer than 10,000 flagged compounds have no usable top tail; left out (user decision 2026-12-01)"
+eos7dg4,aliphatic_long_chain,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,alkyl_halide,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,aniline,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,betaketo_anhydride,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,cumarine,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,diketo_group,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,hydroxamic_acid,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,imine_a,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,imine_b,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,isolated_alkene,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,michael_acceptor_a,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,n_hits,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,nitro_group,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,oxygen_nitrogen_single_bond,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,phosphor,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,phthalimide,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,quaternary_nitrogen_a,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,thiocarbonyl_group,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,thiol_b,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7dg4,triple_bond,Drug-likeness and synthesis,Chemotypes and alerts,"at least 10,000 flagged compounds: kept as a tier 3 tile"
+eos7eos,,Drug-likeness and synthesis,Synthetic accessibility,
 eos7iak,,Antibacterial,Gram-negative,
-eos7ike,,Bacterial permeability and accumulation,,
-eos7kpb,,Unassigned,,PCA-only model with no clear category; to review
-eos7m30,,ADMET,Multi-property,"admet-ai-exact spans all ADMET provinces; not in the agreed table, added here"
-eos7nno,,ADMET,Metabolism and distribution,
+eos7ike,,Bacterial permeability and accumulation,Entry and efflux (Gram-negative),
+eos7kpb,,ADMET,Metabolism and clearance,model default; column rows override
+eos7kpb,aq_sol,ADMET,Solubility and lipophilicity,column assigned by what it measures
+eos7kpb,aq_sol_norm,ADMET,Solubility and lipophilicity,column assigned by what it measures
+eos7kpb,caco_2,ADMET,Absorption and permeability,column assigned by what it measures
+eos7kpb,caco_2_norm,ADMET,Absorption and permeability,column assigned by what it measures
+eos7kpb,cho,ADMET,Toxicity,column assigned by what it measures
+eos7kpb,cho_norm,ADMET,Toxicity,column assigned by what it measures
+eos7kpb,hepg2,ADMET,Toxicity,column assigned by what it measures
+eos7kpb,hepg2_norm,ADMET,Toxicity,column assigned by what it measures
+eos7kpb,mtb,Antibacterial,Mycobacteria,column assigned by what it measures
+eos7kpb,mtb_norm,Antibacterial,Mycobacteria,column assigned by what it measures
+eos7kpb,pf_k1,Antiparasitic,Protozoa,column assigned by what it measures
+eos7kpb,pf_k1_norm,Antiparasitic,Protozoa,column assigned by what it measures
+eos7kpb,pf_nf54,Antiparasitic,Protozoa,column assigned by what it measures
+eos7kpb,pf_nf54_norm,Antiparasitic,Protozoa,column assigned by what it measures
+eos7l5m,,Bacterial permeability and accumulation,Entry and efflux (Gram-negative),
+eos7m30,,ADMET,Toxicity,model default; column rows override
+eos7m30,bbb_martins,ADMET,Distribution and binding,column assigned by what it measures
+eos7m30,bioavailability_ma,ADMET,Absorption and permeability,column assigned by what it measures
+eos7m30,caco2_wang,ADMET,Absorption and permeability,column assigned by what it measures
+eos7m30,clearance_hepatocyte_az,ADMET,Metabolism and clearance,column assigned by what it measures
+eos7m30,clearance_microsome_az,ADMET,Metabolism and clearance,column assigned by what it measures
+eos7m30,cyp1a2_veith,ADMET,Metabolism and clearance,column assigned by what it measures
+eos7m30,cyp2c19_veith,ADMET,Metabolism and clearance,column assigned by what it measures
+eos7m30,cyp2c9_substrate_carbonmangels,ADMET,Metabolism and clearance,column assigned by what it measures
+eos7m30,cyp2c9_veith,ADMET,Metabolism and clearance,column assigned by what it measures
+eos7m30,cyp2d6_substrate_carbonmangels,ADMET,Metabolism and clearance,column assigned by what it measures
+eos7m30,cyp2d6_veith,ADMET,Metabolism and clearance,column assigned by what it measures
+eos7m30,cyp3a4_substrate_carbonmangels,ADMET,Metabolism and clearance,column assigned by what it measures
+eos7m30,cyp3a4_veith,ADMET,Metabolism and clearance,column assigned by what it measures
+eos7m30,half_life_obach,ADMET,Metabolism and clearance,column assigned by what it measures
+eos7m30,herg,ADMET,Cardiotoxicity,column assigned by what it measures
+eos7m30,hia_hou,ADMET,Absorption and permeability,column assigned by what it measures
+eos7m30,hydrationfreeenergy_freesolv,ADMET,Solubility and lipophilicity,column assigned by what it measures
+eos7m30,hydrogen_bond_acceptors,Drug-likeness and synthesis,Basic physchem,column assigned by what it measures
+eos7m30,hydrogen_bond_donors,Drug-likeness and synthesis,Basic physchem,column assigned by what it measures
+eos7m30,lipinski,Drug-likeness and synthesis,Basic physchem,column assigned by what it measures
+eos7m30,lipophilicity_astrazeneca,ADMET,Solubility and lipophilicity,column assigned by what it measures
+eos7m30,logp,ADMET,Solubility and lipophilicity,column assigned by what it measures
+eos7m30,molecular_weight,Drug-likeness and synthesis,Basic physchem,column assigned by what it measures
+eos7m30,pampa_ncats,ADMET,Absorption and permeability,column assigned by what it measures
+eos7m30,pgp_broccatelli,ADMET,Absorption and permeability,column assigned by what it measures
+eos7m30,ppbr_az,ADMET,Distribution and binding,column assigned by what it measures
+eos7m30,qed,Drug-likeness and synthesis,Basic physchem,column assigned by what it measures
+eos7m30,solubility_aqsoldb,ADMET,Solubility and lipophilicity,column assigned by what it measures
+eos7m30,stereo_centers,Drug-likeness and synthesis,Basic physchem,column assigned by what it measures
+eos7m30,tpsa,Drug-likeness and synthesis,Basic physchem,column assigned by what it measures
+eos7m30,vdss_lombardo,ADMET,Distribution and binding,column assigned by what it measures
+eos7nno,,ADMET,Metabolism and clearance,
 eos7pw8,,Drug-likeness and synthesis,Synthetic accessibility,
-eos7s53,,Unassigned,,no Airtable record; to identify
+eos7s53,,Antibacterial,Mycobacteria,
+eos7yti,,Antiparasitic,Protozoa,
 eos80ch,,Antiparasitic,Protozoa,
-eos81ew,,ADMET,Absorption and solubility,
+eos81ew,,ADMET,Absorption and permeability,
 eos81zy,,Antibacterial,Gram-positive,
-eos8451,,ADMET,Absorption and solubility,
-eos85a3,,ADMET,Absorption and solubility,
-eos8bpb,,Unassigned,,no Airtable record; to identify
-eos8c0o,,Human targets,,
-eos8fth,,Excluded,Antiviral,antivirals not in the atlas for now (user decision 2026-11-30)
+eos8451,,ADMET,Solubility and lipophilicity,
+eos85a3,,ADMET,Solubility and lipophilicity,
+eos8bpb,,Bacterial permeability and accumulation,Entry and efflux (Gram-negative),
+eos8c0o,,Excluded,Human targets,Human targets removed from the atlas (user decision 2026-12-01)
+eos8d8a,,Bacterial permeability and accumulation,Mycobacterial permeability,
+eos8fth,,Excluded,Antiviral,antiviral columns left out of the atlas (user decision 2026-12-01)
 eos8ioa,,Drug-likeness and synthesis,Natural-product likeness,
 eos8jx6,,Antifungal,,
 eos8lcw,,Antibacterial,Gram-positive,
-eos8lok,,Excluded,Antiviral,antivirals not in the atlas for now (user decision 2026-11-30)
-eos8ub5,,Excluded,Projection,chemical-space projection coordinates; not on the atlas for now (user decision 2026-11-30)
+eos8lok,,Excluded,Antiviral,antiviral columns left out of the atlas (user decision 2026-12-01)
+eos8ub5,,Excluded,Projection,"chemical-space projection coordinates: they train the Chemical space SOM, not tiles"
 eos8v1a,,Antiparasitic,Helminths,
-eos92sw,,ADMET,General toxicity,
-eos93h2,,Human targets,,
+eos92sw,,ADMET,Toxicity,
+eos93h2,,Excluded,Human targets,Human targets removed from the atlas (user decision 2026-12-01)
 eos96f4,,Drug-likeness and synthesis,Synthetic accessibility,
-eos96ia,,ADMET,Metabolism and distribution,
+eos96ia,,ADMET,Metabolism and clearance,
 eos9bpi,,Antibacterial,Gram-negative,
-eos9cvt,,ADMET,Absorption and solubility,
+eos9cvt,,ADMET,Absorption and permeability,
 eos9ei3,,Drug-likeness and synthesis,Synthetic accessibility,
 eos9eyo,,Antibacterial,Gram-negative,
-eos9f6t,,Excluded,Antiviral,antivirals not in the atlas for now (user decision 2026-11-30)
-eos9gg2,,Excluded,Projection,chemical-space projection coordinates; not on the atlas for now (user decision 2026-11-30)
+eos9f6t,,Excluded,Antiviral,antiviral columns left out of the atlas (user decision 2026-12-01)
+eos9f7c,,Bacterial permeability and accumulation,Entry and efflux (Gram-negative),
+eos9gg2,,Excluded,Projection,"chemical-space projection coordinates: they train the Chemical space SOM, not tiles"
+eos9ivc,,Antibacterial,Mycobacteria,
 eos9n1s,,Antiparasitic,Protozoa,
 eos9p4a,,Drug-likeness and synthesis,Basic physchem,
-eos9tyg,,ADMET,Absorption and solubility,
-eos9x3z,,Bacterial permeability and accumulation,,
-eos9ym3,,ADMET,Absorption and solubility,
+eos9tyg,,ADMET,Absorption and permeability,
+eos9x3z,,Bacterial permeability and accumulation,Entry and efflux (Gram-negative),
+eos9ym3,,ADMET,Solubility and lipophilicity,
 eos9yui,,Drug-likeness and synthesis,Natural-product likeness,
-eos9yy1,,ADMET,Metabolism and distribution,
-eos3f8h,abaumannii,Antibacterial,Gram-negative,organism read from config/08
-eos3f8h,ecoli,Antibacterial,Gram-negative,organism read from config/08
-eos3f8h,kpneumoniae,Antibacterial,Gram-negative,organism read from config/08
-eos3f8h,paeruginosa,Antibacterial,Gram-negative,organism read from config/08
-eos3f8h,efaecalis,Antibacterial,Gram-positive,organism read from config/08
-eos3f8h,saureus,Antibacterial,Gram-positive,organism read from config/08
-eos3f8h,calbicans,Antifungal,,organism read from config/08
-eos60mw,leishmania_chemberta,Antiparasitic,Protozoa,organism read from config/08
-eos60mw,leishmania_mlp,Antiparasitic,Protozoa,organism read from config/08
-eos60mw,leishmania_rf,Antiparasitic,Protozoa,organism read from config/08
-eos60mw,coronavirus_chemberta,Excluded,Antiviral,organism read from config/08
-eos60mw,coronavirus_gb,Excluded,Antiviral,organism read from config/08
-eos60mw,coronavirus_gcn,Excluded,Antiviral,organism read from config/08
-eos74km,acid_fast,Antibacterial,Mycobacteria (acid-fast),organism read from config/08
-eos74km,gram_negative,Antibacterial,Gram-negative,organism read from config/08
-eos74km,gram_positive,Antibacterial,Gram-positive,organism read from config/08
-eos74km,fungi,Antifungal,,organism read from config/08
-eos60mw,,Excluded,Antiviral,model-level default; leishmania columns override
+eos9yy1,,ADMET,Metabolism and clearance,

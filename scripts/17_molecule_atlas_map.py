@@ -1,20 +1,31 @@
-"""Step 17 — endpoints atlas: lay every endpoint out on a square grid from how strongly it agrees with the others.
+"""Step 17 — endpoints atlas: lay the weighted tiles out on a grid from how strongly they agree.
 
-Each endpoint (a Model Hub output column) gets one grid cell; endpoints that agree across the
-reference library are placed close together, and endpoints of the same category (the atlas
-'countries', with provinces inside them) are grouped into contiguous territories. This is the layout
-a molecule's percentile profile is drawn on in step 18.
+Each endpoint column (a Model Hub output) with a tier in ``config/atlas_tiers.csv`` is a candidate tile.
+Columns that agree across the reference library are clustered into one tile (``src/atlas_tiles.py``:
+average linkage on the top-tail affinity, mean affinity inside a tile at least
+``ATLAS_REDUNDANCY_AFFINITY``), and a tile's weight is the sum of its columns' tier weights, each
+divided by the size of its cluster, so near-duplicates count as one. Tiles of the same category (the atlas
+'countries', with provinces inside them) are grouped into contiguous territories, and tiles whose
+columns agree more are placed closer together.
 
-**Affinity (sign-off 2026-11-30).** The atlas is built on top-tail agreement: the symmetrised log
-enrichment of the top-10,000 compounds of one endpoint inside the top-10,000 of the other
-(``tail_k10000``), because in practice only the highest-scoring compounds matter and global
-|Spearman| tracks tail agreement poorly (rank correlation ~0.1 between them). |Spearman| and the
-top-1,000 / top-100,000 versions are written too, as comparison layouts and for the diagnostics.
+**Affinity (sign-off 2026-11-30).** Top-tail agreement: the symmetrised log enrichment of the top-10,000
+compounds of one endpoint inside the top-10,000 of the other (``tail_k10000``), because in practice only
+the highest-scoring compounds matter and global |Spearman| tracks tail agreement poorly. A tile's
+affinity to another tile is the mean over the pairs of their columns.
 
-Which endpoints enter the atlas is still open, so the script writes a coverage table. Countries and
-provinces come from the curated ``config/atlas_categories.csv``; antivirals, chemical-space
-projections and PCA components are excluded for now but stay in the categories table. Layouts are
-deterministic (classical MDS + Hungarian assignment), so no random seed is involved.
+**Layout.** Territories are laid out on a square grid in which a tile holds about as many cells as its
+weight (the grid is filled exactly, with no sea), so a country's or province's area is its summed weight; tile
+positions come from classical MDS of ``1 - affinity`` and a top-down capacity-constrained assignment
+(``eval_atlas_layout.territory_layout``). This grid is a scaffold: step 19 draws each tile as an
+area-weighted Voronoi region around its cells, so tiles are not squares and their areas are exactly
+proportional to their weights. Chemical space is one more country of ``ATLAS_CHEM_AREA_CELLS`` pseudo-tiles
+(``chem:<model>:area<i>``) that only reserve its area, anchored in the middle, one province per reference
+space; step 19 divides each province into the lattice of its self-organizing map of step 18.
+
+Countries and provinces come from the curated ``config/atlas_categories.csv``; Human targets, antivirals,
+ToxCast, ChEMBL targets and most substructure flags are excluded there (user decisions 2026-12-01).
+Layouts are deterministic (classical MDS, Hungarian assignment, average linkage), so no random seed is
+involved.
 
 Models: none run here; inputs are precomputed pair statistics between Model Hub endpoints.
 
@@ -22,10 +33,11 @@ Models: none run here; inputs are precomputed pair statistics between Model Hub 
 
 Outputs (output/17_molecule_atlas_maps/)
     17_endpoint_categories.csv   endpoint, model_id, kind, country, province, source (all endpoints)
-    17_endpoint_coverage.csv     per-endpoint coverage (strongest |rho| to another model)
-    17_layout_<affinity>_<arrangement>.csv   endpoint, country, province, row, col
-    17_layout_diagnostics.csv    per layout: rho_* and tail_* neighbour affinity, Mantel, contiguity
-    png/, pdf/, figure_cells.json   category maps, key and affinity decay (src/plots_atlas.py)
+    17_tiles.csv                 tile, n_columns, country, province, weight, cells, mixed
+    17_tile_members.csv          endpoint, tile, tier, weight, own country and province
+    17_atlas_layout.csv          tile, country, province, row, col (one row per cell, incl. Chemical space)
+    17_layout_diagnostics.csv    neighbour affinity against the all-pairs baseline, contiguity
+    png/, pdf/, figure_cells.json   category map and key (src/plots_atlas.py)
 """
 
 import math
@@ -38,24 +50,27 @@ import pandas as pd
 root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
+from atlas_tiles import (  # noqa: E402
+    allocate_cells,
+    build_tiles,
+    expand_tiles,
+    neighbour_affinity,
+)
 from default import (  # noqa: E402
     ATLAS_CATEGORIES_FILE,
+    ATLAS_CHEM_ANCHOR,
+    ATLAS_CHEM_AREA_CELLS,
+    ATLAS_CHEM_COUNTRY,
+    ATLAS_CHEM_PROVINCES,
     ATLAS_CORRELATIONS_FILE,
-    ATLAS_DECAY_MAX_DIST,
-    ATLAS_EXCLUDED_COUNTRY,
-    ATLAS_EXCLUDED_KINDS,
-    ATLAS_AFFINITIES,
-    ATLAS_FREE_AFFINITIES,
-    ATLAS_PRIMARY_AFFINITY,
+    ATLAS_REDUNDANCY_AFFINITY,
+    ATLAS_TIER_WEIGHTS,
+    ATLAS_TIERS_FILE,
 )
 from eval_atlas_layout import (  # noqa: E402
     assign_categories,
-    coverage_summary,
-    embed,
     contiguity_diagnostics,
-    correlation_layout,
-    layout_diagnostics,
-    load_rho,
+    embed,
     load_tail_affinity,
     territory_layout,
 )
@@ -67,95 +82,113 @@ output_dir = os.path.join(root, "..", "output", "17_molecule_atlas_maps")
 os.makedirs(data_dir, exist_ok=True)
 os.makedirs(output_dir, exist_ok=True)
 
+TAIL_K = 10_000  # the primary affinity (sign-off 2026-11-30)
 
-def affinity_matrix(name):
-    """Endpoint x endpoint affinity by name: ``spearman`` or ``tail_k<K>``."""
-    path = os.path.join(data_dir, ATLAS_CORRELATIONS_FILE)
-    if name == "spearman":
-        return load_rho(path)[0]
-    return load_tail_affinity(path, int(name.split("_k")[1]))[0]
+
+def atlas_layout(tiles, tile_aff):
+    """Layout of the atlas as drawn: the weighted tiles plus the Chemical space country.
+
+    The grid is the smallest square holding the summed tile weight plus the Chemical space cells, and the
+    tiles' cell counts are scaled to fill it exactly (``allocate_cells``): the map covers the whole
+    square. Every tile is expanded into its cells at its embedding position, so the territory layout gives
+    each country and province the area of its summed weights. Chemical space is ``ATLAS_CHEM_AREA_CELLS`` more
+    pseudo-tiles (``chem:<model>:area<i>``) that hold no columns, shared equally by the provinces of
+    ``ATLAS_CHEM_PROVINCES`` and anchored at ``ATLAS_CHEM_ANCHOR`` (the middle of the map), each province in
+    its own quadrant of the country.
+
+    Parameters
+    ----------
+    tiles : pandas.DataFrame
+        From :func:`atlas_tiles.build_tiles`.
+    tile_aff : pandas.DataFrame
+        Tile x tile affinity, in the same order as ``tiles``.
+
+    Returns
+    -------
+    tuple
+        ``(layout, grid, cells)``: a DataFrame of ``tile``, ``country``, ``province``, ``row``, ``col``
+        (one row per cell), the grid side, and the cells allocated to each tile.
+    """
+    n_prov = len(ATLAS_CHEM_PROVINCES)
+    per = ATLAS_CHEM_AREA_CELLS // n_prov
+    if per * n_prov != ATLAS_CHEM_AREA_CELLS:
+        raise ValueError("ATLAS_CHEM_AREA_CELLS must be divisible by the number of provinces")
+    grid = math.ceil(math.sqrt(tiles["weight"].sum() + ATLAS_CHEM_AREA_CELLS))
+    cells = allocate_cells(tiles, grid * grid - ATLAS_CHEM_AREA_CELLS)
+    scaffold = expand_tiles(tiles, cells)
+    n_tile = len(scaffold)
+    xy_by_tile = dict(zip(tiles["tile"], embed(tile_aff)))
+    chem, chem_prov = [], []
+    for name, model in ATLAS_CHEM_PROVINCES:
+        chem += [f"chem:{model}:area{i}" for i in range(per)]
+        chem_prov += [name] * per
+    xy = np.vstack([np.stack([xy_by_tile[t] for t in scaffold["tile"]]), np.zeros((len(chem), 2))])
+    fixed = np.full((len(xy), 2), np.nan)
+    anchor = np.array(ATLAS_CHEM_ANCHOR) * (grid - 1)
+    off = math.sqrt(per) / 2.0  # a province's quadrant centre, in cells from the anchor
+    for q in range(n_prov):
+        rows = n_tile + q * per + np.arange(per)
+        fixed[rows] = anchor + np.array([(-off, off)[q // 2], (-off, off)[q % 2]])
+    countries = np.concatenate([scaffold["country"].to_numpy(), [ATLAS_CHEM_COUNTRY] * len(chem)])
+    provinces = np.concatenate([scaffold["province"].fillna("").to_numpy(), chem_prov])
+    pos = territory_layout(xy, countries, provinces, grid, fixed=fixed)
+    layout = pd.DataFrame(
+        {
+            "tile": list(scaffold["tile"]) + chem,
+            "country": countries,
+            "province": provinces,
+            "row": pos[:, 0],
+            "col": pos[:, 1],
+        }
+    )
+    return layout, grid, cells
 
 
 def main():
-    rho, info = load_rho(os.path.join(data_dir, ATLAS_CORRELATIONS_FILE))
+    aff, info = load_tail_affinity(os.path.join(data_dir, ATLAS_CORRELATIONS_FILE), TAIL_K)
     mapping = pd.read_csv(os.path.join(config_dir, ATLAS_CATEGORIES_FILE))
     cats = assign_categories(info, mapping)
     info.join(cats).to_csv(os.path.join(output_dir, "17_endpoint_categories.csv"))
-
-    # Excluded endpoints stay in the categories table above; only the layout leaves them out.
-    keep = (
-        (cats["country"] != ATLAS_EXCLUDED_COUNTRY)
-        & ~info["kind"].isin(ATLAS_EXCLUDED_KINDS)
-    ).to_numpy()
+    tiers = pd.read_csv(os.path.join(config_dir, ATLAS_TIERS_FILE))
     print(
-        f"{len(rho)} endpoints in the file; {(~keep).sum()} excluded; {keep.sum()} on the atlas"
-    )
-    info, cats = info[keep], cats[keep]
-    grid = math.ceil(math.sqrt(len(info)))
-    print(f"grid {grid}x{grid} = {grid * grid} cells")
-    print(cats.groupby(["country", "province"]).size().to_string())
-
-    aff = {name: affinity_matrix(name).loc[keep, keep] for name in ATLAS_AFFINITIES}
-    for name, mat in aff.items():
-        iu = np.triu_indices(len(mat), 1)
-        v = mat.to_numpy()[iu]
-        print(
-            f"{name}: missing {int(np.isnan(v).sum())}, median {np.nanmedian(v):.3f}, p95 {np.nanpercentile(v, 95):.3f}"
-        )
-    coverage_summary(aff["spearman"], info).to_csv(
-        os.path.join(output_dir, "17_endpoint_coverage.csv")
+        f"{len(info)} endpoints in the matrix; {len(tiers)} tiered columns "
+        f"(tier counts {tiers['tier'].value_counts().sort_index().to_dict()})"
     )
 
-    layouts, rows = {}, []
-    for name in ATLAS_AFFINITIES:
-        xy = embed(aff[name])
-        arrangements = {
-            "territories": territory_layout(xy, cats["country"], cats["province"], grid)
-        }
-        if name in ATLAS_FREE_AFFINITIES:
-            arrangements["free"] = correlation_layout(xy, grid)
-        for arr, pos in arrangements.items():
-            lname = f"{name}_{arr}"
-            df = pd.DataFrame(
-                {
-                    "endpoint": info.index,
-                    "country": cats["country"].to_numpy(),
-                    "province": cats["province"].to_numpy(),
-                    "row": pos[:, 0],
-                    "col": pos[:, 1],
-                }
-            )
-            df.to_csv(os.path.join(output_dir, f"17_layout_{lname}.csv"), index=False)
-            layouts[lname] = df
-            args = (pos, cats["country"], cats["province"], ATLAS_DECAY_MAX_DIST)
-            rows.append(
-                {
-                    "layout": lname,
-                    **layout_diagnostics(aff["spearman"], *args, prefix="rho_"),
-                    **layout_diagnostics(
-                        aff[ATLAS_PRIMARY_AFFINITY], *args, prefix="tail_"
-                    ),
-                    **contiguity_diagnostics(pos, cats["country"], cats["province"]),
-                }
-            )
-    diag = pd.DataFrame(rows)
-    diag.to_csv(os.path.join(output_dir, "17_layout_diagnostics.csv"), index=False)
-    cols = [
-        "layout",
-        "rho_baseline",
-        "rho_nb_all",
-        "rho_mantel",
-        "tail_baseline",
-        "tail_nb_all",
-        "tail_nb_within",
-        "tail_nb_across",
-        "tail_mantel",
-        "contig_country",
-        "contig_province",
-    ]
-    print(diag[cols].round(3).to_string(index=False))
+    tiles, members, tile_aff = build_tiles(
+        aff, tiers, cats, ATLAS_REDUNDANCY_AFFINITY, ATLAS_TIER_WEIGHTS
+    )
+    layout, grid, cells = atlas_layout(tiles, tile_aff)
+    tiles["cells"] = cells
+    tiles.round(4).to_csv(os.path.join(output_dir, "17_tiles.csv"), index=False)
+    members.round(4).to_csv(os.path.join(output_dir, "17_tile_members.csv"), index=False)
+    mixed = tiles[tiles["mixed"]]
+    print(
+        f"{len(members)} columns -> {len(tiles)} tiles, weight {tiles['weight'].sum():.1f}, "
+        f"{int(tiles['cells'].sum())} cells; {len(mixed)} tiles hold columns of more than one province:"
+    )
+    for t in mixed["tile"]:
+        g = members[members["tile"] == t]
+        print("  ", t, mixed.set_index("tile").loc[t, ["country", "province"]].tolist(), "<-", sorted(set(zip(g["country"], g["province"]))))
+    print(tiles.groupby(["country", "province"]).agg(tiles=("tile", "size"), cells=("cells", "sum")).to_string())
 
-    save_atlas_figures(layouts, diag, grid, output_dir)
+    layout.to_csv(os.path.join(output_dir, "17_atlas_layout.csv"), index=False)
+    print(f"atlas layout: grid {grid}x{grid}, {len(layout)} cells used of {grid * grid}")
+
+    real = ~layout["tile"].str.startswith("chem:")
+    diag = {
+        **neighbour_affinity(layout[real], tile_aff),
+        **contiguity_diagnostics(
+            layout[["row", "col"]].to_numpy(), layout["country"], layout["province"]
+        ),
+    }
+    pd.DataFrame([diag]).to_csv(os.path.join(output_dir, "17_layout_diagnostics.csv"), index=False)
+    print(
+        f"neighbouring tiles: mean affinity {diag['neighbours']:.3f} over {diag['n_pairs']} pairs "
+        f"(all pairs: {diag['baseline']:.3f}); contiguity country {diag['contig_country']:.3f}, "
+        f"province {diag['contig_province']:.3f}"
+    )
+    save_atlas_figures({"atlas": layout}, pd.DataFrame(), grid, output_dir)
 
 
 if __name__ == "__main__":

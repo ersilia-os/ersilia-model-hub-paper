@@ -187,7 +187,9 @@ def correlation_layout(xy, grid):
     return cells[_snap(_to_grid_scale(xy, grid), cells)].astype(int)
 
 
-def territory_layout(xy, countries, provinces, grid, free_country="Unassigned"):
+def territory_layout(
+    xy, countries, provinces, grid, free_country="Unassigned", fixed=None
+):
     """Contiguous territories: every country, then every province, gets exactly its endpoint count.
 
     Capacity-constrained assignment, top-down. The global arrangement still comes from the
@@ -211,6 +213,10 @@ def territory_layout(xy, countries, provinces, grid, free_country="Unassigned"):
         Grid side; ``grid**2`` must be at least ``n``.
     free_country : str
         Country label that receives the leftover cells.
+    fixed : numpy.ndarray or None
+        (n, 2) target ``(row, col)`` positions that replace the embedding for some rows (NaN = use
+        the embedding). Used to anchor a country that has no embedding, such as Chemical space; the
+        embedding is then scaled on the other rows only.
 
     Returns
     -------
@@ -225,7 +231,14 @@ def territory_layout(xy, countries, provinces, grid, free_country="Unassigned"):
     n = len(xy)
     if grid * grid < n:
         raise ValueError(f"grid {grid}x{grid} has fewer cells than the {n} endpoints")
-    target = _to_grid_scale(xy, grid)
+    if fixed is None:
+        target = _to_grid_scale(xy, grid)
+    else:
+        fixed = np.asarray(fixed, dtype=float)
+        pinned = np.isfinite(fixed[:, 0])
+        target = np.zeros((n, 2))
+        target[~pinned] = _to_grid_scale(xy[~pinned], grid)
+        target[pinned] = fixed[pinned]
     countries = np.asarray(countries)
     provinces = np.asarray(provinces)
     cells = _all_cells(grid)
@@ -233,17 +246,32 @@ def territory_layout(xy, countries, provinces, grid, free_country="Unassigned"):
 
     real = np.flatnonzero(countries != free_country)
     names = sorted(set(countries[real]))
-    slots, owner = [], []
-    for c in names:
-        members = real[countries[real] == c]
-        slots += [target[members].mean(axis=0)] * len(members)
-        owner += [c] * len(members)
-    owner = np.asarray(owner)
-    if len(slots):
-        pick = _snap(np.asarray(slots), cells)
+    # A country whose endpoints are all pinned (``fixed``) is placed first, as a compact blob around its
+    # anchor; the others share the remaining cells. Left to the global assignment, a large country
+    # outbids a pinned one for the cells it wants and pushes it off its anchor.
+    pinned_mask = np.zeros(n, bool) if fixed is None else np.isfinite(fixed[:, 0])
+    first = [c for c in names if pinned_mask[real[countries[real] == c]].all()]
+    country_cells = {}
+    open_cells = cells
+    for group in (first, [c for c in names if c not in first]):
+        slots, owner = [], []
+        for c in group:
+            members = real[countries[real] == c]
+            slots += [target[members].mean(axis=0)] * len(members)
+            owner += [c] * len(members)
+        owner = np.asarray(owner)
+        if not len(slots):
+            continue
+        pick = _snap(np.asarray(slots), open_cells)
+        for c in group:
+            country_cells[c] = open_cells[pick[owner == c]]
+        used = np.zeros(len(open_cells), bool)
+        used[pick] = True
+        open_cells = open_cells[~used]
+    if country_cells:
         for c in names:
             members = real[countries[real] == c]
-            ccells = cells[pick[owner == c]]
+            ccells = country_cells[c]
             provs = sorted(set(provinces[members]))
             pslots, powner = [], []
             for p in provs:
