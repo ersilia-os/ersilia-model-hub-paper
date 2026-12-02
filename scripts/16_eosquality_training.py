@@ -317,7 +317,7 @@ def inner_summary(label, inner, cols):
 
 # Violin dumbbell panel is sized to a physical budget of 71 mm wide x 78 mm high (rows, cols
 # in 3 cm cells); tuned so the saved PDF page measures that, see pdf_page_mm.
-VIOLIN_CELLS = (1.9, 2.24)
+VIOLIN_CELLS = (1.715, 2.238)
 DENSITY_GRID = np.linspace(0, 1, 401)
 DENSITY_MARGIN = 3  # bandwidths beyond the extreme values, so every violin closes smoothly
 

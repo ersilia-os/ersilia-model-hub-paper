@@ -74,6 +74,9 @@ DUMBBELL_DOT = 9  # median dot area (points^2)
 VIOLIN_ALPHA_INNER = 0.2  # grey (training vs itself) violin opacity: light, it sits behind the coloured one
 VIOLIN_ALPHA_OUTER = 0.5  # coloured (library vs training) violin opacity
 INNER_OUTER_BOX = 0.3  # box height of both boxes in the inner-vs-outer panel (row = 1)
+SHOW_MODEL_LABELS = False  # write config/16_model_labels.csv descriptions beside model ids
+KEY_TITLE_GAP = 2  # points between a legend title and its entries
+KEY_GAP = 0.01  # axes fraction between the two stacked legends
 LEFT_MARGIN = 0.26  # room for the row labels (figure fraction)
 COLUMN_GAP = 0.3  # gap between score columns (fraction of column width)
 
@@ -283,6 +286,23 @@ LEADER_WIDTH = 0.4
 LEADER_TOP, LEADER_BOTTOM = 0.985, 0.03  # label column extent (figure fraction)
 
 
+def _model_labels():
+    """Short source description per model id, from ``config/16_model_labels.csv`` (empty if absent)."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config", "16_model_labels.csv")
+    if not SHOW_MODEL_LABELS or not os.path.exists(path):
+        return {}
+    d = pd.read_csv(path)
+    # ChEMBL / ChEMBL-PubChem is the default source for most rows, so it is left unwritten: only
+    # rows with a distinct source (EU-OPENSCREEN, CO-ADD, published models) carry a description.
+    d = d[~d["label"].str.startswith("ChEMBL")]
+    return dict(zip(d["model_id"], d["label"]))
+
+
+def _model_label(model, labels):
+    """``eosXXXX description`` when a description is known, else the bare id."""
+    return f"{model} {labels[model]}" if labels and model in labels else model
+
+
 def _leader_labels(fig, ax, texts, x_text):
     """Row labels in a column spread over the full figure height, joined to their ticks.
 
@@ -297,9 +317,10 @@ def _leader_labels(fig, ax, texts, x_text):
     tick_len = tick.get_markersize() / 72 / fig.get_figwidth()
     x_row = ax.get_position().x0 - tick_len
     ys = np.linspace(LEADER_TOP, LEADER_BOTTOM, len(texts))
+    artists = []
     for i, (text, y_lab) in enumerate(zip(texts, ys)):
         y_row = to_fig.transform(ax.transData.transform((0, i)))[1]
-        fig.text(
+        t = fig.text(
             x_text,
             y_lab,
             text,
@@ -307,6 +328,7 @@ def _leader_labels(fig, ax, texts, x_text):
             va="center",
             fontsize=st.FONTSIZE_SMALL,
         )
+        artists.append(t)
         # S-shaped Bezier: leaves the label and reaches the tick horizontally.
         x0, x1 = x_text + 0.008, x_row
         xm = (x0 + x1) / 2
@@ -323,6 +345,7 @@ def _leader_labels(fig, ax, texts, x_text):
                 capstyle="butt",
             )
         )
+    return artists
 
 
 class InnerOuterPlot(MultiPanelPlot):
@@ -345,6 +368,7 @@ class InnerOuterPlot(MultiPanelPlot):
         style="box",
         density=None,
         pathogen_colors=None,
+        model_labels=None,
     ):
         if style == "dumbbell":
             name = "16_eosquality_dumbbell" + ("" if density is None else "_violin")
@@ -471,8 +495,11 @@ class InnerOuterPlot(MultiPanelPlot):
             # Pathogen is the colour; the model id goes in a column on the left, spread over the
             # full figure height with a leader line to each row's tick.
             ax.set_yticklabels([])
-            _leader_labels(
-                self.fig, ax, [t.split(" – ")[-1] for t in labels_text], x_text=0.115
+            self.label_artists = _leader_labels(
+                self.fig,
+                ax,
+                [_model_label(t.split(" – ")[-1], model_labels) for t in labels_text],
+                x_text=0.115,
             )
         elif labels:
             # Description on the left, model id on the right (second y axis sharing the rows).
@@ -528,11 +555,19 @@ class InnerOuterPlot(MultiPanelPlot):
                 for n in (100, 1_000, 10_000, 100_000)
             ]
             small = {"fontsize": st.FONTSIZE_SMALL, "title_fontsize": st.FONTSIZE_SMALL}
+            # Keys start at the figure's left edge (the label column is empty up there), since the
+            # axes are too narrow to hold them once the row labels carry descriptions.
+            self.fig.canvas.draw()
+            inv = ax.transAxes.inverted()
+            boxes = [inv.transform(t.get_window_extent().get_points()) for t in self.label_artists]
+            key_x = min(b[0, 0] for b in boxes)
+            key_c = (key_x + 1.0) / 2  # centre of the saved figure: leftmost label to axes right edge
+            key_y = max(1.0, max(b[1, 1] for b in boxes))  # clear the top label too
             colour_legend = ax.legend(
                 handles=colour_key,
-                title="Reference library (colour = pathogen)",
-                loc="lower left",
-                bbox_to_anchor=(-0.02, 1.0),
+                title="Reference library",
+                loc="lower center",
+                bbox_to_anchor=(key_c, key_y),
                 ncol=3,
                 frameon=False,
                 handletextpad=0.1,
@@ -544,15 +579,15 @@ class InnerOuterPlot(MultiPanelPlot):
             ax.add_artist(colour_legend)
             # Stacked above the colour key (side by side they collide on narrow panels): the
             # offset is the colour key's own height, measured after a draw.
+            colour_legend._legend_box.sep = KEY_TITLE_GAP  # gap between title and entries
             self.fig.canvas.draw()
-            key_h = (
-                colour_legend.get_window_extent().transformed(ax.transAxes.inverted()).height
-            )
-            ax.legend(
+            key_box = colour_legend.get_window_extent().transformed(ax.transAxes.inverted())
+            key_h = key_box.height
+            size_legend = ax.legend(
                 handles=size_key,
-                title="Training set, molecules",
-                loc="lower left",
-                bbox_to_anchor=(-0.02, 1.0 + key_h),
+                title="Training set molecules",
+                loc="lower center",
+                bbox_to_anchor=(key_c, key_y + key_h + KEY_GAP),
                 ncol=4,
                 columnspacing=0.4,
                 frameon=False,
@@ -561,6 +596,7 @@ class InnerOuterPlot(MultiPanelPlot):
                 borderaxespad=0.2,
                 **small,
             )
+            size_legend._legend_box.sep = KEY_TITLE_GAP
 
 
 def save_inner_outer_figure(
@@ -585,6 +621,7 @@ def save_inner_outer_figure(
         style=style,
         density=density,
         pathogen_colors=_step03_pathogen_colors(output_dir),
+        model_labels=_model_labels(),
     )
     footprints = {}
     if plot.is_available:
