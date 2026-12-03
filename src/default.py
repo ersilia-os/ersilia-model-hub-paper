@@ -696,3 +696,32 @@ TRAINING_DATA_SUBDIR = "training_data_annotation"
 # model, i.e. ~1.5 h per model for the whole library. Same size the earlier eosquality run used. The
 # sample is IDENTICAL for every model (drawn once with RANDOM_SEED) so groups are directly comparable.
 EQ_TRAINING_QUERY_N = 10_000
+
+
+# ---------------------------------------------------------------------------
+# Step 15b — E. coli endpoint map (PCoA of the top-1000 overlap between endpoints)
+# ---------------------------------------------------------------------------
+# Grey lines join two endpoints that share more than this many of their top ACTIVITY_BINARIZE_TOP_N
+# compounds. Two random sets of 1,000 out of 1,355,109 share about 0.7 by chance, so this is far above
+# chance (user-directed, 2026-12-02; earlier thresholds were 10, 100 and 300).
+ECOLI_MAP_EDGE_MIN = 250
+# Two tiers (user-directed): a light grey line above ECOLI_MAP_EDGE_MIN and a darker, slightly heavier one
+# above ECOLI_MAP_EDGE_STRONG_MIN. (A third, faint tier above 150 was drawn until 2026-12-02.)
+ECOLI_MAP_EDGE_STRONG_MIN = 500
+# The lines are gentle arcs, as if drawn by hand: each bows to a random side by a random fraction of its
+# length in this range (drawn with RANDOM_SEED, so the figure is reproducible).
+ECOLI_MAP_EDGE_BOW = (0.06, 0.22)
+
+# Dot area (points**2) grows with log10(training set size)**ECOLI_MAP_AREA_POWER between
+# 10**ECOLI_MAP_LOG_MIN and 10**ECOLI_MAP_LOG_MAX compounds (the data span 814 to 1,981,993). The
+# power is above 1 so small training sets read clearly smaller; the size key shows the decades.
+ECOLI_MAP_AREA_MIN = 38.0
+ECOLI_MAP_AREA_MAX = 1000.0
+ECOLI_MAP_LOG_MIN = 2.0
+ECOLI_MAP_LOG_MAX = 6.3
+ECOLI_MAP_AREA_POWER = 2.0
+ECOLI_MAP_SIZE_KEY = (100, 1_000_000)
+# The map panel is 45 x 45 mm. Dot diameters, ring widths and gaps are the ones drawn for a 96 mm map
+# (the first version of this figure) times this factor, so the 25 dots keep their relative sizes but
+# fit the smaller axes.
+ECOLI_MAP_DOT_SCALE = 0.5
