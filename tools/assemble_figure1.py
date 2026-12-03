@@ -82,16 +82,17 @@ def axis_columns(image: Image.Image) -> tuple[int, int]:
     return int(columns.min()), int(columns.max())
 
 
-def align_axes(first: Image.Image, second: Image.Image, below: list) -> list:
+def align_axes(first: Image.Image, second: Image.Image, below: list, shift: int = 0) -> list:
     """Place two panels so that their outer axes match those of the panels ``below`` them.
 
     ``first``'s left axis goes over the left axis of ``below[0]`` and ``second``'s right axis over
-    the right axis of ``below[-1]``. Returns the two as blocks that together are as wide as
-    ``below``.
+    the right axis of ``below[-1]``. ``shift`` is how far (pixels, negative = left) the row below
+    starts from where this row's blocks start. Returns the two as blocks that together span the
+    page from where they start.
     """
-    width = sum(im.width for im in below)
-    left = axis_columns(below[0])[0]
-    right = width - below[-1].width + axis_columns(below[-1])[1]
+    width = sum(im.width for im in below) + shift
+    left = shift + axis_columns(below[0])[0]
+    right = shift + sum(im.width for im in below) - below[-1].width + axis_columns(below[-1])[1]
     x_first = left - axis_columns(first)[0]
     x_second = right - axis_columns(second)[1]
     if x_first < 0 or x_first + ink_columns(first)[1] > x_second + ink_columns(second)[0]:
@@ -103,11 +104,23 @@ def align_axes(first: Image.Image, second: Image.Image, below: list) -> list:
     return [block_first, block_second]
 
 
+def g_start_px() -> int:
+    """Page column where the technical row (g) starts: it ends at the page edge and reaches left
+    into the blank beside the donuts, so that its task labels sit close to them."""
+    g = [Image.open(path).convert("RGB") for path in dict(ROWS[2])["g"]]
+    return px(PAGE_WIDTH_MM) - sum(im.width for im in g)
+
+
+def waffle_left_px() -> int:
+    """Page column where the squares of c start: panel a's box starts here too, so that its left
+    edge sits where the drawn content of c and f starts, with the panel letters left of all three."""
+    return ink_columns(Image.open(dict(ROWS[1])["c"][0]).convert("RGB"))[0]
+
+
 def right_axis_px() -> int:
     """Page column of the right-most axis of the technical row (g), which b and e line up with."""
-    f_width = Image.open(dict(ROWS[1])["c"][0]).width  # f spans the width of c
     g = [Image.open(path).convert("RGB") for path in dict(ROWS[2])["g"]]
-    return f_width + sum(im.width for im in g[:-1]) + axis_columns(g[-1])[1]
+    return px(PAGE_WIDTH_MM) - g[-1].width + axis_columns(g[-1])[1]
 
 
 def main() -> None:
@@ -137,9 +150,12 @@ def main() -> None:
             used = sum(im.width for _, ims in groups for im in ims)
         if [letter for letter, _ in groups] == ["c", "d", "e"]:
             below = [Image.open(f).convert("RGB") for f in dict(ROWS[number])["g"]]
-            d, e = align_axes(groups[1][1][0], groups[2][1][0], below)
+            c_width = groups[0][1][0].width
+            d, e = align_axes(groups[1][1][0], groups[2][1][0], below, g_start_px() - c_width)
             groups = [groups[0], ("d", [d]), ("e", [e])]
             used = sum(im.width for _, ims in groups for im in ims)
+        if "g" in [letter for letter, _ in groups]:
+            used -= sum(im.width for im in groups[0][1]) - g_start_px()  # g overlaps f's margin
         print(f"row {number}: {mm(used):.1f} mm wide x {mm(height):.1f} mm high"
               + (f"  <-- OVER the {PAGE_WIDTH_MM:g} mm page" if used > page_w else ""))
         rows.append((groups, height))
@@ -152,20 +168,23 @@ def main() -> None:
     for groups, height in rows:
         x = 0
         for letter, images in groups:
+            if letter == "g":
+                x = g_start_px()  # g overlaps the blank margin of f, so nothing is added up here
             left = x
             for im in images:
                 if isinstance(im, tuple):  # the empty schematic box
                     width = im[0]
                     inset = px(1.0)
-                    draw.rectangle([x + inset, y + inset, x + width - inset, y + height - inset],
-                                   outline=(150, 150, 150), width=px(0.2))
+                    draw.rectangle([x + waffle_left_px(), y + inset, x + width - inset,
+                                    y + height - inset], outline=(150, 150, 150), width=px(0.2))
                 else:
                     width = im.width
-                    page.paste(im, (x, y))
+                    # Darker-of, so a panel's white margin never hides a neighbour's drawing.
+                    box = (x, y, x + im.width, y + im.height)
+                    page.paste(ImageChops.darker(page.crop(box), im), (x, y))
                 x += width
             # Drawn after the images, so a panel's white margin cannot cover its letter.
-            offset = px(2.0) if images and isinstance(images[0], tuple) else 0  # inside a's box
-            draw.text((left + offset, y + offset), letter, fill="black", font=font)
+            draw.text((left, y), letter, fill="black", font=font)
         y += height + gap
 
     path = os.path.join(outpath, "figure1_preview.png")
