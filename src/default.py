@@ -192,6 +192,17 @@ BIOAREA_GROUP = {
 #: Catch-all group, pinned last in the panel however large it gets.
 BIOAREA_GROUP_OTHER = "Other"
 
+# Figure 1 v2 (2026-12-03): three groups over Activity prediction models — Antibacterial (the bacterial
+# diseases), ADMET, and Other (parasites, viruses, fungi, other diseases and `Any`). A model whose
+# areas fall in more than one group is counted ONCE, in the first group of BIOAREA_GROUP_V2_PRIORITY,
+# so the legend adds up to the number of models in the centre of the donut.
+_BACTERIAL_AREAS = {"Antimicrobial resistance", "Tuberculosis", "Pneumonia", "Diarrheal diseases",
+                    "Gonorrhea", "Peptic ulcer disease"}
+BIOAREA_GROUP_V2 = {area: ("Antibacterial" if area in _BACTERIAL_AREAS
+                           else "ADMET" if area == "ADMET" else "Other")
+                    for area in BIOAREA_GROUP}
+BIOAREA_GROUP_V2_PRIORITY = ["Antibacterial", "ADMET", "Other"]
+
 ERSILIA_MODEL_IDS = {
     "abaumannii":"eos21dr",
     "calbicans":"eos8jx6",

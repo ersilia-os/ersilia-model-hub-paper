@@ -18,7 +18,8 @@ import stylia
 
 from plotting_base import BasePlot, CELLS_PER_WIDTH, CELL_MM
 from plotting_colors import (TASK_COLORS, SUBTASK_COLORS, SOURCE_TYPE_COLORS, BAR_DEFAULT,
-                             BIOAREA_GROUP_COLORS,
+                             BIOAREA_GROUP_COLORS, BIOAREA_GROUP_V2_COLORS,
+                             PUBLICATION_TYPE_ORDER, PUBLICATION_TYPE_COLORS,
                              ARCH_COLORS, ARCH_DISPLAY, LICENSE_CLASS_COLORS, REFERENCE_LINE,
                              catchall_colors, hue)
 from plotting_utils import (abbrev, box_with_jitter, hbar,
@@ -64,6 +65,27 @@ _BAR_D_LABEL_EXTRA_MM = 0.4
 _G_OVERLAP_MM = 2.5
 _TECH_ROW_WIDTH_MM = 113.4 + _G_OVERLAP_MM
 _SAVE_PAD_MM = 1.3
+
+# Figure 1 v2 (2026-12-03), on a 180 x ~133 mm page. Two equal columns: the left 50% (90 mm) holds a
+# (the schematic, 90 mm tall) over f (technical row); the right 50% (90 mm) holds b (waffle) beside
+# c over d (subtask bars), then e (four donuts in a row), then g (timeline, step 01b). b's row is
+# the waffle's height, and e sits right under it; the bottom row (f, g) is about 30 mm.
+# Right-column panels start 2.5 mm into the column, leaving room for the panel letters.
+# The v1 panels above are kept unchanged, so the v1 preview can still be rebuilt.
+_V2_WAFFLE_COLS = 16           # 244 models in 16 rows: a square grid
+_V2_WAFFLE_LEGEND_COLS = 2
+_V2_WAFFLE_WIDTH_MM = 43.0     # saved page width of the waffle (b); it saves at 43.0 x 50.5 mm
+_V2_WAFFLE_HEIGHT_MM = 53.0    # its figure height budget
+_V2_STACK_WIDTH_MM = 42.25     # c and d: wide enough to reach left to just right of their letters
+_V2_STACK_HEIGHT_MM = 50.1     # c and d together: c's frame at b's top, d's x axis at b's last squares, ~5 mm c-d gap
+_V2_DONUT_RING_MM = 19.0       # as large as four in a row allow between the left and right lines
+_V2_TECH_ROW_WIDTH_MM = 81.5   # f: leaves room for the letter and y labels of g, whose left axis
+                               # line is aligned with b and e
+_V2_BOTTOM_ROW_HEIGHT_MM = 30.0
+_V2_RANGE_TICKS_EXTRA_MM = 4.0  # depth the tilted output-dimension range labels add
+# At 86 mm f's plots are ~17 mm wide, narrower than the two longest axis titles, so those are
+# shortened (the 100-molecule runtime batch goes in the caption).
+_V2_TECH_XLABELS = {f"runtime_{RUNTIME_BATCH}": "Runtime (s)", "image_size": "Image size (MB)"}
 _PLACED_AXES_PAD_MM = 5.08     # same, for an axes placed by hand to fill the figure (0.1 inch a side)
 # The donuts' rings fill their axes, so they use a smaller save margin than matplotlib's 0.1 inch.
 _TIGHT_PAD_IN = 0.03
@@ -349,7 +371,13 @@ class _HorizontalTaskPanel(BasePlot):
         ax.set_ylim(len(tasks) - 0.5, -0.5)      # inverted: first task on top
         ax.set_yticks(range(len(tasks)))
         ax.set_yticklabels(tasks if show_y else [""] * len(tasks))
-        self.label(xlabel=xlabel, ylabel="", title=self.name)
+        if getattr(self, "xlabel_as_title", False):
+            # Figure 1 v2: the metric name goes above the axes instead of below, at the size an
+            # axis label would have.
+            self.label(xlabel="", ylabel="", title=self.name)
+            ax.set_title(xlabel, fontsize=ax.xaxis.label.get_size())
+        else:
+            self.label(xlabel=xlabel, ylabel="", title=self.name)
 
     def save(self, output_dir):
         # Panels of one row butt against each other, so matplotlib's 0.1 inch margin on each side
@@ -373,7 +401,9 @@ class _HorizontalTaskPanel(BasePlot):
         self.fig.canvas.draw()
         r = self.fig.canvas.get_renderer()
         self.axes_mm = self.ax.get_window_extent().width / self.fig.dpi * 25.4
-        self.xlabel_mm = self.ax.xaxis.get_label().get_window_extent(r).width / self.fig.dpi * 25.4
+        label = (self.ax.title if getattr(self, "xlabel_as_title", False)
+                 else self.ax.xaxis.get_label())
+        self.xlabel_mm = label.get_window_extent(r).width / self.fig.dpi * 25.4
         return self.axes_mm, self.xlabel_mm
 
 
@@ -424,9 +454,10 @@ class TaskMetricBoxPlot(_HorizontalTaskPanel):
     _JITTER = 0.20
 
     def __init__(self, ax=None, df=None, column=None, name="task_metric", xlabel="",
-                 log=True, show_y=True, cells=SMALL_SQUARE):
+                 log=True, show_y=True, cells=SMALL_SQUARE, xlabel_as_title=False):
         BasePlot.__init__(self, ax=ax, cells=cells)
         self.name = name
+        self.xlabel_as_title = xlabel_as_title
         ax = self.ax
         rng = np.random.default_rng(RANDOM_SEED)
 
@@ -448,6 +479,14 @@ class TaskMetricBoxPlot(_HorizontalTaskPanel):
                         color=REFERENCE_LINE)
 
         self._task_axis(tasks, show_y, xlabel, log=log)
+
+
+def _decade_range_label(k):
+    """Compact range of the decade bin [10^k, 10^(k+1)): "1–9", "10–99", "100–999", "1k–10k"."""
+    lo, hi = 10 ** k, 10 ** (k + 1)
+    if lo >= 1000:
+        return f"{lo // 1000:,}k–{hi // 1000:,}k"
+    return f"{lo:,}–{hi - 1:,}"
 
 
 class TaskOutputDimensionCirclesPlot(_HorizontalTaskPanel):
@@ -489,9 +528,11 @@ class TaskOutputDimensionCirclesPlot(_HorizontalTaskPanel):
     _MAX_DIAMETER_MM = 4.6
 
     def __init__(self, ax=None, df=None, column="Output Dimension", name="output_dimension",
-                 xlabel="Output dimension", show_y=True, cells=SMALL_SQUARE):
+                 xlabel="Output dimension", show_y=True, cells=SMALL_SQUARE, range_ticks=False,
+                 xlabel_as_title=False):
         BasePlot.__init__(self, ax=ax, cells=cells)
         self.name = name
+        self.xlabel_as_title = xlabel_as_title
         ax = self.ax
 
         tasks = [t for t in TASK_COLORS if (df["Task"] == t).any()]
@@ -530,7 +571,15 @@ class TaskOutputDimensionCirclesPlot(_HorizontalTaskPanel):
         # the intervals they summarise rather than on the boundaries.
         self._task_axis(tasks, show_y, xlabel, log=True)
         ax.set_xlim(10.0 ** (lo - 0.15), 10.0 ** (hi + 1.15))
-        ax.set_xticks([10.0 ** k for k in range(lo, hi + 2)])
+        if range_ticks:
+            # One tick per bin, at the circles, labelled with the bin's range (1-9, 10-99, ...).
+            # The labels are wider than a bin, so they are tilted 45 degrees, ending at the tick.
+            ax.set_xticks([10.0 ** (k + 0.5) for k in range(lo, hi + 1)])
+            ax.set_xticklabels([_decade_range_label(k) for k in range(lo, hi + 1)],
+                               rotation=45, ha="right", rotation_mode="anchor")
+            ax.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
+        else:
+            ax.set_xticks([10.0 ** k for k in range(lo, hi + 2)])
 
 
 def _donut(ax, labels, values, colors, *, ring=0.42, center_value=None, hatches=None):
@@ -599,8 +648,9 @@ class DonutPlot(BasePlot):
     """
 
     def __init__(self, labels, values, colors, *, name, hatches=None, total=None,
-                 ax=None, cells=None):
+                 ax=None, cells=None, ring_mm=DONUT_RING_MM):
         values = np.asarray(values, dtype=float)
+        self.ring_mm = ring_mm
         BasePlot.__init__(self, ax=ax, cells=cells or _donut_cells(len(labels)))
         self.name = name
         self.counts = {l: int(v) for l, v in zip(labels, values)}
@@ -646,7 +696,7 @@ class DonutPlot(BasePlot):
         with their tops aligned have their rings aligned.
         """
         width_mm, height_mm = (v * 25.4 for v in self.fig.get_size_inches())
-        side = DONUT_RING_MM * 1.02          # _donut sets the limits to +/-1.02 for a radius-1 ring
+        side = self.ring_mm * 1.02          # _donut sets the limits to +/-1.02 for a radius-1 ring
         self.fig.delaxes(self.ax)
         self.ax = self.fig.add_axes([(width_mm - side) / 2 / width_mm, 1 - side / height_mm,
                                      side / width_mm, side / height_mm])
@@ -670,7 +720,7 @@ class LicenseClassDonutPlot(DonutPlot):
     counts : the grouped licence DataFrame (``value``, ``count``, ``class``) from the script.
     """
 
-    def __init__(self, ax=None, counts=None, cells=None):
+    def __init__(self, ax=None, counts=None, cells=None, ring_mm=DONUT_RING_MM, suffix=""):
         by_class = counts.groupby("class")["count"].sum()
         # The reindex below silently drops any class with no LICENSE_CLASS_COLORS entry, which would
         # take its models out of the donut without touching the total in the hole. Counterpart to the
@@ -683,7 +733,8 @@ class LicenseClassDonutPlot(DonutPlot):
                     .sort_values(ascending=False))
         DonutPlot.__init__(self, list(by_class.index), by_class.to_numpy(dtype=float),
                            [LICENSE_CLASS_COLORS[k] for k in by_class.index],
-                           name="license_class_donut", ax=ax, cells=cells)
+                           name=f"license_class_donut{suffix}", ax=ax, cells=cells,
+                           ring_mm=ring_mm)
 
 
 class ArchitectureDonutPlot(DonutPlot):
@@ -703,14 +754,15 @@ class ArchitectureDonutPlot(DonutPlot):
     df : the (Status == "Ready") metadata DataFrame.
     """
 
-    def __init__(self, ax=None, df=None, cells=None):
+    def __init__(self, ax=None, df=None, cells=None, ring_mm=DONUT_RING_MM, suffix=""):
         counts = (df["Docker Architecture"].map(ARCH_DISPLAY)
                   .value_counts()
                   .reindex(list(ARCH_COLORS))
                   .dropna())
         DonutPlot.__init__(self, list(counts.index), counts.to_numpy(dtype=float),
                            [ARCH_COLORS[k] for k in counts.index],
-                           name="docker_architecture", ax=ax, cells=cells)
+                           name=f"docker_architecture{suffix}", ax=ax, cells=cells,
+                           ring_mm=ring_mm)
 
 
 class BiomedicalAreaDonutPlot(DonutPlot):
@@ -724,14 +776,37 @@ class BiomedicalAreaDonutPlot(DonutPlot):
     counts : the grouped Biomedical Area DataFrame (``value``, ``count``) from the script.
     """
 
-    def __init__(self, ax=None, counts=None, cells=None):
+    def __init__(self, ax=None, counts=None, cells=None, ring_mm=DONUT_RING_MM, suffix="",
+                 colors=None):
         labels = counts["value"].tolist()
+        colors = colors or BIOAREA_GROUP_COLORS
         DonutPlot.__init__(self, labels, counts["count"].to_numpy(dtype=float),
-                           [BIOAREA_GROUP_COLORS[l] for l in labels],
+                           [colors[l] for l in labels],
                            # Distinct models, set by the script — NOT the wedge sum, which is 98
                            # because three models carry areas in two different groups.
                            total=counts.attrs.get("n_models"),
-                           name="biomedical_area_donut", ax=ax, cells=cells)
+                           name=f"biomedical_area_donut{suffix}", ax=ax, cells=cells,
+                           ring_mm=ring_mm)
+
+
+class PublicationTypeDonutPlot(DonutPlot):
+    """Publication Type (peer reviewed, preprint, other) of every model, as a donut (Figure 1 v2).
+
+    Parameters
+    ----------
+    counts : the Publication Type counts DataFrame (``value``, ``count``) from the script.
+    """
+
+    def __init__(self, ax=None, counts=None, cells=None, ring_mm=DONUT_RING_MM, suffix=""):
+        by_type = counts.set_index("value")["count"]
+        unknown = sorted(set(by_type.index) - set(PUBLICATION_TYPE_ORDER))
+        if unknown:
+            raise KeyError(f"Publication types with no PUBLICATION_TYPE_COLORS entry: {unknown}")
+        labels = [t for t in PUBLICATION_TYPE_ORDER if t in by_type.index]
+        DonutPlot.__init__(self, labels, by_type[labels].to_numpy(dtype=float),
+                           [PUBLICATION_TYPE_COLORS[t] for t in labels],
+                           name=f"publication_type_donut{suffix}", ax=ax, cells=cells,
+                           ring_mm=ring_mm)
 
 
 class TaskSubtaskWafflePlot(BasePlot):
@@ -793,9 +868,10 @@ class TaskSubtaskWafflePlot(BasePlot):
 
     def __init__(self, ax=None, sub=None, cols=None,
                  cells=((FIG1_ROW_HEIGHT_MM - _SAVE_PAD_MM) / CELL_MM,
-                        (_WAFFLE_WIDTH_MM - _PLACED_AXES_PAD_MM) / CELL_MM)):
+                        (_WAFFLE_WIDTH_MM - _PLACED_AXES_PAD_MM) / CELL_MM),
+                 name="task_subtask_waffle", legend_ncol=3):
         BasePlot.__init__(self, ax=ax, cells=cells)
-        self.name = "task_subtask_waffle"
+        self.name = name
         ax = self.ax
         cols = cols or self._COLS
 
@@ -836,7 +912,7 @@ class TaskSubtaskWafflePlot(BasePlot):
         # grid's own left edge above it. Aligning both to x=0 lets the key read as part of the panel.
         self.legend({f"{self._LEGEND_ABBREV.get(v, v)} ({int(c)})": SUBTASK_COLORS[v]
                      for v, c in zip(sub["value"], sub["count"])},
-                    ncol=3, loc="upper left", bbox_to_anchor=(0.0, 0.0),
+                    ncol=legend_ncol, loc="upper left", bbox_to_anchor=(0.0, 0.0),
                     handlelength=1.1, handletextpad=0.5, labelspacing=0.35,
                     columnspacing=1.0, borderpad=0.1)
         self.label(title="Tasks & subtasks")
@@ -1310,7 +1386,7 @@ def _y_span(n_bars):
     return (n_bars - 1 + _BAR_HEIGHT_DATA) * (1 + 2 * _Y_MARGIN)
 
 
-def _stack_axes_heights(n_top, n_bot):
+def _stack_axes_heights(n_top, n_bot, height_mm=_SUBTASK_STACK_HEIGHT_MM):
     """Axes heights in mm for the two stacked subtask panels, as ``(top, bottom)``.
 
     The whole sizing problem, solved in the one quantity that behaves. Page height is figure height
@@ -1328,12 +1404,13 @@ def _stack_axes_heights(n_top, n_bot):
     the two footprints therefore come out nearly equal even though the *axes* split is 4:3.
     """
     spans = (_y_span(n_top), _y_span(n_bot))
-    axes_total = (_SUBTASK_STACK_HEIGHT_MM - 2 * _PAGE_PAD_MM - _PIXEL_MM
+    axes_total = (height_mm - 2 * _PAGE_PAD_MM - _PIXEL_MM
                   - _AXES_BAND_MM[False] - _AXES_BAND_MM[True])
     return tuple(axes_total * s / sum(spans) for s in spans)
 
 
-def _stack_cells(n_top, n_bot):
+def _stack_cells(n_top, n_bot, width_mm=_SUBTASK_STACK_WIDTH_MM,
+                 height_mm=_SUBTASK_STACK_HEIGHT_MM):
     """Footprints for the two stacked subtask panels, as ``((rows, cols), (rows, cols))``.
 
     The solved axes heights (:func:`_stack_axes_heights`) plus each panel's own band give the figure
@@ -1344,9 +1421,10 @@ def _stack_cells(n_top, n_bot):
     Returns fractional cells — the documented off-grid exception, unavoidable here since the sizes
     are physical millimetres rather than grid multiples.
     """
-    cols = (_SUBTASK_STACK_WIDTH_MM - _PAGE_PAD_W_MM - _PIXEL_MM / 2) / CELL_MM
+    cols = (width_mm - _PAGE_PAD_W_MM - _PIXEL_MM / 2) / CELL_MM
     return tuple(((axes_mm + _AXES_BAND_MM[show_xlabel]) / CELL_MM, cols)
-                 for axes_mm, show_xlabel in zip(_stack_axes_heights(n_top, n_bot), (False, True)))
+                 for axes_mm, show_xlabel in zip(_stack_axes_heights(n_top, n_bot, height_mm),
+                                                 (False, True)))
 
 
 def _stack_thickness(n_top, n_bot):
@@ -1512,6 +1590,43 @@ def save_metadata_figures(counts, df, pathogens_path, training_sizes_path, outpu
                     + (_BAR_D_LABEL_EXTRA_MM if field == "Output" else 0))
                    / CELL_MM),
             name=f"{field.lower().replace(' ', '_')}_by_subtask"))
+
+    # Figure 1 v2 panels, saved under ``*_v2`` names next to the v1 ones (see _V2_* above).
+    plots += [LicenseClassDonutPlot(counts=counts["License grouped"], ring_mm=_V2_DONUT_RING_MM,
+                                    suffix="_v2"),
+              ArchitectureDonutPlot(df=df, ring_mm=_V2_DONUT_RING_MM, suffix="_v2"),
+              BiomedicalAreaDonutPlot(counts=counts["Biomedical Area v2"], ring_mm=_V2_DONUT_RING_MM,
+                                      suffix="_v2", colors=BIOAREA_GROUP_V2_COLORS),
+              PublicationTypeDonutPlot(counts=counts["Publication Type"],
+                                       ring_mm=_V2_DONUT_RING_MM, suffix="_v2")]
+    v2_cells, _ = _box_row_cells(
+        _V2_TECH_ROW_WIDTH_MM + len(box_row) * _TIGHT_PAD_LOSS_MM, len(box_row),
+        height_cells=(_V2_BOTTOM_ROW_HEIGHT_MM - _SAVE_PAD_MM + _TIGHT_PAD_LOSS_MM) / CELL_MM)
+    for (cls, column, name, xlabel), cells in zip(box_row, v2_cells):
+        extra = {"xlabel_as_title": True}   # v2: f's metric names are titles above the plots
+        if cls is TaskOutputDimensionCirclesPlot:
+            # Tilted range labels are deeper than plain tick labels: extra figure height, so that
+            # its axes stay as tall as those of the other two panels.
+            extra["range_ticks"] = True
+            cells = (cells[0] + _V2_RANGE_TICKS_EXTRA_MM / CELL_MM, cells[1])
+        plots.append(cls(df=df, column=column, name=f"{name}_v2",
+                         xlabel=_V2_TECH_XLABELS.get(name, xlabel),
+                         show_y=name == box_row[0][2], cells=cells, **extra))
+    plots.append(TaskSubtaskWafflePlot(
+        sub=counts["Subtask"], cols=_V2_WAFFLE_COLS, legend_ncol=_V2_WAFFLE_LEGEND_COLS, name="task_subtask_waffle_v2",
+        cells=((_V2_WAFFLE_HEIGHT_MM - _SAVE_PAD_MM) / CELL_MM,
+               (_V2_WAFFLE_WIDTH_MM - _PLACED_AXES_PAD_MM) / CELL_MM)))
+    stack = [f for f in _SUBTASK_STACK_ORDER if f in cross_tabs]
+    if len(stack) == 2:
+        stack_cells = _stack_cells(len(cross_tabs[stack[0]]), len(cross_tabs[stack[1]]),
+                                   width_mm=_V2_STACK_WIDTH_MM, height_mm=_V2_STACK_HEIGHT_MM)
+        for field, cells, show_xlabel in zip(stack, stack_cells, (False, True)):
+            plots.append(StackedFieldBarPlot(
+                table=cross_tabs[field], colors=SUBTASK_COLORS, legend_kw=None, cells=cells,
+                show_xlabel=show_xlabel,
+                # 5% headroom: autoscaled, the longest bar ended exactly on the right spine.
+                xlim=(0, cross_tabs[field].sum(axis=1).max() * 1.05),
+                name=f"{field.lower().replace(' ', '_')}_by_subtask_v2"))
 
     footprints = {}
     for p in plots:

@@ -273,6 +273,18 @@ BIOAREA_GROUP_COLORS = {
     "Other": "#fee6d1",
 }
 
+# Figure 1 v2 (2026-12-03): Publication Type, three shades of blue (cobalt, the same family as the
+# timeline), darkest for peer reviewed. Periwinkle was tried first and read as too strong.
+PUBLICATION_TYPE_ORDER = ["Peer reviewed", "Preprint", "Other"]
+PUBLICATION_TYPE_COLORS = dict(zip(PUBLICATION_TYPE_ORDER, shades("cobalt", 3)))
+
+# Figure 1 v2 (2026-12-03): the three-group version, same orange family, darkest for Antibacterial.
+BIOAREA_GROUP_V2_COLORS = {
+    "Antibacterial": "#e6550d",
+    "ADMET": "#fdae6b",
+    "Other": "#fee6d1",
+}
+
 
 # ---------------------------------------------------------------------------
 # ChEMBL data-curation figures (02_chembl_data_curation.py)

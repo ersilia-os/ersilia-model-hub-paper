@@ -20,6 +20,7 @@ Output
     output/01_models_metadata/technical_metrics_summary.csv      # runtime, image size, output dim per task
     output/01_models_metadata/output_dimension_bins.csv          # task x decade counts (circle panel)
     output/01_models_metadata/biomedical_area_groups.csv         # 4-group classification, per area
+    output/01_models_metadata/biomedical_area_groups_v2.csv      # Figure 1 v2: 3 groups, one per model
     output/01_models_metadata/models_over_time_by_task.csv       # cumulative series for step 01b
     output/01_models_metadata/png/<panel>.png
     output/01_models_metadata/pdf/<panel>.pdf
@@ -40,6 +41,7 @@ from plotting_colors import (LICENSE_CLASS, LICENSE_MISSING, SUBTASK_ORDER,  # n
 from plotting_utils import abbrev  # noqa: E402
 from default import (SUBTASK_PARENT, SUBTASK_DISPLAY, BIOAREA_DISPLAY,  # noqa: E402
                      BIOAREA_GROUP, BIOAREA_GROUP_OTHER, ACTIVITY_SUBTASK,
+                     BIOAREA_GROUP_V2, BIOAREA_GROUP_V2_PRIORITY,
                      RUNTIME_BATCH, RUNTIME_COLUMN,
                      AIRTABLE_METADATA_FILE, AIRTABLE_SNAPSHOT_DATE)
 from airtable_utils import load_airtable_metadata  # noqa: E402
@@ -194,6 +196,22 @@ print(f"\n[biomedical_area] {ACTIVITY_SUBTASK} models: {ba['Identifier'].nunique
       + ", ".join(f"{g} {int(_g[g])}" for g in _order))
 print(f"{'':18s}bars sum to {int(_g.sum())} because {len(_spanning)} model(s) span two groups "
       f"and are counted in both: {', '.join(_spanning)}")
+
+# Figure 1 v2: three groups (BIOAREA_GROUP_V2), each Activity prediction model counted ONCE, in its
+# first group by BIOAREA_GROUP_V2_PRIORITY, so the counts add up to the number of models.
+ba["group_v2"] = ba["Biomedical Area"].map(BIOAREA_GROUP_V2)
+_rank = {g: i for i, g in enumerate(BIOAREA_GROUP_V2_PRIORITY)}
+_v2 = ba.groupby("Identifier")["group_v2"].agg(lambda g: min(g, key=_rank.get))
+_v2_counts = _v2.value_counts().reindex(BIOAREA_GROUP_V2_PRIORITY, fill_value=0)
+counts["Biomedical Area v2"] = pd.DataFrame(
+    {"value": BIOAREA_GROUP_V2_PRIORITY, "count": [int(c) for c in _v2_counts]})
+counts["Biomedical Area v2"].attrs["n_models"] = int(_v2.size)
+counts["Biomedical Area v2"].to_csv(os.path.join(outpath, "biomedical_area_groups_v2.csv"),
+                                    index=False)
+_multi = ba.groupby("Identifier")["group_v2"].nunique()
+print(f"[biomedical_area v2] {', '.join(f'{g} {int(c)}' for g, c in _v2_counts.items())} "
+      f"(sum {int(_v2_counts.sum())}); {int((_multi > 1).sum())} model(s) span groups and are "
+      f"counted once, by priority: {', '.join(sorted(_multi[_multi > 1].index))}")
 
 # Shorten crowded axis labels: Biomedical Area abbreviations and genus-abbreviated organisms.
 counts["Biomedical Area"]["value"] = counts["Biomedical Area"]["value"].replace(BIOAREA_DISPLAY)
