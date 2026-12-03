@@ -2326,6 +2326,26 @@ cell text is always the TRUE odds ratio, never the clipped colour value. A trail
 marks the raw p-value at `ABX_ENRICHMENT_SIG_THRESHOLDS` (0.05/0.01/0.001) — a display convenience,
 not a multiple-testing claim. One top track shows each pathogen's `organism_class`.
 
+## 12b_abx_class_scaffolds.py
+Draws one structure figure per eos19mt antibiotic class motif from `config/abx_class_scaffolds.csv`
+(no network, no other input). Figure code in `src/plots_abx_structures.py`; writes to
+`output/12b_abx_class_scaffolds/`.
+**Scope: 24 of eos19mt's 38 classes** (user-selected, 2026-12-03). eos19mt defines each class by ChEBI
+ontology terms (its `criteria.py`), not by a structure, so every motif is a drawing chosen for this
+paper: the ChEBI term's generic SMILES where it has one (beta-lactams, penicillins, carbapenems,
+cephalosporins, phenols, quaternary ammonium, sulfonamides), otherwise hand-drawn from the ChEBI
+definition and reviewed by the user. The `smarts` column is only used to check example molecules; it
+does not define class membership. The two macrocycle classes (`ansamycins_rifamycins_macrolides`,
+`polyketides_type_1`) draw a 14-membered lactone as a typical size; their label states the rule
+(ring >= 12 atoms).
+**Drawing:** the molecule-auditing skill's `svg_for()` recipe (CoordGen, `bondLineWidth = 1` at its 250
+px panel, `clearBackground = False`, `PrepareAndDrawMolecule`) plus black atoms, rendered at 600 dpi
+with line width and labels scaled up to keep that look. **One shared scale** for all motifs (the
+largest at which every motif fits a 1 x 1 cell; set by the tetracycline core), so bonds and labels are
+the same size in every file; `12b_motif_scales.csv` records each drawing's measured scale. The RDKit
+image is placed in a `BasePlot`, so the PDF holds it as a raster image, not vector paths
+(user-directed, to keep the exact RDKit look).
+
 ## 13_toxicity_projection.py
 Endpoint stats and the toxicity projection for the **cytotox** block (`config/cytotoxicity_models.csv`,
 24 selected endpoints across 4 models: `eos42ez`, `eos7m30`, `eos3le9`, `eos3dys`).
