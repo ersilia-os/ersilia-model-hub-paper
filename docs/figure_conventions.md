@@ -171,14 +171,21 @@ arrangement for these panels, they are superseded.** The page is 180 mm wide.
 | a | schematic, drawn by hand | about 89 × 45 |
 | b | `hub_timeline` (step 01b) | 90.3 × 45 |
 | c | `task_subtask_waffle` (25 × 10 squares, legend in 3 columns) | 65.9 × 35 |
-| d | `output_by_subtask` | 55 × 37.5 |
-| e | `source_type_by_subtask` | 55 × 37.5 |
+| d | `output_by_subtask` | 58 × 37.5 |
+| e | `source_type_by_subtask` | 57.6 × 37.5 |
 | f | `biomedical_area_donut`, `license_class_donut`, `docker_architecture` | 20.4 wide each, 26–33 tall |
 | g | `runtime_100`, `image_size`, `output_dimension` | 48.4, 32.8, 32.9 × 37.5 |
+
+**Figure 3 panel, E. coli endpoint map** (`ecoli_endpoint_map`, step 15b): one panel saved at 45.0 x 45.0 mm
+(declared 1.5 x 1.5 cells). Its legends and colour
+bar are inside the map, in 5 pt.
 
 **Alignment** (applied by `tools/assemble_figure1.py`, a layout preview with panel letters; the
 publication figure is assembled in Illustrator): the outer donuts of f span exactly the squares of
 c; d's left axis and e's right axis match the outer axes of g; b's right axis matches them too.
+d and e have the same drawn axes width (d is 0.4 mm wider only to make up for its longer labels).
+In the preview the panel letters a, c and f share one left edge, and a's box starts where the
+squares of c start.
 
 **Fixed positions.** The waffle grid and the donut rings are placed with `add_axes`, so
 `tight_layout` cannot move them: the PNG and PDF agree, and every ring is 18.5 mm
