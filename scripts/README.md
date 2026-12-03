@@ -592,9 +592,7 @@ eos3dys is counted per organism over its CoAdd strain files; the rest were curat
 their publications. Two rows were added on 2026-11-30 (user decision) from the models' own
 documentation: **eos7s53** (mtbaim) = 25,645, its drug-susceptible classifier set (ChEMBL 37); its
 resistant set of 3,749 is left out because the overlap between the two is not published, so this is a
-lower bound. **eos8bpb** (ecoli-permeation-efflux) = 73,154, the CO-ADD set its permeation and efflux
-models and percentiles are built on; its ChEMBL activity model has no published size and is not
-counted.
+lower bound. **eos8bpb** (ecoli-permeation-efflux) = 16,237 since 2026-12-03 (user decision): the training set of its activity model, from the MechGate preprint (arXiv 2610.33809, Section 2.7). It was 73,154 from 2026-11-30, taken as the CO-ADD set its percentiles are built on; the preprint gives no such size and trains its other four measures on 45 to 933 molecules, so the number was dropped. The treemap dot now stands for the activity model only.
 
 ### Cumulative models over time (`models_over_time_by_task.csv`)
 
@@ -2818,6 +2816,65 @@ construction. The legend's vertical position is measured (`Text.get_window_exten
 sit just below the lowest rendered endpoint label — chord labels radiate outward by varying amounts
 depending on rotation, so a fixed axes-fraction offset (the matrix figure's approach) either
 overlapped the bottom labels or left an oversized gap.
+
+## 15b_ecoli_endpoint_map.py
+Maps the selected *E. coli* endpoints (25 across 8 models in the 2026-11-30 snapshot) by how much their
+top-1000 compounds overlap: one dot per endpoint, placed by classical MDS (PCoA) of the pairwise
+distance `1 - s / (2N - s)`, where `s` is the number of compounds two endpoints share among their top
+`N`. It is a Figure 3 panel (`ecoli_endpoint_map`, saved at **45.0 x 45.0 mm**, declared 1.5 x 1.5 cells; it has no frame, axes or axis labels, so it saves at that size). The models legend, the dot-size key and the colour bar are
+inside the map, in 5 pt. The layout fills the panel and leaves about the bottom sixth blank for two independent legends: "Train size:" with the two key circles and their decades at the bottom left,
+and "Abx-like fraction", centred over the colour bar directly below it, at the bottom right, with blank space
+between them. The left legend is centred vertically on the right one (label, bar and tick labels, measured from the drawn artists). Dot diameters and ring widths are 0.5 x those drawn for a 96 mm map
+(`ECOLI_MAP_DOT_SCALE`).
+An alternative to step 15 for *E. coli* only: it reads **only step 07's parquet**, so it needs neither
+step 08 (antibiotic matrix) nor step 09 (Jaccard cache), and it draws this map instead of the
+heatmap and chord diagrams. Step 15 is unchanged.
+
+**Cutoff:** `N` = `ACTIVITY_BINARIZE_TOP_N` = 1,000 of 1,355,109 compounds, the same as steps 09 and 15.
+The shared counts are checked against `eval_correlations.topn_overlap_matrix` (identical), so the
+matrix equals step 15's *E. coli* block.
+**Dot colour:** (colour bar "Abx-like fraction", fixed 0 to 1 in 0.1 bins, ticks at 0, 0.5 and 1) share of the endpoint's top 1,000 flagged by `eos2xeq` `is_sim_known_ab` (the flag
+is `selected = No` in the endpoint selection but is kept in the step 07 parquet), in 0.1 bins.
+**Markers (user-directed, 2026-12-02):** every dot carries a small black filled marker at its centre, one shape per model, handed out in the legend order (most endpoints first; `_MODEL_MARKERS`). The first five are the user's list, the last three my choice: star `eos5eya`, triangle `eos3dys`, circle `eos5nqn`, filled plus `eos6m2k`, filled X `eos1soi`, diamond `eos3f8h`, square `eos4e40`, 4-point star `eos8bpb`. All are 2.0 pt (`_MARKER_PT`; the smallest dot is about 2.6 pt across), so shapes differ in visual weight; the legend markers are larger. The cross on the `eos5eya` consensus dot was removed.
+**Dot area:** training-set size, log scale (`ECOLI_MAP_*` constants in `src/default.py`; before scaling the smallest dot is 38 pt2 and the largest 1000 pt2; 28 and 750 before 2026-12-03, 20 and 550 until the PCoA swap on 2026-12-02, and 14 and 380 before; the ring is 0.6 x 0.5 pt wide, it was 0.8); the
+`eos5eya` consensus has no training set and takes the mean of the other `eos5eya` endpoints.
+**Grey lines (user-directed, 2026-12-02):** endpoints that share many of their top 1,000 compounds are joined by
+thin lines under the dots, in two tiers by the number shared: more than 250 (`ECOLI_MAP_EDGE_MIN`) a light grey
+line, 61 pairs; more than 500 (`ECOLI_MAP_EDGE_STRONG_MIN`) a darker, slightly heavier line drawn above, 12 pairs.
+That is 73 of the 300 endpoint pairs. A faint third tier above 150 (47 more pairs) was drawn until the same
+day and removed. Two random sets of 1,000 share about 0.7 by chance. The lines are gentle arcs, as if drawn by
+hand: each is a quadratic curve bowed to a random side by a random amount (`ECOLI_MAP_EDGE_BOW`, drawn with
+`RANDOM_SEED`, so the figure is the same on every run). A line never passes over a dot it does not join: if
+the first arc would, wider arcs on either side are tried (up to 0.8 of the line's length) and a line with no
+clear arc is left out; at the last run none was (at 0.45, the old limit, 3 of the 73 were). The layout still uses every pair.
+**Ties:** a top-1000 set is not unique when compounds tie with its last member; the script prints
+those endpoints (seven `eos5eya` endpoints, 1 to 6 compounds each at the last run) and does not
+resolve them.
+**Layout (user-directed, 2026-12-02): the PCoA layout is the Figure 3 panel (`ecoli_endpoint_map`); metric MDS from
+the PCoA start is `ecoli_endpoint_map_metric`.** Earlier the same day the metric map was the panel; it was swapped back
+to PCoA. Metric MDS (SMACOF) refines the PCoA solution by minimising the stress directly (deterministic, no random
+start). It fits better: stress 0.34 against 0.39 for PCoA (after the best uniform scale), Spearman rho -0.57
+against -0.51. The Figure 3 PCoA map is turned by 350 degrees (-10; a layout is only defined up to rotation, distances do not change) and zoomed with `view_pad` 0.672, `view_shift` (0.07, 0.148): the angle and zoom come from a search over rotations for the largest layout that keeps every dot clear of the legend and the bottom row. The metric map has its own view (0.92, (0.30, 0.10), no rotation); both layouts are in
+`15b_ecoli_endpoint_summary.csv`. PCoA packs most dots into a tight cluster, so at the last run 5 of the 73 grey
+lines had no arc that clears the other dots and were left out (0 on the metric map); the script prints the count.
+**Models legend (user-directed, 2026-12-02):** the model labels on the map were removed and the models legend is
+back, at the top left: one marker per model (the same shape as inside its dots) with its number of endpoints in brackets (every dot of the model, so 13 for `eos5eya`, which includes the consensus), sorted from most to fewest, ties alphabetical. Every ring is black (user-directed, 2026-12-02; the purple model tones were removed). The dots sit to the
+right so the legend text clears them. The label placement code
+(`EcoliEndpointMapPlot._callout_ring`, `CALLOUT_RING` and `CALLOUT_ADJUST` in the script) is kept but no longer
+used: pass `callout_ring=CALLOUT_RING, callout_adjust=CALLOUT_ADJUST` to draw the labels again, with the earlier
+view settings already in the script.
+**Seeds:** PCoA has no random start, so a seed changes nothing. `--n-seeds N` additionally draws N
+metric-MDS (SMACOF) layouts from random starts (seeds 42, 43, ...) into `output/15b_ecoli_endpoint_map/seeds/`,
+each rotated or reflected onto the PCoA layout so they can be compared by eye (no distance changes).
+The seeded maps use the default view, not the one tuned for the main map, so a label can overlap a dot in a
+seeded map.
+**Layout quality:** Spearman rho between shared count and map distance is printed (-1 would be a
+perfect layout; -0.51 at the last run). Only distances between dots mean anything.
+**Annotations:** `config/ecoli_endpoints_summary.csv` is curated by hand. Its training sizes came
+from a table that is not in the repo, so they cannot be regenerated. The `eos8bpb` row comes from the MechGate
+preprint (arXiv 2610.33809, Section 2.7): training set 16,237 molecules (4,582 active), active = MIC <= 8 ug/mL,
+built on ChEMBL, no strain named; the same size is in `config/model_training_sizes.csv` (2026-12-03). The
+training-data sizes of the other `eos8bpb` measures (45 to 933 molecules) are not used here.
 
 ## xx_eosquality.py
 Scores an Ersilia pathogen model's predictions with [`eosquality`](https://github.com/ersilia-os/eosquality),
