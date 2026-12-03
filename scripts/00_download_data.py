@@ -130,6 +130,10 @@ coadd_dir = os.path.join(raw_dir, "coadd_data")
 chembl_reports_dir = os.path.join(raw_dir, "chembl_model_reports")
 chembl_curation_dir = os.path.join(raw_dir, "chembl_curation")
 
+# NOTE: config/ecoli_endpoints_summary.csv (strain, assay, cutoff and training-set size of every
+# E. coli endpoint, read by step 15b) is curated by hand and committed. Its training sizes came from
+# a per-column model table (16_model_table_by_column.tsv) that is not in any companion repo yet, so
+# they cannot be regenerated. Route it through this section once that table is published.
 COMPANION_SOURCES = [
     {
         "description": "EU OpenScreen — merged",
