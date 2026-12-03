@@ -59,7 +59,7 @@ _YEAR_TICK_STEP = 1
 #: The floor is therefore one tick-label height; this is that, measured (see ``_place_axes``), plus
 #: a little air. Every mm here comes straight out of the tracks, so it is kept as small as the
 #: labels allow rather than set by eye.
-_TRACK_GAP = 0.042
+_TRACK_GAP = 0.028
 
 #: Axes rectangle in figure coordinates. The tracks are placed by hand inside it (see
 #: ``_place_axes``).
@@ -235,6 +235,11 @@ class HubTimelinePlot(MultiPanelPlot):
         # texture rather than as a scale; each track's two y labels carry the range instead.
         ax.yaxis.grid(False)
         ax.xaxis.grid(True)
+        # Tick marks as thin as the spine. At the house 0.8 pt a mark is ~7 px against a ~4 px spine
+        # at 600 dpi, so the "0" tick pokes out below the bottom spine and reads as misaligned with
+        # the x axis. Equal widths put the mark's centre line on the spine's.
+        spine_lw = ax.spines["bottom"].get_linewidth()
+        ax.tick_params(axis="both", width=spine_lw)
         if not is_last:
             # Marks AND labels go on every track but the bottom one. The gap between tracks is
             # only ~1.8 mm, so an upper track's x ticks would hang most of the way into the track
