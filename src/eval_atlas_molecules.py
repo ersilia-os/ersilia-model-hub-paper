@@ -8,7 +8,6 @@ endpoint) and no threshold.
 Depends only on numpy / pandas / pyarrow.
 """
 
-import re
 
 import numpy as np
 import pandas as pd

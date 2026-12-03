@@ -467,7 +467,7 @@ def build_tiles(
             (np.arange(sub.shape[0]) + y0 - 1 + 0.5) / res,
             sub,
         )
-        lines = [np.asarray(l) for l in gen.lines(0.5)]
+        lines = [np.asarray(line) for line in gen.lines(0.5)]
         if not lines:
             continue
         ring = max(lines, key=len)

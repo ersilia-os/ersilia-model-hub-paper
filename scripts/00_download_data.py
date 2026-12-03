@@ -69,7 +69,7 @@ root = os.path.dirname(os.path.abspath(__file__))
 repo_root = os.path.abspath(os.path.join(root, ".."))
 sys.path.append(os.path.join(root, "..", "src"))
 
-from default import (
+from default import (  # noqa: E402
     AIRTABLE_BASE_ID,
     AIRTABLE_METADATA_FILE,
     AIRTABLE_SHARE_URL,
@@ -80,11 +80,10 @@ from default import (
     EQ_ARTIFACTS_SUBDIR,
     ATLAS_CHEM_MODELS,
     PHYSCHEM_MODEL_ID,
-    PROJECTION_MODEL_ID,
     PROJECTION_PREDS_SUBDIR,
     REFERENCE_LIBRARY_URL,
 )
-from airtable_utils import load_airtable_metadata
+from airtable_utils import load_airtable_metadata  # noqa: E402
 
 try:  # the isaura env has no eosquality and the eosquality env has no isaura: each flag needs only its own
     from isaura_utils import download_from_isaura
