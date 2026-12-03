@@ -51,12 +51,25 @@ QUARTER_WIDTH = 1.5
 # Both rows share one height. 1.3 mm is the margin saving adds around a figure.
 FIG1_ROW_HEIGHT_MM = 37.5
 _WAFFLE_WIDTH_MM = 65.9       # same width as the three donuts below it (f)
-_BAR_PANEL_WIDTH_MM = 55.0    # d and e: their outer axes line up with those of the technical row (g)
-_TECH_ROW_WIDTH_MM = 113.4
+# d and e: their outer axes line up with those of the technical row (g), and they have the same
+# drawn axes width. Sized to fill the span between g's outer axes, leaving about 5 mm between d's
+# right axis and e's labels, which is where the panel letter e sits.
+_BAR_PANEL_WIDTH_MM = 57.6
+# d's y labels ("Compound") are this much wider than e's ("Replicated"), so d is declared this much
+# wider to leave both the same axes width.
+_BAR_D_LABEL_EXTRA_MM = 0.4
+# How far the technical row (g) reaches left into the blank right of the donuts (f): its widest task
+# label ("Representation") ends close to the third donut's right edge. g is this much wider; the
+# bar panels (d, e) are sized to the span that leaves between g's outer axes.
+_G_OVERLAP_MM = 2.5
+_TECH_ROW_WIDTH_MM = 113.4 + _G_OVERLAP_MM
 _SAVE_PAD_MM = 1.3
 _PLACED_AXES_PAD_MM = 5.08     # same, for an axes placed by hand to fill the figure (0.1 inch a side)
 # The donuts' rings fill their axes, so they use a smaller save margin than matplotlib's 0.1 inch.
 _TIGHT_PAD_IN = 0.03
+# What a panel saved with _TIGHT_PAD_IN instead of matplotlib's 0.1 inch loses on each axis, in mm.
+# The technical row (g) is declared this much larger per panel, so it still saves at the same size.
+_TIGHT_PAD_LOSS_MM = 2 * (0.1 - _TIGHT_PAD_IN) * 25.4
 
 # Height of the technical box row AND of the Biomedical Area strip, so the two sit in one band.
 # 30 mm: for the box row that is 3 task rows at a ~5.9 mm pitch; for the strip, 5 groups at 3.64 mm
@@ -337,6 +350,12 @@ class _HorizontalTaskPanel(BasePlot):
         ax.set_yticks(range(len(tasks)))
         ax.set_yticklabels(tasks if show_y else [""] * len(tasks))
         self.label(xlabel=xlabel, ylabel="", title=self.name)
+
+    def save(self, output_dir):
+        # Panels of one row butt against each other, so matplotlib's 0.1 inch margin on each side
+        # shows up as blank space between the plots; the donuts use the same smaller margin.
+        with matplotlib.rc_context({"savefig.pad_inches": _TIGHT_PAD_IN}):
+            super().save(output_dir)
 
     def measure_fit(self):
         """Measure the drawn axes and xlabel widths in mm; call BEFORE ``save`` closes the figure.
@@ -1475,7 +1494,9 @@ def save_metadata_figures(counts, df, pathogens_path, training_sizes_path, outpu
          "Output dimension"),
     ]
     box_cells, box_axes_mm = _box_row_cells(
-        _BOX_ROW_WIDTH_CELLS / CELLS_PER_WIDTH * stylia.SIZE * 25.4, len(box_row))
+        _BOX_ROW_WIDTH_CELLS / CELLS_PER_WIDTH * stylia.SIZE * 25.4
+        + len(box_row) * _TIGHT_PAD_LOSS_MM,
+        len(box_row), height_cells=_BOX_ROW_HEIGHT_CELLS + _TIGHT_PAD_LOSS_MM / CELL_MM)
     for (cls, column, name, xlabel), cells in zip(box_row, box_cells):
         plots.append(cls(df=df, column=column, name=name, xlabel=xlabel,
                          show_y=name == box_row[0][2], cells=cells))
@@ -1487,7 +1508,9 @@ def save_metadata_figures(counts, df, pathogens_path, training_sizes_path, outpu
         plots.append(StackedFieldBarPlot(
             table=table, colors=SUBTASK_COLORS, legend_kw=None,
             cells=((FIG1_ROW_HEIGHT_MM - _SAVE_PAD_MM) / CELL_MM,
-                   (_BAR_PANEL_WIDTH_MM - _SAVE_PAD_MM) / CELL_MM),
+                   (_BAR_PANEL_WIDTH_MM - _SAVE_PAD_MM
+                    + (_BAR_D_LABEL_EXTRA_MM if field == "Output" else 0))
+                   / CELL_MM),
             name=f"{field.lower().replace(' ', '_')}_by_subtask"))
 
     footprints = {}
