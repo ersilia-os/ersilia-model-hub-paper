@@ -480,3 +480,20 @@ def count_shades(values, name="turquoise", *, log=False, headroom=0.15):
     cm = FadingColormap(name)
     cm.fit(np.array([lo - headroom * span, hi]))
     return cm.transform(v)
+
+
+# ---------------------------------------------------------------------------
+# Step 15b — E. coli endpoint map
+# ---------------------------------------------------------------------------
+# Ring of every dot: black, whatever the model (user-directed, 2026-12-02); the model is told by the marker
+# inside the dot.
+ECOLI_MAP_RING_COLOR = "black"
+
+# Lines between endpoints that share many top compounds: light grey above the lower threshold, dark grey
+# above the higher one.
+ECOLI_MAP_EDGE_COLOR = _AC.silver
+ECOLI_MAP_EDGE_STRONG_COLOR = "dimgray"
+
+# Fill of a dot = share of the endpoint's top 1000 compounds that resemble a known antibiotic: blue
+# (few) through amber to red (many), in 0.1 bins.
+ECOLI_MAP_FILL_STOPS = (_AC.cobalt, _AC.amber, _AC.crimson)
