@@ -262,28 +262,18 @@ ARCH_COLORS = {
     "AMD + ARM": "#7d6b9e",
 }
 
-# Biomedical Area groups in five orange tones, no textures (2026-12-01), darkest for the largest
-# group and palest for the catch-all. Set explicitly (from the ColorBrewer "Oranges" family, without its
-# brownish dark end): lightening one hue gave steps too close to tell apart.
+# Biomedical Area groups (BIOAREA_GROUP in default.py) in three orange tones, darkest for
+# Antibacterial. Set explicitly from the ColorBrewer "Oranges" family: lightening one hue gave steps
+# too close to tell apart.
 BIOAREA_GROUP_COLORS = {
-    "Antimicrobial": "#e6550d",
-    "ADMET": "#fd8d3c",
-    "Antiviral": "#fdae6b",
-    "Antifungal": "#fdcb9b",
-    "Other": "#fee6d1",
-}
-
-# Figure 1 v2 (2026-12-03): Publication Type, three shades of blue (cobalt, the same family as the
-# timeline), darkest for peer reviewed. Periwinkle was tried first and read as too strong.
-PUBLICATION_TYPE_ORDER = ["Peer reviewed", "Preprint", "Other"]
-PUBLICATION_TYPE_COLORS = dict(zip(PUBLICATION_TYPE_ORDER, shades("cobalt", 3)))
-
-# Figure 1 v2 (2026-12-03): the three-group version, same orange family, darkest for Antibacterial.
-BIOAREA_GROUP_V2_COLORS = {
     "Antibacterial": "#e6550d",
     "ADMET": "#fdae6b",
     "Other": "#fee6d1",
 }
+
+# Publication Type, three shades of blue (cobalt, the timeline's family), darkest for peer reviewed.
+PUBLICATION_TYPE_ORDER = ["Peer reviewed", "Preprint", "Other"]
+PUBLICATION_TYPE_COLORS = dict(zip(PUBLICATION_TYPE_ORDER, shades("cobalt", 3)))
 
 
 # ---------------------------------------------------------------------------

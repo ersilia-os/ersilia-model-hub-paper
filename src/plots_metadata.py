@@ -1,231 +1,88 @@
-"""Concrete plot classes and the figure entry point for script 01 (model metadata).
+"""Plot classes and the figure entry point for script 01 (model metadata, Figure 1).
 
 Mirrors ``zairachem/report/plots.py`` (one class per plot type, all subclassing
-:class:`plotting_base.BasePlot`). ``save_metadata_figures`` renders each panel as its own
-Nature-sized figure and saves it as both PNG and vector PDF (see the function docstring).
+:class:`plotting_base.BasePlot`). ``save_metadata_figures`` renders each Figure 1 panel as its own
+figure and saves it as both PNG and vector PDF; ``tools/assemble_figure1.py`` lays them out.
 """
 
 import json
 import math
 import os
 
-import circlify
 import numpy as np
 import matplotlib
 import matplotlib.patches as mpatches
-import matplotlib.patheffects as patheffects
 import stylia
 
-from plotting_base import BasePlot, CELLS_PER_WIDTH, CELL_MM
-from plotting_colors import (TASK_COLORS, SUBTASK_COLORS, SOURCE_TYPE_COLORS, BAR_DEFAULT,
-                             BIOAREA_GROUP_COLORS, BIOAREA_GROUP_V2_COLORS,
+from plotting_base import BasePlot, CELL_MM
+from plotting_colors import (TASK_COLORS, SUBTASK_COLORS, BIOAREA_GROUP_COLORS,
                              PUBLICATION_TYPE_ORDER, PUBLICATION_TYPE_COLORS,
-                             ARCH_COLORS, ARCH_DISPLAY, LICENSE_CLASS_COLORS, REFERENCE_LINE,
-                             catchall_colors, hue)
-from plotting_utils import (abbrev, box_with_jitter, hbar,
-                            place_inside_labels, stacked_hbar)
+                             ARCH_COLORS, ARCH_DISPLAY, LICENSE_CLASS_COLORS, REFERENCE_LINE)
+from plotting_utils import box_with_jitter, stacked_hbar
 from default import RANDOM_SEED, RUNTIME_BATCH, RUNTIME_COLUMN
 
 # --------------------------------------------------------------------------------------
-# Shared footprints (3 cm cells; see plotting_base for the grid). Defined here, above the
-# classes, because they are used as default arguments — those are evaluated at import time.
+# Figure 1 sizes. Each panel is saved at its true size; tools/assemble_figure1.py lays them out on a
+# 180 mm page in two columns: a (schematic) over f (technical row) on the left, and b (waffle) beside
+# c over d (subtask bars), then e (four donuts), over g (timeline, step 01b) on the right. Defined
+# above the classes because some are default arguments, which are evaluated at import time.
 # --------------------------------------------------------------------------------------
-# A quarter of the 183 mm page width, square: 183/4 = 45.75 mm = 1.525 cells. Two sit side by side in
-# half a page row. At this size a 10-bar panel gets a ~3.4 mm row pitch against 2.1 mm tick labels —
-# 1.3 mm of clearance, so it compresses without going illegible.
-QUARTER_SQUARE = (1.525, 1.525)
-
-# Smallest square this figure uses: 45 mm (1.5 cells), for the technical box panels — four fit across
-# a page row. Going below this is a legibility decision, not a sizing one: the axis furniture (y
-# label, log tick labels, rotated category labels) is fixed in points and does not shrink, so the
-# chart area is what gives way.
+# Default footprint of a single technical panel: 45 mm (1.5 cells) square.
 SMALL_SQUARE = (1.5, 1.5)
 
-# A quarter of stylia's actual canvas: create_figure(width=0.25) over SIZE = 7.09 in = 180.09 mm is
-# 45.02 mm = 1.5 cells. NOTE this is 0.75 mm narrower than QUARTER_SQUARE above, which is a quarter of
-# the 183 mm Nature *page* rather than of stylia's canvas. The waffle and the two stacked subtask
-# panels are sized on this one.
-QUARTER_WIDTH = 1.5
+FIG1_WAFFLE_COLS = 16           # 244 models in 16 rows: a square grid
+FIG1_WAFFLE_LEGEND_COLS = 2
+FIG1_WAFFLE_WIDTH_MM = 43.0     # saved page width of the waffle (b); it saves at 43.0 x 50.5 mm
+FIG1_WAFFLE_HEIGHT_MM = 53.0    # its figure height budget
+FIG1_STACK_WIDTH_MM = 42.25     # c and d: wide enough to reach left to just right of their letters
+FIG1_STACK_HEIGHT_MM = 50.1     # c and d together: c's frame at b's top, d's x axis at b's last
+                                # row of squares, ~5 mm between them
+FIG1_TECH_ROW_WIDTH_MM = 81.5   # f: leaves room for the letter and names of g, whose left axis line
+                                # is aligned with b and e
+FIG1_BOTTOM_ROW_HEIGHT_MM = 30.0
+FIG1_RANGE_TICKS_EXTRA_MM = 4.0  # depth the tilted output-dimension range labels add
+# f's plots are ~19 mm wide, narrower than the longest metric names, so those are shortened (the
+# 100-molecule runtime batch goes in the caption).
+FIG1_TECH_LABELS = {f"runtime_{RUNTIME_BATCH}": "Runtime (s)", "image_size": "Image size (MB)"}
 
-# Figure 1 (2026-12-01), saved-page sizes in mm on a 180 mm page. Row 2 is the waffle (c) and the two
-# subtask bar panels (d, e) side by side; row 3 is the three donuts (f) and the technical row (g).
-# Both rows share one height. 1.3 mm is the margin saving adds around a figure.
-FIG1_ROW_HEIGHT_MM = 37.5
-_WAFFLE_WIDTH_MM = 65.9       # same width as the three donuts below it (f)
-# d and e: their outer axes line up with those of the technical row (g), and they have the same
-# drawn axes width. Sized to fill the span between g's outer axes, leaving about 5 mm between d's
-# right axis and e's labels, which is where the panel letter e sits.
-_BAR_PANEL_WIDTH_MM = 57.6
-# d's y labels ("Compound") are this much wider than e's ("Replicated"), so d is declared this much
-# wider to leave both the same axes width.
-_BAR_D_LABEL_EXTRA_MM = 0.4
-# How far the technical row (g) reaches left into the blank right of the donuts (f): its widest task
-# label ("Representation") ends close to the third donut's right edge. g is this much wider; the
-# bar panels (d, e) are sized to the span that leaves between g's outer axes.
-_G_OVERLAP_MM = 2.5
-_TECH_ROW_WIDTH_MM = 113.4 + _G_OVERLAP_MM
-_SAVE_PAD_MM = 1.3
-
-# Figure 1 v2 (2026-12-03), on a 180 x ~133 mm page. Two equal columns: the left 50% (90 mm) holds a
-# (the schematic, 90 mm tall) over f (technical row); the right 50% (90 mm) holds b (waffle) beside
-# c over d (subtask bars), then e (four donuts in a row), then g (timeline, step 01b). b's row is
-# the waffle's height, and e sits right under it; the bottom row (f, g) is about 30 mm.
-# Right-column panels start 2.5 mm into the column, leaving room for the panel letters.
-# The v1 panels above are kept unchanged, so the v1 preview can still be rebuilt.
-_V2_WAFFLE_COLS = 16           # 244 models in 16 rows: a square grid
-_V2_WAFFLE_LEGEND_COLS = 2
-_V2_WAFFLE_WIDTH_MM = 43.0     # saved page width of the waffle (b); it saves at 43.0 x 50.5 mm
-_V2_WAFFLE_HEIGHT_MM = 53.0    # its figure height budget
-_V2_STACK_WIDTH_MM = 42.25     # c and d: wide enough to reach left to just right of their letters
-_V2_STACK_HEIGHT_MM = 50.1     # c and d together: c's frame at b's top, d's x axis at b's last squares, ~5 mm c-d gap
-_V2_DONUT_RING_MM = 19.0       # as large as four in a row allow between the left and right lines
-_V2_TECH_ROW_WIDTH_MM = 81.5   # f: leaves room for the letter and y labels of g, whose left axis
-                               # line is aligned with b and e
-_V2_BOTTOM_ROW_HEIGHT_MM = 30.0
-_V2_RANGE_TICKS_EXTRA_MM = 4.0  # depth the tilted output-dimension range labels add
-# At 86 mm f's plots are ~17 mm wide, narrower than the two longest axis titles, so those are
-# shortened (the 100-molecule runtime batch goes in the caption).
-_V2_TECH_XLABELS = {f"runtime_{RUNTIME_BATCH}": "Runtime (s)", "image_size": "Image size (MB)"}
-_PLACED_AXES_PAD_MM = 5.08     # same, for an axes placed by hand to fill the figure (0.1 inch a side)
+_SAVE_PAD_MM = 1.3              # margin saving adds around a figure
+_PLACED_AXES_PAD_MM = 5.08      # same, for an axes placed by hand to fill the figure (0.1 inch a side)
 # The donuts' rings fill their axes, so they use a smaller save margin than matplotlib's 0.1 inch.
 _TIGHT_PAD_IN = 0.03
 # What a panel saved with _TIGHT_PAD_IN instead of matplotlib's 0.1 inch loses on each axis, in mm.
-# The technical row (g) is declared this much larger per panel, so it still saves at the same size.
+# The technical row (f) is declared this much larger per panel, so it still saves at its size.
 _TIGHT_PAD_LOSS_MM = 2 * (0.1 - _TIGHT_PAD_IN) * 25.4
 
-# Height of the technical box row AND of the Biomedical Area strip, so the two sit in one band.
-# 30 mm: for the box row that is 3 task rows at a ~5.9 mm pitch; for the strip, 5 groups at 3.64 mm
-# (it was 4 groups at 4.55 mm before Antifungal was split out on 2026-08-07).
-_BOX_ROW_HEIGHT_CELLS = (FIG1_ROW_HEIGHT_MM - _SAVE_PAD_MM) / CELL_MM
-
-# Biomedical Area: a 25 mm strip, the narrowest panel in the repo. There is no room for a tick-label
-# gutter (a fixed ~14 mm whatever the width), so the category names go INSIDE the bars and the y axis
-# goes away — see hbar(inside_labels=True).
-NARROW_STRIP_MM = 25.0
-_STRIP_CROP_PAD_MM = 1.10      # measured; smaller than the box row's because there is no y label
-
-# Bar thickness as a fraction of the row pitch. Lower than matplotlib's 0.8 on purpose: the strip's
-# height is fixed by the box row (below), so with only a handful of groups the pitch is wide, and 0.8
-# would give a 3.6 mm bar with a 0.9 mm gap — a near-solid block. At 0.70 and the four groups this was
-# calibrated on, the bar was 3.2 mm (close to the 2.9 mm mark weight used across this figure, and
-# enough to seat a 5 pt label) with a 1.4 mm gap. At five groups it is 2.55 mm with a 1.09 mm gap —
-# still seats the label, but this fraction is the knob to revisit if a sixth group ever appears.
-_STRIP_BAR_FRACTION = 0.70
-
-# The three donut panels (licence, architecture, biomedical area) are one family: same width, same
-# ring, same legend-beneath treatment, so they read as a set. 25 mm matches the Biomedical Area strip
-# and puts three of them in 75 mm. (23 mm each, 69 mm for the set, since 2026-12-01.)
-#
-# The ring is the widest thing in each panel — the legends run 21-23 mm — so the crop width is the
-# ring's own diameter plus a measured tight-bbox pad. NOTE calibrate that pad against a FULL script
-# run, never an isolated one: stylia wipes matplotlib's font cache on import, so the first figure of a
-# process draws with fallback text metrics and measures ~0.6 mm small.
+# The four donut panels are one family: same ring, same legend-beneath treatment, same total in the
+# hole. The ring is the widest thing in each panel, so the crop width is the ring's own diameter plus
+# a measured tight-bbox pad. NOTE calibrate that pad against a FULL script run, never an isolated one:
+# stylia wipes matplotlib's font cache on import, so the first figure of a process draws with fallback
+# text metrics and measures ~0.6 mm small.
 DONUT_WIDTH_MM = 23.0
 _DONUT_CROP_PAD_MM = 1.23
 _DONUT_LEGEND_ROW_MM = 2.5     # per legend entry, measured
 
 
-#: Rendered outer diameter of every donut's ring, in mm. Pinned rather than inherited, because
-#: otherwise the ring is a side effect of how long the legend text happens to be: ``tight_layout``
-#: shrinks the axes to fit a legend wider than it, so the two-row architecture key (19.94 mm) squeezed
-#: its ring to 18.18 mm against the other two panels' 19.81 mm — an 8 % difference driven by nothing
-#: but the word "AMD64+ARM64". Must stay at or below the narrowest natural axes width, or the ring
-#: overflows its axes and is clipped. See :meth:`DonutPlot._place_ring_axes`.
-DONUT_RING_MM = 18.5
+#: Rendered outer diameter of every donut's ring, in mm: as large as four in a row allow between
+#: Figure 1's left and right alignment lines. Pinned rather than inherited, because otherwise the ring
+#: is a side effect of how long the legend text happens to be (``tight_layout`` shrinks the axes to
+#: fit a wider legend). Must stay at or below the narrowest natural axes width, or the ring overflows
+#: its axes and is clipped. See :meth:`DonutPlot._place_ring_axes`.
+DONUT_RING_MM = 19.0
 
 
 def _donut_cells(n_legend_rows):
     """``(rows, cols)`` for a donut panel with ``n_legend_rows`` entries beneath the ring.
 
     Height tracks the legend rather than being fixed: the ring is square and width-bound, so the panel
-    is ring + legend band. **A two-entry donut therefore comes out shorter than a four-entry one** —
-    the architecture panel is ~5 mm shorter than the other two, so align the set on the rings, not on
-    the panel boxes. Declaring roughly the right height matters because the legend is anchored below
-    the axes: over-declare and ``tight_layout`` opens a gap between ring and key.
+    is ring + legend band. **A two-entry donut therefore comes out shorter than a four-entry one**, so
+    align the set on the rings, not on the panel boxes. Declaring roughly the right height matters
+    because the legend is anchored below the axes: over-declare and ``tight_layout`` opens a gap
+    between ring and key.
     """
     cols = (DONUT_WIDTH_MM - _DONUT_CROP_PAD_MM) / CELL_MM
     rows = (DONUT_WIDTH_MM + n_legend_rows * _DONUT_LEGEND_ROW_MM) / CELL_MM
     return (rows, cols)
-
-
-def _narrow_strip_cells(n_bars, width_mm=NARROW_STRIP_MM):
-    """``(rows, cols)`` for the Biomedical Area strip: ``width_mm`` wide once cropped, and **the same
-    height as the technical box row**, so the two can sit side by side in one band.
-
-    Height is therefore NOT derived from ``n_bars`` — the bar count only decides how the fixed axes
-    height is divided. At five groups that is an 18.19 mm axes over 5 rows, a 3.64 mm pitch.
-    """
-    cols = (width_mm - _STRIP_CROP_PAD_MM) / CELL_MM
-    return (_BOX_ROW_HEIGHT_CELLS, cols)
-
-
-class FieldBarPlot(BasePlot):
-    """Horizontal bar chart of a metadata field's value counts.
-
-    Parameters
-    ----------
-    counts : DataFrame with columns ``value`` and ``count`` (already sorted).
-    title  : panel title.
-    colors : optional list of per-bar colours (same order as ``counts``); defaults to
-             a single ``BAR_DEFAULT`` colour for every bar.
-    color_fn : optional ``values -> list of colours`` callable, applied AFTER the top-N cap. Use
-             this rather than ``colors`` when the colour depends on the value (e.g.
-             :func:`plotting_colors.catchall_colors`), so the list can never fall out of step with
-             the rows actually drawn.
-    n      : optional top-N cap; when set, only the first ``n`` rows are shown and the
-             title gets a "(top n)" suffix.
-    cells  : footprint on the reference grid as ``(rows, cols)`` — taller for panels with
-             more bars (see ``save_metadata_figures``).
-    inside_labels : draw the category names inside the bars instead of as y tick labels, and drop the
-             y axis. For panels too narrow to afford a tick-label gutter — see :func:`hbar`, which
-             requires a pale bar colour for it to read. Sets ``self.label_texts`` for measurement.
-    xlabel : count-axis label. Shortened on narrow panels: at 25 mm "Number of models" is 17.6 mm
-             against an 18.7 mm axes, close enough to overhanging that it would set the crop width.
-    """
-
-    def __init__(self, ax=None, counts=None, title="", colors=None, color_fn=None,
-                 n=None, cells=(3, 3), inside_labels=False,
-                 xlabel="Number of models"):
-        BasePlot.__init__(self, ax=ax, cells=cells)
-        self.name = title.lower().replace(" ", "_")
-        if n:
-            counts = counts.head(n)
-            title = f"{title} (top {n})"
-        if color_fn is not None:
-            colors = color_fn(counts["value"])
-        self.label_values = counts["count"].tolist()
-        self.label_texts = hbar(
-            self.ax, counts["value"].tolist(), self.label_values,
-            colors=colors if colors is not None else BAR_DEFAULT,
-            inside_labels=inside_labels,
-            bar_fraction=_STRIP_BAR_FRACTION if inside_labels else 0.8)
-        self.label(xlabel=xlabel, ylabel="" if inside_labels else " ", title=title)
-
-    def measure_labels(self):
-        """Place the inside-bar labels, then measure them. Call BEFORE ``save`` closes the figure.
-
-        Placement runs here rather than at draw time because it weighs a label width fixed in points
-        against an axes width ``tight_layout`` is still free to change, so layout must go first. An
-        inside label is also not clipped, so one hanging off a spine would spill outside the plot area
-        and *set* the crop width — the failure mode a fixed-width panel cannot absorb. Sets
-        ``self.n_inside`` / ``self.n_after`` and returns
-        ``(axes_mm, widest_label_mm, widest_label_text)``.
-        """
-        import matplotlib.pyplot as plt
-
-        plt.figure(self.fig.number)
-        plt.tight_layout()
-        self.n_inside, self.n_after = place_inside_labels(
-            self.ax, self.label_texts, self.label_values)
-        self.fig.canvas.draw()
-        r = self.fig.canvas.get_renderer()
-        self.axes_mm = self.ax.get_window_extent().width / self.fig.dpi * 25.4
-        widest = max(self.label_texts,
-                     key=lambda t: t.get_window_extent(r).width, default=None)
-        self.label_mm = (widest.get_window_extent(r).width / self.fig.dpi * 25.4
-                         if widest is not None else 0.0)
-        self.widest_label = widest.get_text() if widest is not None else ""
-        return self.axes_mm, self.label_mm, self.widest_label
 
 
 #: Layout dpi for a standalone StackedFieldBarPlot, raised from matplotlib's 100.
@@ -260,9 +117,8 @@ class StackedFieldBarPlot(BasePlot):
     colors : dict segment label -> colour; must cover every column of ``table``.
     name   : output file stem (e.g. ``"source_type_by_subtask"``).
     legend_kw : kwargs forwarded to the swatch legend, or ``None`` for **no legend** — which is what
-             both panels here pass, since ``task_subtask`` and the waffle are the shared subtask key
-             and a 6-entry legend does not fit on a ~52 x 25 mm panel. ``{}`` gives the primitive's
-             defaults.
+             both panels here pass, since the waffle beside them is the shared subtask key. ``{}``
+             gives the primitive's defaults.
     xlim   : count-axis limits, or ``None`` to autoscale (the normal case here — the two panels are
              NOT on a shared scale, so each one's axis runs to its own longest bar).
     show_xlabel : ``False`` drops the ``"Number of models"`` axis title while keeping the tick labels,
@@ -325,34 +181,6 @@ class StackedFieldBarPlot(BasePlot):
         return self.pitch_mm, self.bar_mm, self.axes_h_mm
 
 
-class TaskSubtaskBarPlot(BasePlot):
-    """Combined Task + Subtask panel: one horizontal bar per subtask, in that subtask's own
-    shade of its parent task's hue — the SAME ``SUBTASK_COLORS`` the stacked ``*_by_subtask``
-    panels use. Bars are grouped by task and ordered by count within it, so the task grouping
-    reads off the hue runs while each bar is named on the axis.
-
-    Deliberately carries **no legend**: every bar is already labelled with its subtask name next
-    to its own colour, so this panel *is* the subtask colour key, and placing it beside the
-    ``*_by_subtask`` panels lets those drop their legends too (they have no room for one at
-    ~52 x 25 mm). Per-task totals live in ``task_counts.csv``. ``task_subtask_waffle`` is the other
-    panel that can serve as the key — it carries its own legend, on abbreviated labels, so the full
-    subtask names reach the reader through THIS panel's tick labels.
-
-    Parameters
-    ----------
-    sub   : subtask counts DataFrame with columns ``value`` (short display label), ``count`` and
-            ``parent`` (already ordered by parent task, then count within task).
-    cells : footprint on the reference grid as ``(rows, cols)``.
-    """
-
-    def __init__(self, ax=None, sub=None, cells=(2, 2)):
-        BasePlot.__init__(self, ax=ax, cells=cells)
-        self.name = "task_subtask"
-        colors = [SUBTASK_COLORS[v] for v in sub["value"]]
-        hbar(self.ax, sub["value"].tolist(), sub["count"].tolist(), colors=colors)
-        self.label(xlabel="Number of models", ylabel=" ", title="Tasks & subtasks")
-
-
 class _HorizontalTaskPanel(BasePlot):
     """Shared scaffolding for a panel in the horizontal task row (see ``_box_row_cells``).
 
@@ -372,8 +200,8 @@ class _HorizontalTaskPanel(BasePlot):
         ax.set_yticks(range(len(tasks)))
         ax.set_yticklabels(tasks if show_y else [""] * len(tasks))
         if getattr(self, "xlabel_as_title", False):
-            # Figure 1 v2: the metric name goes above the axes instead of below, at the size an
-            # axis label would have.
+            # The metric name goes above the axes instead of below, at the size an axis label would
+            # have.
             self.label(xlabel="", ylabel="", title=self.name)
             ax.set_title(xlabel, fontsize=ax.xaxis.label.get_size())
         else:
@@ -620,11 +448,11 @@ def _donut(ax, labels, values, colors, *, ring=0.42, center_value=None, hatches=
 
 
 class DonutPlot(BasePlot):
-    """A composition as a ring with its key beneath — the shared base for this figure's three donuts.
+    """A composition as a ring with its key beneath — the shared base for Figure 1's four donuts.
 
-    One implementation for `license_class_donut`, `docker_architecture` and `biomedical_area_donut`,
-    so the three read as a set: same 25 mm width, same ring thickness, same legend treatment, same
-    total in the hole. A subclass only prepares ``(labels, values, colors)``.
+    One implementation for `biomedical_area_donut`, `publication_type_donut`, `license_class_donut`
+    and `docker_architecture`, so the four read as a set: same ring, same legend treatment, same total
+    in the hole. A subclass only prepares ``(labels, values, colors)``.
 
     **Why a legend rather than labels around the ring.** At 25 mm, labelling around the circle is
     geometrically impossible rather than merely tight: ``"Non-commercial 1 (<1%)"`` is 20.07 mm of text
@@ -648,16 +476,13 @@ class DonutPlot(BasePlot):
     """
 
     def __init__(self, labels, values, colors, *, name, hatches=None, total=None,
-                 ax=None, cells=None, ring_mm=DONUT_RING_MM):
+                 ax=None, cells=None):
         values = np.asarray(values, dtype=float)
-        self.ring_mm = ring_mm
         BasePlot.__init__(self, ax=ax, cells=cells or _donut_cells(len(labels)))
         self.name = name
         self.counts = {l: int(v) for l, v in zip(labels, values)}
-        # ``total`` overrides the wedge sum, and it matters wherever a model can belong to more than
-        # one wedge: the Biomedical Area groups sum to 98 across 93 models, and a hole reading 98 would
-        # state a model count that does not exist. Pass the distinct count; the discrepancy against the
-        # legend rows is real and belongs in the caption, not hidden by quietly showing the sum.
+        # ``total`` overrides the wedge sum, for a field where a model could belong to more than one
+        # wedge: pass the distinct model count, so the hole never states a count that does not exist.
         self.total = int(values.sum() if total is None else total)
         if ax is None:
             self._place_ring_axes()
@@ -690,13 +515,13 @@ class DonutPlot(BasePlot):
         """Swap the stylia axes for a square one at a fixed position at the top of the figure.
 
         With the default subplot, ``tight_layout`` shrinks the axes to fit a legend wider than it, so
-        the ring's size and height followed the length of the longest label and the three donuts did
-        not line up. An ``add_axes`` axes is left alone by ``tight_layout``: every ring is
+        the ring's size and height followed the length of the longest label and the donuts did not
+        line up. An ``add_axes`` axes is left alone by ``tight_layout``: every ring is
         ``DONUT_RING_MM`` across and the same distance below the top of its panel, so panels placed
         with their tops aligned have their rings aligned.
         """
         width_mm, height_mm = (v * 25.4 for v in self.fig.get_size_inches())
-        side = self.ring_mm * 1.02          # _donut sets the limits to +/-1.02 for a radius-1 ring
+        side = DONUT_RING_MM * 1.02          # _donut sets the limits to +/-1.02 for a radius-1 ring
         self.fig.delaxes(self.ax)
         self.ax = self.fig.add_axes([(width_mm - side) / 2 / width_mm, 1 - side / height_mm,
                                      side / width_mm, side / height_mm])
@@ -720,7 +545,7 @@ class LicenseClassDonutPlot(DonutPlot):
     counts : the grouped licence DataFrame (``value``, ``count``, ``class``) from the script.
     """
 
-    def __init__(self, ax=None, counts=None, cells=None, ring_mm=DONUT_RING_MM, suffix=""):
+    def __init__(self, ax=None, counts=None, cells=None):
         by_class = counts.groupby("class")["count"].sum()
         # The reindex below silently drops any class with no LICENSE_CLASS_COLORS entry, which would
         # take its models out of the donut without touching the total in the hole. Counterpart to the
@@ -733,8 +558,7 @@ class LicenseClassDonutPlot(DonutPlot):
                     .sort_values(ascending=False))
         DonutPlot.__init__(self, list(by_class.index), by_class.to_numpy(dtype=float),
                            [LICENSE_CLASS_COLORS[k] for k in by_class.index],
-                           name=f"license_class_donut{suffix}", ax=ax, cells=cells,
-                           ring_mm=ring_mm)
+                           name="license_class_donut", ax=ax, cells=cells)
 
 
 class ArchitectureDonutPlot(DonutPlot):
@@ -754,50 +578,45 @@ class ArchitectureDonutPlot(DonutPlot):
     df : the (Status == "Ready") metadata DataFrame.
     """
 
-    def __init__(self, ax=None, df=None, cells=None, ring_mm=DONUT_RING_MM, suffix=""):
+    def __init__(self, ax=None, df=None, cells=None):
         counts = (df["Docker Architecture"].map(ARCH_DISPLAY)
                   .value_counts()
                   .reindex(list(ARCH_COLORS))
                   .dropna())
         DonutPlot.__init__(self, list(counts.index), counts.to_numpy(dtype=float),
                            [ARCH_COLORS[k] for k in counts.index],
-                           name=f"docker_architecture{suffix}", ax=ax, cells=cells,
-                           ring_mm=ring_mm)
+                           name="docker_architecture", ax=ax, cells=cells)
 
 
 class BiomedicalAreaDonutPlot(DonutPlot):
-    """Biomedical Area groups as a donut, in orange tones (``BIOAREA_GROUP_COLORS``).
+    """Biomedical Area groups of the Activity prediction models as a donut, in orange tones.
 
-    The alternative to the `biomedical_area` bar strip on the same five groups and the same Activity
-    prediction models; both are rendered and one is picked at layout time.
+    The three groups (Antibacterial, ADMET, Other) and the rule for a model in more than one group
+    live in ``BIOAREA_GROUP`` / ``BIOAREA_GROUP_PRIORITY`` (default.py); the script does the counting.
 
     Parameters
     ----------
-    counts : the grouped Biomedical Area DataFrame (``value``, ``count``) from the script.
+    counts : the grouped Biomedical Area DataFrame (``value``, ``count``) from the script, with the
+             number of models in ``counts.attrs["n_models"]``.
     """
 
-    def __init__(self, ax=None, counts=None, cells=None, ring_mm=DONUT_RING_MM, suffix="",
-                 colors=None):
+    def __init__(self, ax=None, counts=None, cells=None):
         labels = counts["value"].tolist()
-        colors = colors or BIOAREA_GROUP_COLORS
         DonutPlot.__init__(self, labels, counts["count"].to_numpy(dtype=float),
-                           [colors[l] for l in labels],
-                           # Distinct models, set by the script — NOT the wedge sum, which is 98
-                           # because three models carry areas in two different groups.
+                           [BIOAREA_GROUP_COLORS[l] for l in labels],
                            total=counts.attrs.get("n_models"),
-                           name=f"biomedical_area_donut{suffix}", ax=ax, cells=cells,
-                           ring_mm=ring_mm)
+                           name="biomedical_area_donut", ax=ax, cells=cells)
 
 
 class PublicationTypeDonutPlot(DonutPlot):
-    """Publication Type (peer reviewed, preprint, other) of every model, as a donut (Figure 1 v2).
+    """Publication Type (peer reviewed, preprint, other) of every model, as a donut.
 
     Parameters
     ----------
     counts : the Publication Type counts DataFrame (``value``, ``count``) from the script.
     """
 
-    def __init__(self, ax=None, counts=None, cells=None, ring_mm=DONUT_RING_MM, suffix=""):
+    def __init__(self, ax=None, counts=None, cells=None):
         by_type = counts.set_index("value")["count"]
         unknown = sorted(set(by_type.index) - set(PUBLICATION_TYPE_ORDER))
         if unknown:
@@ -805,75 +624,51 @@ class PublicationTypeDonutPlot(DonutPlot):
         labels = [t for t in PUBLICATION_TYPE_ORDER if t in by_type.index]
         DonutPlot.__init__(self, labels, by_type[labels].to_numpy(dtype=float),
                            [PUBLICATION_TYPE_COLORS[t] for t in labels],
-                           name=f"publication_type_donut{suffix}", ax=ax, cells=cells,
-                           ring_mm=ring_mm)
+                           name="publication_type_donut", ax=ax, cells=cells)
 
 
 class TaskSubtaskWafflePlot(BasePlot):
-    """One square per model, coloured by subtask — the *unit* alternative to
-    :class:`TaskSubtaskBarPlot`, kept alongside it so the two can be compared.
+    """One square per model, coloured by subtask (Figure 1 b).
 
     Squares are laid out in reading order through the subtasks (which are already grouped by parent
-    task), so each subtask is a contiguous run and each task a contiguous band of one hue. What this
-    buys over a bar chart is that the hub total is *shown* rather than stated: n is countable, every
-    model is one mark, and the six subtasks are compared as areas of a whole. What it costs is
-    precision — reading 52 vs 39 off a waffle means counting.
+    task), so each subtask is a contiguous run and each task a contiguous band of one hue. The hub total
+    is *shown* rather than stated: every model is one mark, and the six subtasks are compared as areas
+    of a whole. What it costs is precision — reading 52 vs 39 off a waffle means counting.
 
-    Unlike the other subtask panels this one carries its **own legend**, so it is self-contained and
-    does not have to travel next to ``task_subtask``. Legend labels carry each subtask's count, which
-    is exactly what the waffle itself conveys badly.
-
-    The legend is also what makes the panel square. The 16-wide grid alone crops landscape (1.23 at
-    60 mm, measured when 208 models filled exactly 13 rows); the legend band adds height below it and
-    squares the panel up. At 218 models the grid runs to a 14th row, so it is marginally taller than
-    those measurements and the legend has correspondingly less work to do. Going the other way is
-    counter-productive: a portrait grid is narrower than the legend, which then sets the width while
-    the extra rows add height (measured at 60 mm: 13 cols 0.78, 14 cols 0.83, 15 cols 0.94, **16 cols
-    1.05**, 18 cols 1.22).
-
-    **At quarter width the legend is what governs, so its labels are abbreviated**
-    (``_LEGEND_ABBREV``). With the full subtask names the two-column key measures 48.3 mm against a
-    45.0 mm panel, so the *legend* sets the crop: the grid gets squeezed to 35.9 mm inside a 47.7 mm
-    page with dead space either side, and the squares fall to 1.99 mm. Abbreviated, the key comes to
-    38.0 mm — narrower than the grid — so the grid sets the width instead and expands to 41.2 mm
-    (**2.57 mm squares**), and the panel crops to 46.2 x 46.1 mm, square to within 0.2 %. The counts
-    are kept: they are the whole point of this legend, and they are not what overflowed.
+    The panel carries its **own legend**, which is also the subtask colour key for the bar panels
+    beside it (c, d). Legend labels carry each subtask's count, which is exactly what the waffle itself
+    conveys badly, and are abbreviated (``_LEGEND_ABBREV``) so the two-column key stays narrower than
+    the grid: the grid, not the legend, then sets the panel width.
 
     ``self.blank`` records how many trailing cells of the grid went unfilled, so a caller can flag a
-    ragged last row. **A ragged row is now unavoidable**: 16 columns divided 208 exactly (13 full
-    rows), but 218 = 2 x 109 has no divisor in the usable 13-18 range, so every column count leaves a
-    remainder. 16 is kept for the aspect ratio measured above and leaves 6 blank cells in row 14.
+    ragged last row (244 models on a 16-wide grid leave 12).
 
     Parameters
     ----------
     sub   : subtask counts DataFrame with columns ``value`` (short display label) and ``count``,
             already ordered by parent task then count within task.
-    cols  : squares per row. The default 16 leaves ``self.blank`` = 6 cells empty in the last row at
-            the current 218 models; it divided the earlier 208 into exactly 13 full rows.
+    cols  : squares per row (``FIG1_WAFFLE_COLS``).
     cells : footprint on the reference grid as ``(rows, cols)``.
+    legend_ncol : columns of the legend beneath the grid.
     """
 
-    #: Legend-only abbreviations of the subtask display labels, applied so the two-column key fits
-    #: the quarter-width panel (see the class docstring for the measurements). Deliberately NOT
-    #: folded into ``SUBTASK_DISPLAY``: the full names still reach the ``task_subtask`` tick labels
-    #: and the stacked panels, and this key sits next to them.
+    #: Legend-only abbreviations of the subtask display labels, so the two-column key fits under the
+    #: grid. Deliberately NOT folded into ``SUBTASK_DISPLAY``.
     _LEGEND_ABBREV = {
         "Activity prediction": "Activity pred.",
         "Property prediction": "Property pred.",
         "Similarity search": "Similarity",
     }
 
-    _COLS = 25        # 244 models in 10 rows: fits the row-2 height at the width of the donuts below
     _PAD = 0.16       # white gap between squares, in square-widths
 
-    def __init__(self, ax=None, sub=None, cols=None,
-                 cells=((FIG1_ROW_HEIGHT_MM - _SAVE_PAD_MM) / CELL_MM,
-                        (_WAFFLE_WIDTH_MM - _PLACED_AXES_PAD_MM) / CELL_MM),
-                 name="task_subtask_waffle", legend_ncol=3):
+    def __init__(self, ax=None, sub=None, cols=FIG1_WAFFLE_COLS,
+                 cells=((FIG1_WAFFLE_HEIGHT_MM - _SAVE_PAD_MM) / CELL_MM,
+                        (FIG1_WAFFLE_WIDTH_MM - _PLACED_AXES_PAD_MM) / CELL_MM),
+                 name="task_subtask_waffle", legend_ncol=FIG1_WAFFLE_LEGEND_COLS):
         BasePlot.__init__(self, ax=ax, cells=cells)
         self.name = name
         ax = self.ax
-        cols = cols or self._COLS
 
         units = []
         for v, c in zip(sub["value"], sub["count"]):
@@ -919,414 +714,6 @@ class TaskSubtaskWafflePlot(BasePlot):
 
 
 # --------------------------------------------------------------------------------------
-# Pathogen circle-treemap internals
-# --------------------------------------------------------------------------------------
-# Area encodes a model's training-set size as n ** AREA_EXPONENT. Raw sizes span 96 to 5,000,000
-# compounds, so a linear encoding buries the small datasets, but the earlier 1 + ln(n) compression
-# had a worse flaw: every model contributed at least ~5.5 to its group regardless of size, so a
-# group's total tracked how MANY models it held rather than how much data — E. coli (12 models,
-# 2.4M) outranked P. falciparum (7 models, 6.0M). A power transform makes a tiny model contribute
-# tiny area, so model count stops inflating groups, and the exponent dials between data volume
-# (1.0) and pure count (towards 0). At 0.5 the pathogen ordering follows data volume and the
-# smallest Voronoi cell stays ~9x above the readable floor.
-AREA_EXPONENT = 0.5
-_PARENT_PAD = 0.5      # grey ring left around a pathogen's packed dots, in dot-radius units
-_LABEL_PAD = 0.4       # gap between a circle rim and its label, in font heights
-_LABEL_STEP = 0.7      # outward nudge once no angle around the circle is free, in font heights
-_INSIDE_FIT = 1.45     # label goes inside the circle when its width <= this x the radius
-# Angles tried around a circle, as offsets from the outward radial direction. Sliding the
-# label around its own circle keeps it touching the circle it names; pushing it further out
-# (the _LABEL_STEP fallback) is what breaks the association, so it is the last resort.
-_LABEL_ANGLES = [0, 20, -20, 40, -40, 60, -60, 80, -80, 100, -100, 120, -120, 150, -150, 180]
-# Round decade references for the dot-size legend, spanning the observed 96 - 5,000,000 range.
-_SIZE_LEGEND_KEYS = [100, 10_000, 1_000_000]
-# Axes-fraction footprint of the Source Type legend (lower right), reserved up front so a genus
-# label is never placed underneath it. Measured from the rendered panel with slack, since a
-# legend's true extent is only knowable after a draw while label positions must be fixed before.
-# The size legend needs no entry: it is anchored *below* the axes, clear of the packing.
-_LEGEND_BLOCKS = [(0.76, 0.00, 1.00, 0.34)]
-
-
-def _size_datum(n):
-    """Area-proportional datum for a training-set size (a mark's AREA ~ this value)."""
-    return float(n) ** AREA_EXPONENT
-
-
-def _nested_pack(groups):
-    """Two-level circle packing with a single global dot scale.
-
-    ``groups`` is ``[(key, [(item_id, datum), ...]), ...]``. Returns
-    ``{key: (cx, cy, r_parent, [(x, y, r, item_id), ...])}`` where **every** dot radius is
-    exactly ``sqrt(datum)`` regardless of which group it sits in, so dot areas are
-    comparable across pathogens.
-
-    Nesting via ``circlify``'s own hierarchy support would not give that: it rescales each
-    parent's children to fill the parent, and the packing efficiency differs per group, so
-    absolute child sizes drift between parents. Instead each group is packed on its own
-    (``circlify`` returns radii ``s * sqrt(datum)`` inside a unit enclosure, ``s`` constant
-    per call), the group is scaled by ``1 / s`` to normalise the dots, and the parents are
-    then packed by the radius each group needs.
-    """
-    inner = {}
-    for key, items in groups:
-        cs = circlify.circlify([{"id": i, "datum": d} for i, d in items],
-                               show_enclosure=False)
-        s = cs[0].r / math.sqrt(cs[0].ex["datum"])
-        unit = 1.0 / s                 # radius the packed dots occupy once normalised
-        inner[key] = (unit, unit + _PARENT_PAD, cs)
-
-    # Parents: circlify radius ~ sqrt(datum), so datum = r**2 yields radius = C * r for one
-    # global C; dividing through by C lands each parent on the radius its dots require.
-    tops = circlify.circlify([{"id": k, "datum": v[1] ** 2} for k, v in inner.items()],
-                             show_enclosure=False)
-    scale = tops[0].r / inner[tops[0].ex["id"]][1]
-
-    packed = {}
-    for t in tops:
-        key = t.ex["id"]
-        unit, rho, cs = inner[key]
-        cx, cy = t.x / scale, t.y / scale
-        dots = [(cx + c.x * unit, cy + c.y * unit, c.r * unit, c.ex["id"]) for c in cs]
-        packed[key] = (cx, cy, rho, dots)
-    return packed
-
-
-def _pts_per_data(ax, fig):
-    """Typographic points per data unit, read off the live ``transData``.
-
-    Requires the figure to have been drawn at the current limits. Taken from the real
-    transform rather than computed from ``get_position()`` and the limits: under
-    ``aspect="equal"`` the drawn axes is not the nominal rect (here it comes out ~1.2x
-    larger), so the analytic estimate silently mis-sizes both the label boxes and the
-    size-legend markers.
-    """
-    (x0, _), (x1, _) = ax.transData.transform([(0, 0), (1, 0)])
-    return (x1 - x0) * 72.0 / fig.dpi
-
-
-def _text_extents(ax, fig, texts, fontsize):
-    """Measure each string's rendered ``(width, height)`` in DATA units.
-
-    Real extents from the renderer, not ``len(text) * some_aspect``: a character-count estimate
-    is wrong per-string (glyph widths vary, and "S. pneumoniae" is far wider than its count
-    suggests next to "E. coli"), and underestimating it is what let neighbouring genus labels
-    touch even though the collision test reported them clear. Requires a prior draw.
-    """
-    renderer = fig.canvas.get_renderer()
-    inv = ax.transData.inverted()
-    out = {}
-    for key, text in texts.items():
-        artist = ax.text(0, 0, text, fontsize=fontsize)
-        bb = artist.get_window_extent(renderer=renderer)
-        artist.remove()
-        (x0, y0), (x1, y1) = inv.transform([(bb.x0, bb.y0), (bb.x1, bb.y1)])
-        out[key] = (abs(x1 - x0), abs(y1 - y0))
-    return out
-
-
-def _text_box(x, y, w, h, ha, va):
-    """Bounding box of a text of size ``(w, h)`` anchored at ``(x, y)`` with ``ha``/``va``."""
-    x0 = x if ha == "left" else x - w if ha == "right" else x - w / 2
-    y0 = y if va == "bottom" else y - h if va == "top" else y - h / 2
-    return (x0, y0, x0 + w, y0 + h)
-
-
-def _boxes_overlap(a, b):
-    return not (a[2] <= b[0] or b[2] <= a[0] or a[3] <= b[1] or b[3] <= a[1])
-
-
-def _box_hits_circle(box, cx, cy, r):
-    nx = min(max(cx, box[0]), box[2])       # box point closest to the circle centre
-    ny = min(max(cy, box[1]), box[3])
-    return (nx - cx) ** 2 + (ny - cy) ** 2 < r * r
-
-
-def _nearest_is_own(box, own_key, circles):
-    """Whether the circle nearest this label box is the one it names.
-
-    Distance is measured to the rim (``|centre - c| - r``), which is what a reader's eye
-    follows. This is the constraint that stops a label being parked next to a neighbour: an
-    interior circle simply has no outward direction that satisfies it, and falls back to
-    being labelled inside.
-    """
-    px, py = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
-    nearest = min(circles, key=lambda c: math.hypot(px - c[0], py - c[1]) - c[2])
-    return nearest[3] == own_key
-
-
-def _align_for_angle(deg):
-    """Alignment for a label anchored in direction ``deg``, so text grows away from the circle."""
-    deg = ((deg + 180) % 360) - 180
-    if -45 <= deg < 45:
-        return "left", "center"
-    if 45 <= deg < 135:
-        return "center", "bottom"
-    if deg >= 135 or deg < -135:
-        return "right", "center"
-    return "center", "top"
-
-
-def _legend_boxes(xlim, ylim):
-    """``_LEGEND_BLOCKS`` mapped from axes fractions into data coordinates."""
-    (xa, xb), (ya, yb) = xlim, ylim
-    return [(xa + f0 * (xb - xa), ya + g0 * (yb - ya),
-             xa + f1 * (xb - xa), ya + g1 * (yb - ya))
-            for f0, g0, f1, g1 in _LEGEND_BLOCKS]
-
-
-def _place_labels(circles, labels, extents, line_height, xlim, ylim):
-    """Collision-free label placement for ``circles`` = ``[(cx, cy, r, key)]``.
-
-    A circle wide enough to carry its own name (``_INSIDE_FIT``) is labelled *inside*, just
-    below the top rim. Everything else is anchored outside: starting from the outward radial
-    direction, the label slides around its own rim through ``_LABEL_ANGLES``, stepping
-    further out only once a whole lap has failed. Candidates are tried in two tiers —
-
-    1. clear of every placed label AND of every circle, and nearest to its own circle;
-    2. clear of every placed label and still nearest to its own circle, but allowed to sit
-       over a neighbouring circle.
-
-    Tier 2 exists because in a tight packing some circles have no fully clear slot, and a
-    label resting on a neighbour's grey disc (while unambiguously nearest its own) reads far
-    better than one crammed inside a circle too small for it. Labels are drawn with a white
-    stroke, so overlap stays legible. Only if both tiers fail does the label go inside
-    regardless of fit.
-
-    Largest circles go first, since they are what a reader looks for. Returns
-    ``([(x, y, ha, va, text, inside)], [box])``.
-    """
-    lh = line_height
-
-    def inside(cx, cy, r, w, h):
-        x, y = cx, cy + r - 1.15 * h
-        return x, y, "center", "center", _text_box(x, y, w, h, "center", "center")
-
-    # Seeding with the legend footprints makes them behave exactly like already-placed labels.
-    blocked = _legend_boxes(xlim, ylim)
-    placed, out = list(blocked), []
-    for cx, cy, r, key in sorted(circles, key=lambda c: -c[2]):
-        text = labels[key]
-        w, h = extents[key]
-
-        chosen = inside(cx, cy, r, w, h) if w <= _INSIDE_FIT * r else None
-        is_inside = chosen is not None
-
-        base = math.degrees(math.atan2(cy, cx)) if math.hypot(cx, cy) > 1e-9 else -90.0
-        if chosen is None:
-            candidates = []
-            for step in range(3):
-                off = (_LABEL_PAD + step * _LABEL_STEP) * lh
-                for delta in _LABEL_ANGLES:
-                    deg = base + delta
-                    a = math.radians(deg)
-                    x, y = cx + math.cos(a) * (r + off), cy + math.sin(a) * (r + off)
-                    ha, va = _align_for_angle(deg)
-                    box = _text_box(x, y, w, h, ha, va)
-                    if any(_boxes_overlap(box, b) for b in placed):
-                        continue
-                    if not _nearest_is_own(box, key, circles):
-                        continue
-                    clear = not any(_box_hits_circle(box, *c[:3]) for c in circles)
-                    candidates.append((0 if clear else 1, step, abs(delta), x, y, ha, va, box))
-            if candidates:
-                _, _, _, x, y, ha, va, box = min(candidates, key=lambda c: c[:3])
-                chosen = (x, y, ha, va, box)
-
-        mode = "inside" if is_inside else "outside"
-
-        if chosen is None:
-            # Nothing unambiguous adjacent to the circle. Forcing the label inside is wrong here
-            # — these are the *small* circles, six times too narrow for their own name, so the
-            # text overhangs and collides with whatever else was forced inside nearby (which is
-            # exactly how Enterobacter and Campylobacter ended up on top of each other). Instead
-            # reach further out to genuinely free space and connect it with a leader line, which
-            # makes ownership explicit rather than relying on proximity.
-            # Only other labels are treated as obstacles here. The circles are not: these are
-            # interior circles with no clear radial escape, and since the leader line already
-            # establishes which circle the label belongs to, resting on a grey disc costs
-            # nothing (the white stroke keeps it readable). Requiring clear space as well is
-            # what left Enterobacter and Campylobacter with nowhere to go.
-            for step in range(3, 14):
-                off = (_LABEL_PAD + step * _LABEL_STEP) * lh
-                for delta in _LABEL_ANGLES:
-                    deg = base + delta
-                    a = math.radians(deg)
-                    x, y = cx + math.cos(a) * (r + off), cy + math.sin(a) * (r + off)
-                    ha, va = _align_for_angle(deg)
-                    box = _text_box(x, y, w, h, ha, va)
-                    if not any(_boxes_overlap(box, b) for b in placed):
-                        chosen, mode = (x, y, ha, va, box), "leader"
-                        break
-                if chosen:
-                    break
-
-        if chosen is None:              # give up: overhang the circle as a last resort
-            chosen, mode = inside(cx, cy, r, w, h), "inside"
-
-        x, y, ha, va, box = chosen
-        placed.append(box)
-        out.append((x, y, ha, va, text, mode, (cx, cy, r)))
-    # Only the label boxes go back: the legend footprints are already inside the limits, so
-    # returning them would stop the axis ever fitting tighter than its provisional frame.
-    return out, placed[len(blocked):]
-
-
-class PathogenTreemapPlot(BasePlot):
-    """Circle-treemap of models per priority pathogen.
-
-    One circle per pathogen, packed with ``circlify``, holding one dot per model. Dot **area**
-    encodes that model's training-set size as ``n ** AREA_EXPONENT`` (see ``_size_datum``) on a single
-    global scale, so a dot means the same thing in every circle; a pathogen's circle is only an
-    ENCLOSURE, sized to whatever radius the packing needs plus a constant ring — its area encodes
-    nothing, and because a packed enclosure grows with the number of dots inside it, it tracks
-    model count no matter what the dots encode. Dot colour encodes Source Type. Genus labels sit outside their circle, pushed radially outward
-    until they clear every other label and circle.
-
-    Which models appear is driven by ``training_sizes_path``, not by the Airtable Target
-    Organism field: that config file is the curated model-to-pathogen mapping (rows whose
-    organism assignment was too generic to be meaningful were removed by hand). It therefore
-    shows fewer models than the Target Organism bar panel, which still counts every Airtable
-    annotation.
-
-    Parameters
-    ----------
-    df                  : the (Status == "Ready") metadata DataFrame — supplies Source Type.
-    pathogens_path      : CSV with ``pathogen`` / ``code`` columns (priority pathogens); sets
-                          the display label and which codes are eligible.
-    training_sizes_path : CSV with ``eosid`` / ``pathogen`` (code) / ``training_size`` — one
-                          row per dot.
-    cells               : footprint on the reference grid as ``(rows, cols)``.
-    """
-
-    def __init__(self, ax=None, df=None, pathogens_path=None, training_sizes_path=None,
-                 cells=(3, 3)):
-        BasePlot.__init__(self, ax=ax, cells=cells)
-        self.name = "pathogen_circles"
-        import pandas as pd
-
-        ax = self.ax
-        pathogens = pd.read_csv(pathogens_path)
-        sizes = pd.read_csv(training_sizes_path)
-
-        source_type = dict(zip(df["Identifier"], df["Source Type"].fillna("External")))
-        display = {r["code"]: abbrev(r["pathogen"]) for _, r in pathogens.iterrows()}
-
-        # One group per pathogen, one item per model row. Ordered by model count so the
-        # circlify layout is stable across runs.
-        groups = []
-        for code in pathogens["code"]:
-            g = sizes[sizes["pathogen"] == code]
-            if g.empty:
-                continue
-            groups.append((code, [(r["eosid"], _size_datum(r["training_size"]))
-                                  for _, r in g.iterrows()]))
-        groups.sort(key=lambda kv: -len(kv[1]))
-
-        packed = _nested_pack(groups)
-        circles = [(cx, cy, rho, code) for code, (cx, cy, rho, _) in packed.items()]
-
-        for code, (cx, cy, rho, dots) in packed.items():
-            ax.add_patch(mpatches.Circle((cx, cy), rho, facecolor=hue("silver", lighten=0.15),
-                                         edgecolor="white", zorder=1))
-            for dx, dy, dr, eosid in dots:
-                color = SOURCE_TYPE_COLORS.get(source_type.get(eosid), BAR_DEFAULT)
-                ax.add_patch(mpatches.Circle((dx, dy), dr, facecolor=color,
-                                             edgecolor="white", linewidth=0.3, zorder=3))
-
-        # Labels sit outside the circles, so the axis extent depends on where they land while
-        # their size in data units depends on the extent. Iterate: apply the limits, draw to
-        # read the true data-to-points scale, place, refit. Three passes is ample — the extent
-        # stops growing once the labels stop getting wider.
-        x0 = min(c[0] - c[2] for c in circles)
-        x1 = max(c[0] + c[2] for c in circles)
-        y0 = min(c[1] - c[2] for c in circles)
-        y1 = max(c[1] + c[2] for c in circles)
-        slack = 0.10 * max(x1 - x0, y1 - y0)
-        xlim, ylim = (x0 - slack, x1 + slack), (y0 - slack, y1 + slack)
-        # Centred anchor on purpose: the packing is square, so anchor="N" would leave no
-        # room under it and the size legend would land on the bottom circles. Centring
-        # splits the slack, putting half of it just below the packing.
-        ax.set_aspect("equal")
-        ax.set_axis_off()
-
-        # The size-legend band is reserved inside ylim from the start. Adding it afterwards
-        # would rescale the axis after the labels were placed, so every measured text extent
-        # would understate the rendered width and neighbouring genus labels would touch.
-        rmax = max(math.sqrt(_size_datum(k)) for k in _SIZE_LEGEND_KEYS)
-
-        for _ in range(4):
-            ax.set_xlim(*xlim)
-            ax.set_ylim(*ylim)
-            self.fig.canvas.draw()
-            per_data = _pts_per_data(ax, self.fig)
-            extents = _text_extents(ax, self.fig, display, stylia.FONTSIZE_SMALL)
-            _texts, boxes = _place_labels(circles, display, extents,
-                                          stylia.FONTSIZE_SMALL / per_data, xlim, ylim)
-            bx0 = min([x0] + [b[0] for b in boxes])
-            bx1 = max([x1] + [b[2] for b in boxes])
-            by0 = min([y0] + [b[1] for b in boxes])
-            by1 = max([y1] + [b[3] for b in boxes])
-            margin = 0.02 * max(bx1 - bx0, by1 - by0)
-            band = 2 * rmax + 3.6 * (stylia.FONTSIZE_SMALL / per_data)
-            xlim = (bx0 - margin, bx1 + margin)
-            ylim = (by0 - margin - band, by1 + margin)
-
-        # Final placement AT the converged limits, keeping them. The loop above refits the
-        # limits after each placement, so its last result was decided against stale limits —
-        # and the reserved legend footprint, being an axes fraction, would have moved with them.
-        ax.set_xlim(*xlim)
-        ax.set_ylim(*ylim)
-        self.fig.canvas.draw()
-        per_data = _pts_per_data(ax, self.fig)
-        extents = _text_extents(ax, self.fig, display, stylia.FONTSIZE_SMALL)
-        texts, _boxes = _place_labels(circles, display, extents,
-                                      stylia.FONTSIZE_SMALL / per_data, xlim, ylim)
-
-        # Kept for inspection: overlapping genus labels are the recurring failure mode here.
-        self.labels = texts
-        # A white stroke keeps every label legible where it crosses a dot or a neighbouring
-        # disc, without punching an opaque hole in the shapes underneath.
-        for x, y, ha, va, text, mode, (ccx, ccy, cr) in texts:
-            if mode == "leader":
-                # Thin line from the label back to its circle's rim, so a label parked in
-                # distant free space still reads as belonging to that circle.
-                dx, dy = ccx - x, ccy - y
-                d = math.hypot(dx, dy)
-                if d > cr:
-                    ax.plot([x, ccx - dx / d * cr], [y, ccy - dy / d * cr],
-                            color=hue("silver"), linewidth=0.5, zorder=3)
-            ax.text(x, y, text, ha=ha, va=va, fontsize=stylia.FONTSIZE_SMALL, zorder=4,
-                    path_effects=[patheffects.withStroke(linewidth=1.2, foreground="white")])
-
-        # Two legends. Colour = Source Type, inside at lower right over empty space (its
-        # footprint is reserved in _LEGEND_BLOCKS so no genus label lands under it).
-        leg = self.legend(SOURCE_TYPE_COLORS)
-        ax.add_artist(leg)
-
-        # Size = training-set size, drawn as nested circles in a band below the packing. Drawing
-        # them in DATA coordinates makes them exactly to scale with the dots by construction — no
-        # points conversion to get wrong. Nested (shared bottom tangent) rather than in a row
-        # because under a power transform the keys span a 10x radius range, and a row of
-        # to-scale markers that wide takes over the panel.
-        h = stylia.FONTSIZE_SMALL / per_data
-        radii = [math.sqrt(_size_datum(k)) for k in _SIZE_LEGEND_KEYS]
-        floor = ylim[0] + 2.2 * h                # shared bottom tangent, inside the band
-        cx = xlim[0] + rmax + 0.5 * h
-        for key, r in sorted(zip(_SIZE_LEGEND_KEYS, radii), key=lambda t: -t[1]):
-            ax.add_patch(mpatches.Circle((cx, floor + r), r, facecolor="none",
-                                         edgecolor=hue("silver"), linewidth=0.7, zorder=3))
-            top = floor + 2 * r
-            ax.plot([cx, cx + rmax + 0.6 * h], [top, top], color=hue("silver"),
-                    linewidth=0.5, zorder=3)
-            ax.text(cx + rmax + 0.9 * h, top, f"{key:,}", ha="left", va="center",
-                    fontsize=stylia.FONTSIZE_SMALL, zorder=4)
-        ax.text(cx - rmax, ylim[0] + 0.4 * h, "training compounds", ha="left", va="bottom",
-                fontsize=stylia.FONTSIZE_SMALL, zorder=4)
-
-        self.label(title="Models targeting priority pathogens")
-
-
-# --------------------------------------------------------------------------------------
 # Sizing for the two stacked subtask panels (see _stack_cells and save_metadata_figures)
 # --------------------------------------------------------------------------------------
 #: The two cross-tab fields drawn as one vertical unit, TOP FIRST. Output (4 bars) goes above
@@ -1360,15 +747,15 @@ _PIXEL_MM = 25.4 / _LAYOUT_DPI
 
 #: TARGET CROP size of the stacked subtask unit, in mm — the space the pair occupies on the page,
 #: which is what a layout budget is actually about. Width is per panel; height is the two panels
-#: TOGETHER. Requested 2026-08-05.
+#: TOGETHER (Figure 1 c and d).
 #:
 #: NOTE these are saved-page sizes, not ``cells`` footprints. The tick labels and the axis title are
 #: drawn outside the figure canvas, so ``bbox_inches="tight"`` writes a page LARGER than the
 #: footprint — by ~1.27 mm in each direction here. ``_stack_cells`` works backwards from these targets
 #: to the footprints, and the script re-reads the saved PDFs' own ``/MediaBox`` afterwards
 #: (``plotting_base.pdf_page_mm``) and flags any overrun.
-_SUBTASK_STACK_WIDTH_MM = 52.0    # saved page width of EACH panel
-_SUBTASK_STACK_HEIGHT_MM = 50.0   # saved page heights of the two panels SUMMED
+_SUBTASK_STACK_WIDTH_MM = FIG1_STACK_WIDTH_MM     # saved page width of EACH panel
+_SUBTASK_STACK_HEIGHT_MM = FIG1_STACK_HEIGHT_MM   # saved page heights of the two panels SUMMED
 
 #: Bar geometry inside a StackedFieldBarPlot, needed to solve for equal bar thickness across two
 #: panels with different bar counts. ``stacked_hbar`` leaves the y axis autoscaled, so the view
@@ -1427,22 +814,6 @@ def _stack_cells(n_top, n_bot, width_mm=_SUBTASK_STACK_WIDTH_MM,
                                                  (False, True)))
 
 
-def _stack_thickness(n_top, n_bot):
-    """Predicted drawn bar thickness in mm for the two panels, as ``(top, bottom)``.
-
-    Equal by construction — :func:`_stack_axes_heights` solves for exactly that — so this is the
-    *predicted* pair the script checks the *measured* pair
-    (``StackedFieldBarPlot.measure_geometry``) against. A divergence means ``_AXES_BAND_MM`` no longer
-    describes what the renderer does, and the probe needs re-running.
-    """
-    return tuple(_BAR_HEIGHT_DATA * axes_mm / _y_span(n)
-                 for axes_mm, n in zip(_stack_axes_heights(n_top, n_bot), (n_top, n_bot)))
-
-
-#: The horizontal box row occupies 4/6 of the page width. Its height is declared at the top of this
-#: module (``_BOX_ROW_HEIGHT_CELLS``) because the Biomedical Area strip shares it.
-_BOX_ROW_WIDTH_CELLS = _TECH_ROW_WIDTH_MM / CELL_MM
-
 # Measured WIDTH furniture for a horizontal TaskMetricBoxPlot (mm), the counterpart of the height
 # constants above: the task tick-label column costs 14.2 mm, and it is fixed in points, so it does not
 # scale with the footprint. Verified linear to within 0.5 mm over declared widths of 33-54 mm.
@@ -1454,7 +825,7 @@ _BOX_CROP_PAD_Y_MM = 2.57
 _BOX_CROP_PAD_MM = 1.15
 
 
-def _box_row_cells(total_mm, n_panels, height_cells=_BOX_ROW_HEIGHT_CELLS):
+def _box_row_cells(total_mm, n_panels, height_cells):
     """Footprints for a row of ``n_panels`` horizontal box panels sharing one category axis.
 
     Sized so the panels' tight crops **sum to** ``total_mm`` and every panel gets the **same drawn
@@ -1476,94 +847,41 @@ def _box_row_cells(total_mm, n_panels, height_cells=_BOX_ROW_HEIGHT_CELLS):
             + [(height_cells, rest)] * (n_panels - 1)), axes_w
 
 
-def save_metadata_figures(counts, df, pathogens_path, training_sizes_path, output_dir,
-                          top_n=None, cross_tabs=None):
-    """Render every metadata panel as its own Nature-sized figure and save each one.
+def save_metadata_figures(counts, df, output_dir, cross_tabs):
+    """Render every Figure 1 metadata panel as its own figure and save each one.
 
-    Each panel is built standalone (``ax=None``), so it sizes itself from its ``cells``
-    footprint (3 cm square grid; see ``plotting_base``) and is written as both a raster PNG
+    Each panel is built standalone (``ax=None``), so it sizes itself from its ``cells`` footprint
+    (3 cm square grid; see ``plotting_base``) and is written as both a raster PNG
     (``output_dir/png/<name>.png``) and a vector PDF (``output_dir/pdf/<name>.pdf``) ready for
-    Illustrator. Panel footprints are also recorded in ``output_dir/figure_cells.json`` so the
-    intended grid layout survives the tight-crop applied on save.
-
-    No composite figure and no A/B/C panel letters — final placement/ordering happens in
-    Illustrator.
+    Illustrator. Panel footprints are also recorded in ``output_dir/figure_cells.json``. Panels carry
+    no letters: ``tools/assemble_figure1.py`` lays them out with letters as a preview, and the
+    publication figure is assembled in Illustrator.
 
     Parameters
     ----------
-    counts              : dict field -> counts DataFrame. ``counts["Subtask"]`` must also carry
-                          a ``parent`` column (see the script's ordering step).
-    df                  : the (Status == "Ready") metadata DataFrame (for the treemap).
-    pathogens_path      : path to the priority-pathogens CSV.
-    training_sizes_path : path to the curated per-model training-size CSV (drives the treemap).
-    output_dir          : directory to write ``png/``, ``pdf/`` and ``figure_cells.json`` into.
-    top_n               : optional dict field -> cap (e.g. {"Target Organism": 10}).
-    cross_tabs          : optional dict ``field -> wide count DataFrame`` of that field crossed with
-                          Subtask (index = field values in draw order, columns = subtasks in
-                          stacking order). Each entry adds one :class:`StackedFieldBarPlot` named
-                          ``<field>_by_subtask``. The two fields in ``_SUBTASK_STACK_ORDER`` are
-                          sized as one stacked unit by ``_stack_cells``; any other field gets a
-                          default footprint and its own count axis.
+    counts     : dict field -> counts DataFrame. ``counts["Subtask"]`` must be ordered by parent task;
+                 ``counts["Biomedical Area grouped"]`` carries ``attrs["n_models"]``.
+    df         : the (Status == "Ready") metadata DataFrame.
+    output_dir : directory to write ``png/``, ``pdf/`` and ``figure_cells.json`` into.
+    cross_tabs : dict ``field -> wide count DataFrame`` of that field crossed with Subtask (index =
+                 field values in draw order, columns = subtasks in stacking order), for the two fields
+                 in ``_SUBTASK_STACK_ORDER``.
     """
-    top_n = top_n or {}
-    cross_tabs = cross_tabs or {}
-
-    # Biomedical Area as FOUR GROUPS over Activity prediction models only — the classification and
-    # the reasoning behind every membership live in ``BIOAREA_GROUP`` (default.py), and the script
-    # does the counting (distinct models per group, not area assignments). Collapsing to four bars
-    # also removes the top-N question entirely: there is no tail left to cut, so no tie to break.
-    _bioarea = counts["Biomedical Area grouped"]
-
-    # One entry per panel. Footprints (rows, cols) in 3 cm cells, sized for a 183 x 170 mm Nature
-    # page: most panels are 2x2 (60 x 60 mm), the two ten-category fields are quarter-width squares,
-    # the technical boxes are 45 mm squares, and the pathogen packing is 2.5x2.5 — wide enough for its
-    # two legends and 15 genus labels.
+    # e: the four donuts, in their left-to-right order.
     plots = [
-        TaskSubtaskBarPlot(sub=counts["Subtask"], cells=(2, 2)),
-        # Unit alternative to the bars, on the same SUBTASK_COLORS. Reports any unfilled trailing
-        # cells, which the script prints. Quarter width (create_figure width=0.25 = 45.0 mm), with
-        # the two stacked subtask panels sized to sit beside it in the other half of the same
-        # 90 mm block — see _stack_cells.
-        TaskSubtaskWafflePlot(sub=counts["Subtask"]),
-        # Biomedical Area: a 25 mm strip with the group names centred inside the bars and no y axis,
-        # the same height as the technical box row so the two form one band. One flat FULL-STRENGTH
-        # crimson rather than `catchall_colors`: every bar here is Annotation / Activity prediction,
-        # so colour distinguishes nothing WITHIN the panel and is only a cross-panel cue to the
-        # Annotation task. Full strength rather than a pale tint because the labels carry a white
-        # outline (see hbar) — legibility is the halo's job, not the bar's, so the bar can match the
-        # figure's other crimson marks instead of being washed out to accommodate text.
-        FieldBarPlot(counts=_bioarea, title="Biomedical Area",
-                     cells=_narrow_strip_cells(len(_bioarea)),
-                     colors=TASK_COLORS["Annotation"],
-                     inside_labels=True, xlabel="Models"),
-        FieldBarPlot(counts=counts["Target Organism"], title="Target Organism",
-                     n=top_n.get("Target Organism"), cells=QUARTER_SQUARE,
-                     color_fn=catchall_colors),
-        # The three donuts. One family: 25 mm wide each (75 mm for the set), ring + legend beneath,
-        # total in the hole. Each carries its own numbers, so they need no shared key and can be placed
-        # apart — but they are designed to be read together, which is why no hue means two different
-        # things across them and why the biomedical one separates its groups by PATTERN rather than
-        # spending a fourth palette on categories that are all the same task.
+        BiomedicalAreaDonutPlot(counts=counts["Biomedical Area grouped"]),
+        PublicationTypeDonutPlot(counts=counts["Publication Type"]),
         LicenseClassDonutPlot(counts=counts["License grouped"]),
         ArchitectureDonutPlot(df=df),
-        BiomedicalAreaDonutPlot(counts=_bioarea),
-        # Footprint: the crop width is set by where the iterative label placement lands, not by the
-        # packing, so it is NOT monotonic in `cells` — measured crops are 2.3 -> 65.6 mm, 2.4 -> 67.7,
-        # 2.5 -> 63.1, 2.6 -> 67.4. 2.5 is the value that comes in under the 65 mm ceiling; do not
-        # assume a smaller footprint gives a smaller panel here, re-measure.
-        PathogenTreemapPlot(df=df, pathogens_path=pathogens_path,
-                            training_sizes_path=training_sizes_path, cells=(2.5, 2.5)),
     ]
 
-    # Technical box row: three HORIZONTAL box-with-swarm panels sharing one task axis, occupying
-    # 4/6 of the page width between them. Only the first draws the task tick labels, so it is wider
-    # than the other two by exactly its label column and all three metric axes come out the same
-    # length. Names and labels derive from RUNTIME_BATCH so they cannot drift from the column
-    # plotted. The -1 sentinels are skipped, never imputed, and any task left with nothing keeps a
-    # "not measured" slot (the class reports coverage, which the script prints).
-    # The third panel is decade-binned circles rather than a box: Output Dimension is heavily tied,
-    # so a swarm overplots onto a few x positions and shows jitter instead of data. Same task axis
-    # and footprint, so it drops into the row unchanged.
+    # f: three HORIZONTAL panels sharing one task axis. Only the first draws the task tick labels, so
+    # it is wider than the other two by exactly its label column and all three metric axes come out
+    # the same length; the metric names are titles above the plots. Names and labels derive from
+    # RUNTIME_BATCH so they cannot drift from the column plotted. The -1 sentinels are skipped, never
+    # imputed, and any task left with nothing keeps a "not measured" slot (the class reports coverage,
+    # which is printed). The third panel is decade-binned circles rather than a box: Output Dimension
+    # is heavily tied, so a swarm would overplot onto a few x positions.
     box_row = [
         (TaskMetricBoxPlot, RUNTIME_COLUMN, f"runtime_{RUNTIME_BATCH}",
          f"Runtime, {RUNTIME_BATCH:,} molecules (s)"),
@@ -1571,79 +889,41 @@ def save_metadata_figures(counts, df, pathogens_path, training_sizes_path, outpu
         (TaskOutputDimensionCirclesPlot, "Output Dimension", "output_dimension",
          "Output dimension"),
     ]
-    box_cells, box_axes_mm = _box_row_cells(
-        _BOX_ROW_WIDTH_CELLS / CELLS_PER_WIDTH * stylia.SIZE * 25.4
-        + len(box_row) * _TIGHT_PAD_LOSS_MM,
-        len(box_row), height_cells=_BOX_ROW_HEIGHT_CELLS + _TIGHT_PAD_LOSS_MM / CELL_MM)
+    box_cells, _ = _box_row_cells(
+        FIG1_TECH_ROW_WIDTH_MM + len(box_row) * _TIGHT_PAD_LOSS_MM, len(box_row),
+        height_cells=(FIG1_BOTTOM_ROW_HEIGHT_MM - _SAVE_PAD_MM + _TIGHT_PAD_LOSS_MM) / CELL_MM)
     for (cls, column, name, xlabel), cells in zip(box_row, box_cells):
-        plots.append(cls(df=df, column=column, name=name, xlabel=xlabel,
-                         show_y=name == box_row[0][2], cells=cells))
-
-    # Stacked variants: one bar per field value, segmented by subtask, so a single panel carries the
-    # joint distribution. No legend — the waffle beside them is the subtask key. Side by side in row 2
-    # of Figure 1, so each keeps its own axis title.
-    for field, table in cross_tabs.items():
-        plots.append(StackedFieldBarPlot(
-            table=table, colors=SUBTASK_COLORS, legend_kw=None,
-            cells=((FIG1_ROW_HEIGHT_MM - _SAVE_PAD_MM) / CELL_MM,
-                   (_BAR_PANEL_WIDTH_MM - _SAVE_PAD_MM
-                    + (_BAR_D_LABEL_EXTRA_MM if field == "Output" else 0))
-                   / CELL_MM),
-            name=f"{field.lower().replace(' ', '_')}_by_subtask"))
-
-    # Figure 1 v2 panels, saved under ``*_v2`` names next to the v1 ones (see _V2_* above).
-    plots += [LicenseClassDonutPlot(counts=counts["License grouped"], ring_mm=_V2_DONUT_RING_MM,
-                                    suffix="_v2"),
-              ArchitectureDonutPlot(df=df, ring_mm=_V2_DONUT_RING_MM, suffix="_v2"),
-              BiomedicalAreaDonutPlot(counts=counts["Biomedical Area v2"], ring_mm=_V2_DONUT_RING_MM,
-                                      suffix="_v2", colors=BIOAREA_GROUP_V2_COLORS),
-              PublicationTypeDonutPlot(counts=counts["Publication Type"],
-                                       ring_mm=_V2_DONUT_RING_MM, suffix="_v2")]
-    v2_cells, _ = _box_row_cells(
-        _V2_TECH_ROW_WIDTH_MM + len(box_row) * _TIGHT_PAD_LOSS_MM, len(box_row),
-        height_cells=(_V2_BOTTOM_ROW_HEIGHT_MM - _SAVE_PAD_MM + _TIGHT_PAD_LOSS_MM) / CELL_MM)
-    for (cls, column, name, xlabel), cells in zip(box_row, v2_cells):
-        extra = {"xlabel_as_title": True}   # v2: f's metric names are titles above the plots
+        extra = {"xlabel_as_title": True}
         if cls is TaskOutputDimensionCirclesPlot:
             # Tilted range labels are deeper than plain tick labels: extra figure height, so that
             # its axes stay as tall as those of the other two panels.
             extra["range_ticks"] = True
-            cells = (cells[0] + _V2_RANGE_TICKS_EXTRA_MM / CELL_MM, cells[1])
-        plots.append(cls(df=df, column=column, name=f"{name}_v2",
-                         xlabel=_V2_TECH_XLABELS.get(name, xlabel),
+            cells = (cells[0] + FIG1_RANGE_TICKS_EXTRA_MM / CELL_MM, cells[1])
+        plots.append(cls(df=df, column=column, name=name,
+                         xlabel=FIG1_TECH_LABELS.get(name, xlabel),
                          show_y=name == box_row[0][2], cells=cells, **extra))
-    plots.append(TaskSubtaskWafflePlot(
-        sub=counts["Subtask"], cols=_V2_WAFFLE_COLS, legend_ncol=_V2_WAFFLE_LEGEND_COLS, name="task_subtask_waffle_v2",
-        cells=((_V2_WAFFLE_HEIGHT_MM - _SAVE_PAD_MM) / CELL_MM,
-               (_V2_WAFFLE_WIDTH_MM - _PLACED_AXES_PAD_MM) / CELL_MM)))
-    stack = [f for f in _SUBTASK_STACK_ORDER if f in cross_tabs]
-    if len(stack) == 2:
-        stack_cells = _stack_cells(len(cross_tabs[stack[0]]), len(cross_tabs[stack[1]]),
-                                   width_mm=_V2_STACK_WIDTH_MM, height_mm=_V2_STACK_HEIGHT_MM)
-        for field, cells, show_xlabel in zip(stack, stack_cells, (False, True)):
-            plots.append(StackedFieldBarPlot(
-                table=cross_tabs[field], colors=SUBTASK_COLORS, legend_kw=None, cells=cells,
-                show_xlabel=show_xlabel,
-                # 5% headroom: autoscaled, the longest bar ended exactly on the right spine.
-                xlim=(0, cross_tabs[field].sum(axis=1).max() * 1.05),
-                name=f"{field.lower().replace(' ', '_')}_by_subtask_v2"))
+
+    # b: the subtask waffle, which is also the colour key for c and d.
+    plots.append(TaskSubtaskWafflePlot(sub=counts["Subtask"]))
+
+    # c and d: one bar per field value, segmented by subtask, stacked as one unit (c over d) with
+    # bars of equal thickness; only d carries the axis title. 5% headroom past the longest bar, which
+    # otherwise ends exactly on the right spine.
+    stack = list(_SUBTASK_STACK_ORDER)
+    stack_cells = _stack_cells(len(cross_tabs[stack[0]]), len(cross_tabs[stack[1]]))
+    for field, cells, show_xlabel in zip(stack, stack_cells, (False, True)):
+        plots.append(StackedFieldBarPlot(
+            table=cross_tabs[field], colors=SUBTASK_COLORS, legend_kw=None, cells=cells,
+            show_xlabel=show_xlabel,
+            xlim=(0, cross_tabs[field].sum(axis=1).max() * 1.05),
+            name=f"{field.lower().replace(' ', '_')}_by_subtask"))
 
     footprints = {}
     for p in plots:
         if isinstance(p, _HorizontalTaskPanel):
             p.measure_fit()          # must happen before save() closes the figure
-        if isinstance(p, FieldBarPlot) and p.label_texts:
-            p.measure_labels()       # likewise
         p.save(output_dir)
         footprints[p.name] = list(p.cells)
-        if isinstance(p, FieldBarPlot) and p.label_texts:
-            print(f"\n[{p.name}] {len(p.label_texts)} bars, names on the bars (no y axis): "
-                  f"{p.n_inside} centred inside, {p.n_after} set after a too-short bar; "
-                  f"axes {p.axes_mm:.2f} mm vs widest label {p.label_mm:.2f} mm "
-                  f"('{p.widest_label}')"
-                  + ("" if p.label_mm <= p.axes_mm else
-                     "  <-- label OVERHANGS: it sets the crop width, so the strip is no longer "
-                     f"{NARROW_STRIP_MM:g} mm. Abbreviate it in BIOAREA_DISPLAY."))
         if isinstance(p, TaskSubtaskWafflePlot):
             print(f"\n[{p.name}] unfilled trailing cells in the last row: {p.blank}")
         if isinstance(p, TaskMetricBoxPlot):

@@ -121,87 +121,46 @@ CONTRIBUTOR_ALIASES = {
 SUBTASK_DISPLAY = {
     "Property calculation or prediction": "Property prediction",
 }
-BIOAREA_DISPLAY = {
-    "Antimicrobial resistance": "AMR",
-    "Diarrheal diseases": "Diarrhoea",
-}
 
-# The Annotation subtask the grouped Biomedical Area panel is built from. Restricting to it is what
+# The Annotation subtask the grouped Biomedical Area donut is built from. Restricting to it is what
 # keeps the "Other" bucket honest: `Any` (no disease area) is 22 of the 40 "Property calculation or
 # prediction" models but only 6 of the 93 Activity prediction ones, because generic property
 # predictors (logP, solubility) have no area to declare.
 ACTIVITY_SUBTASK = "Activity prediction"
 
-# Biomedical Area -> one of five groups, for the compact grouped panel. Signed off 2026-08-02,
-# revised 2026-08-07 when the fungal areas were split out of Antimicrobial (see below), extended
-# 2026-08-14 with `Leishmaniasis`.
+# Biomedical Area -> one of three groups for the Figure 1 donut: Antibacterial (the bacterial
+# diseases), ADMET, and Other (parasites, viruses, fungi, other diseases, and `Any`, i.e. no area
+# declared). Every raw Airtable value must appear here: the counting step raises on an unmapped value
+# rather than dropping it, so a new area added upstream fails loudly instead of vanishing.
 #
-# Every raw Airtable value must appear here: the counting step raises on an unmapped value rather than
-# dropping it, so a new area added upstream fails loudly instead of vanishing from the figure. That
-# guard is what caught `Fungal infections` arriving with eos3f8h on the 2026-08-07 snapshot, and
-# `Leishmaniasis` arriving on eos60mw in the 2026-08-14 manual revision.
-#
-# Membership was checked against each model's Target Organism, not inferred from the area name:
+# Bacterial membership was checked against each model's Target Organism, not inferred from the name:
 #   Peptic ulcer disease  -> eos9eyo, Helicobacter pylori (bacterial, not the NSAID aetiology)
 #   Diarrheal diseases    -> all Campylobacter / E. coli, i.e. Gram-negative bacteria
-#
-# ANTIFUNGAL IS ITS OWN GROUP (2026-08-07). Candidiasis and Mycetoma previously sat inside
-# Antimicrobial; `Fungal infections` (eos3f8h) made the fungal set large enough to name explicitly,
-# so all three moved out together. Organisms behind it: Candida albicans (eos3f8h, eos8jx6) and
-# Madurella mycetomatis (eos4f95). It is the smallest group (3 models) and is NOT the catch-all —
-# that is still `Other` (10 models).
-#
-# THREE DELIBERATE STRETCHES, kept because Ersilia's own naming already treats them this way (the
-# S. mansoni model's slug is literally `antimicrobial-activity-smansoni`):
-#   Malaria         -> Plasmodium falciparum is a PROTOZOAN, inside "antimicrobial" only on the broad
-#                      clinical definition.
-#   Leishmaniasis   -> Leishmania major is likewise a PROTOZOAN (added 2026-08-14 with the manual
-#                      metadata revision, which gave eos60mw/cidalsdb a second area alongside
-#                      COVID-19). Grouped with Malaria for exactly the same reason, so the two
-#                      protozoal diseases are never split across groups.
-#   Schistosomiasis -> Schistosoma mansoni is a multicellular HELMINTH, not a microorganism at all.
-# With the fungal split, a caption saying "antimicrobial" now covers antibacterial, antiprotozoal and
-# antihelminthic activity — NOT antifungal, which is reported separately. Rename the group to
-# "Anti-infective" if that still overclaims for a given venue.
-#
-# `Any` (no area declared) goes to Other rather than being dropped, so the five groups account for
-# every Activity prediction model. At this subtask it is only 6 models, so Other stays a genuine
-# residual (10 models) instead of the catch-all it would be across all of Annotation.
 BIOAREA_GROUP = {
+    "Antimicrobial resistance": "Antibacterial",
+    "Tuberculosis": "Antibacterial",
+    "Pneumonia": "Antibacterial",
+    "Diarrheal diseases": "Antibacterial",
+    "Gonorrhea": "Antibacterial",
+    "Peptic ulcer disease": "Antibacterial",
     "ADMET": "ADMET",
-    "Antimicrobial resistance": "Antimicrobial",
-    "Tuberculosis": "Antimicrobial",
-    "Malaria": "Antimicrobial",
-    "Leishmaniasis": "Antimicrobial",
-    "Pneumonia": "Antimicrobial",
-    "Diarrheal diseases": "Antimicrobial",
-    "Gonorrhea": "Antimicrobial",
-    "Schistosomiasis": "Antimicrobial",
-    "Peptic ulcer disease": "Antimicrobial",
-    "Candidiasis": "Antifungal",
-    "Mycetoma": "Antifungal",
-    "Fungal infections": "Antifungal",
-    "COVID-19": "Antiviral",
-    "AIDS": "Antiviral",
-    "Hepatitis B": "Antiviral",
+    "Malaria": "Other",
+    "Leishmaniasis": "Other",
+    "Schistosomiasis": "Other",
+    "Candidiasis": "Other",
+    "Mycetoma": "Other",
+    "Fungal infections": "Other",
+    "COVID-19": "Other",
+    "AIDS": "Other",
+    "Hepatitis B": "Other",
     "Cancer": "Other",
     "Alzheimer": "Other",
     "Any": "Other",
 }
 
-#: Catch-all group, pinned last in the panel however large it gets.
-BIOAREA_GROUP_OTHER = "Other"
-
-# Figure 1 v2 (2026-12-03): three groups over Activity prediction models — Antibacterial (the bacterial
-# diseases), ADMET, and Other (parasites, viruses, fungi, other diseases and `Any`). A model whose
-# areas fall in more than one group is counted ONCE, in the first group of BIOAREA_GROUP_V2_PRIORITY,
-# so the legend adds up to the number of models in the centre of the donut.
-_BACTERIAL_AREAS = {"Antimicrobial resistance", "Tuberculosis", "Pneumonia", "Diarrheal diseases",
-                    "Gonorrhea", "Peptic ulcer disease"}
-BIOAREA_GROUP_V2 = {area: ("Antibacterial" if area in _BACTERIAL_AREAS
-                           else "ADMET" if area == "ADMET" else "Other")
-                    for area in BIOAREA_GROUP}
-BIOAREA_GROUP_V2_PRIORITY = ["Antibacterial", "ADMET", "Other"]
+#: Group order in the donut, and the priority used when a model's areas fall in more than one group:
+#: it is counted once, in the first of its groups here, so the counts add up to the number of models.
+BIOAREA_GROUP_PRIORITY = ["Antibacterial", "ADMET", "Other"]
 
 ERSILIA_MODEL_IDS = {
     "abaumannii":"eos21dr",

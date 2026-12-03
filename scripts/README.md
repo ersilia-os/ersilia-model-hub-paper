@@ -79,69 +79,46 @@ run. eosquality 0.1.0 has a broken default URL (`.../eosvc-public/eosquality/ind
 `smiles.csv` is the same as `reference_library_smiles.csv` apart from the `input` → `smiles` header.
 
 ## 01_ersilia_metadata.py
-Analyses the Airtable model metadata (Ready models only, n = 218 on the hand-revised
-2026-08-14 export) and renders 13 panels — the
-task/subtask breakdown, the source-type and output composition, biomedical area, target organism,
-three composition donuts, the container-metrics row and the pathogen circle-treemap.
-
-> **Note (2026-08-04):** this section was rewritten from the code after an accidental deletion of the
-> previous text. It describes what the code does today; any decision recorded only in the old prose
-> is not here. Review it before trusting it as the decision log.
+Analyses the Airtable model metadata (Ready models only, n = 244 on the 2026-11-30 snapshot) and
+renders the Figure 1 metadata panels: the subtask waffle (b), Output (c) and Source Type (d) as bars
+segmented by subtask, four donuts (e: biomedical area, publication type, licence, architecture) and
+the technical row (f: runtime, image size, output dimension). `tools/assemble_figure1.py` lays them
+out with the timeline from step 01b; sizes and alignment are described in
+`docs/figure_conventions.md`.
 
 **Shown vs counted:** value counts for every counted field are written to `*_counts.csv`, but not all
-are plotted. **Counted only, no panel:** Publication Type, Tag and the ungrouped License field (the
-licence composition reaches the figure as the reuse-class donut, not per identifier). Target Organism
-is capped at the **top 10** categories in its panel; Biomedical Area is drawn as **five groups over
-Activity prediction models only**, not as its 18 raw areas. Full counts remain in the CSVs either way.
+are plotted. **Counted only, no panel:** Target Organism, Tag and the ungrouped License field (the
+licence composition reaches the figure as the reuse-class donut). Full counts remain in the CSVs.
 
-**Stacked panels:** Source Type and Output are each drawn as one stacked bar panel segmented by
-Subtask, so a single panel carries the joint distribution instead of two. Segments use the subtask
-palette (shades of the parent task's hue), never a palette of their own — the field is already encoded
-by the bar position. Cross-tabs are written as `<field>_by_subtask_counts.csv`.
+**Stacked panels:** Source Type and Output are each drawn as one bar panel segmented by Subtask, so a
+single panel carries the joint distribution. Segments use the subtask palette (shades of the parent
+task's hue). They carry no legend: the waffle beside them is the subtask colour key. Cross-tabs are
+written as `<field>_by_subtask_counts.csv`.
 
 **Task hues:** Annotation = crimson, Representation = amber, Sampling = lime (`TASK_HUES`, the one
 place to change them). `SUBTASK_COLORS` derives from the same mapping, so a task and its subtasks can
-never drift onto different hues. `SOURCE_TYPE_COLORS` now survives only for the pathogen panel's dots
-— the two sets never carry colour in the same panel.
+never drift onto different hues.
 
-**Task/subtask alternatives** — two ways to draw the same 218 models, on the same colours:
-- `task_subtask` — bars, one per subtask, grouped by task and ordered by count within it. Best for
-  reading counts. No legend: each bar is named on the axis next to its own colour, which makes this
-  panel the subtask colour key.
-- `task_subtask_waffle` — one square per model, **25 wide × 10 rows** at 65.9 mm (2026-12-01; the
-  script prints `blank`, the unfilled cells of the last row). Shows n rather than stating it; reading
-  52 vs 39 means counting. Carries its own legend with counts, in three columns of abbreviated labels
-  (`_LEGEND_ABBREV`), so it can serve as the key too.
+**Waffle:** one square per model, 16 × 16 (the script prints `blank`, the unfilled cells of the last
+row: 12 at 244 models), with its own legend of abbreviated labels and counts.
 
-**Legends:** the two `*_by_subtask` stacks carry none — no room at ~52 × 25 mm each, where a 6-entry
-key would be several times taller than the plot, and they are meant to sit beside a key panel. **So if either goes into the figure, `task_subtask` or
-`task_subtask_waffle` must travel with it.** The waffle and each of the three donuts carry their own.
+**Biomedical Area is three groups** (`BIOAREA_GROUP` in `src/default.py`), over **Activity prediction
+models only**: Antibacterial 44, ADMET 26, Other 25 (95 models). Antibacterial is the bacterial
+diseases; Other holds parasites, viruses, fungi, cancer, Alzheimer's and `Any`.
+- Biomedical Area is **multi-value**. A model whose areas fall in more than one group is counted
+  **once**, in its first group by `BIOAREA_GROUP_PRIORITY` (Antibacterial, ADMET, Other), so the
+  legend adds up to the 95 in the donut's centre. On this snapshot that is three models (`eos3f8h`,
+  `eos7kpb`, `eos8jx6`), all counted as Antibacterial; the script prints them on every run.
+- An area with no `BIOAREA_GROUP` entry **raises** rather than vanishing from the figure. The counts
+  go to `biomedical_area_groups.csv`.
 
-**Biomedical Area is five groups, not 18 areas** (`BIOAREA_GROUP` in `src/default.py`, signed off
-2026-08-02, **Antifungal split out of Antimicrobial 2026-08-07**), over **Activity prediction models
-only**: Antimicrobial 51, ADMET 27, Other 10, Antiviral 7, Antifungal 3. Two things the counting has to get right, both printed on every run:
-- Biomedical Area is **multi-value**, so these are counts of *distinct models* per group, not of area
-  assignments. Grouping absorbs most of the multiplicity.
-- Five models (`eos2zmb`, `eos3f8h`, `eos60mw`, `eos7kpb`, `eos8jx6`) carry areas in two different
-  groups and are **counted in both**, so the bars sum to 98 over 93 models. That is the metadata's own
-  claim, left unresolved rather than silently reassigned. The donut shows the 93 in its hole, so a
-  caption must explain the discrepancy.
-An area with no `BIOAREA_GROUP` entry **raises** rather than vanishing from the figure. Per-area
-membership goes to `biomedical_area_groups.csv`.
+**Publication type** (all 244 models): Peer reviewed 171, Preprint 35, Other 38.
 
-**Biomedical Area / Target Organism colours:** every *named* area and organism consists purely of
-Annotation models (`Any` is where the Representation and Sampling models sit), so named bars take the
-**Annotation hue** — no separate palette — and `Any` takes **silver**, the reserved catch-all neutral
-(`catchall_colors`). The Biomedical Area strip is one flat full-strength crimson instead, since every
-bar in it is already Annotation / Activity prediction and colour distinguishes nothing within the
-panel. Neither panel carries a key, so the caption must explain the colours.
-
-**Pathogen circles.** One circle per priority pathogen, packed with `circlify`, holding one dot per
-model; dot **area** encodes that model's training-set size on a single global scale, dot colour encodes
-Source Type. A pathogen's circle is only an **enclosure** — its area encodes nothing and tracks model
-count whatever the dots hold. Which models appear is driven by `config/model_training_sizes.csv` (the
-curated model-to-pathogen mapping, rows with too-generic organism assignments removed by hand), **not**
-by the Airtable Target Organism field, so it shows fewer models than the Target Organism bar panel.
+**Technical row:** runtime and image size are box-and-dots per task (Airtable's `-1` sentinel means
+not measured; skipped, never imputed, and the script prints coverage per task). Output dimension is
+decade-binned, area-proportional circles (`output_dimension_bins.csv`). The runtime title is
+shortened to "Runtime (s)" to fit: **the caption must state that runtime is for a batch of 100
+molecules.**
 
 **Upstream mis-annotation — FIXED 2026-08-06.** `eos93h2` (`image-mol-gpcr`) was recorded in Airtable as
 Representation / Featurization with Target Organism = *Homo sapiens*, when it is really a GPCR activity
@@ -449,49 +426,12 @@ nothing is currently circular. But **evaluating `eos3f8h` against EU OpenScreen 
 scoring it on its own training data** — its reported mean AUROC of 0.94 is 5-fold cross-validation on
 that set, not external validation. Keep it out of any EU-OpenScreen-based benchmark.
 
-**Technical box row.** Three **horizontal** panels per Task on a log x axis, sharing one task axis and
-occupying **4/6 of the page width (120 mm) × 30 mm** between them: `runtime_100`, `image_size` and
-`output_dimension`. Only the leftmost draws the task tick labels, so the other two **cannot be placed
-on their own**; `runtime_100` is wider by exactly its 14.2 mm label column so all three metric axes
-come out the same ~28 mm length. Per-task quartiles go to `technical_metrics_summary.csv`.
-
-**`n` is not in the tick labels** — coverage differs per metric (runtime 131/59/13, the other two
-133/60/25), so a shared label set cannot carry it. **A caption must state that the runtime box for
-Sampling rests on 13 of 25 models.**
-
-**`output_dimension` is decade-binned circles, not a box.** The column is heavily tied (68 of 131
-Annotation models output a single value; 100 of them fall in the 1-9 bin, which is the circle the
-panel draws), so a swarm just overplots. One circle per (task, decade),
-area ∝ model count, placed at the bin's geometric centre so it reads as an interval rather than as an
-exact value. No size key fits at 34 mm — exact counts are in `output_dimension_bins.csv`. It is a
-drop-in replacement for the box version: same axis, footprint and orientation.
-
 **Box style (repo-wide).** Distribution boxes are **unfilled**, outlined in the category colour at
 0.5 pt — the house line weight — with the median in the same colour drawn heavier. matplotlib's
 boxplot default is 1.0 pt, twice stylia's `lines.linewidth`, which made every box the heaviest mark in
 its panel and buried the swarm underneath. Pass `face=` only where the box has marks drawn inside it
 or no swarm at all; on a filled box the median reverts to `INK` so it survives an opaque body.
 **Scripts 02, 03 and 05 need a re-run to pick this up.**
-
-**Three donuts, one family** (`DonutPlot`, about 20 mm wide each): ring, total in the hole, key
-beneath with names and counts. Labels cannot go around the ring at this width, and the legend is also
-the only way a very thin wedge gets named. **Legend rows carry the count but not the share.** Each
-ring is placed at a fixed position and size (`DONUT_RING_MM = 18.5`), so the three align whatever
-their legend length (2026-12-01).
-
-- `license_class_donut` — Permissive 133, Copyleft 68, Not recorded 30, Non-commercial 13, in greys,
-  darker for more open terms and lightest for Not recorded (2026-12-01; red, amber and lime are left
-  to the Tasks). Four **reuse classes, not the twelve licences**: several licences cover too few models for
-  a visible wedge, so per-licence detail stays in `license_grouped_counts.csv` (and the ungrouped
-  `license_counts.csv` beside it, which keeps the `-or-later` / `-only` distinction the grouped file
-  collapses). A licence with no `LICENSE_CLASS` entry **raises** (added 2026-08-14) rather than
-  being dropped from the donut — the same guard the Biomedical Area grouping has.
-- `docker_architecture` — **AMD only 46 (pale purple), AMD + ARM 198 (muted purple)**, ordered
-  base-capability first.
-- `biomedical_area_donut` — the alternative to the bar strip, on the same five groups, in **five
-  orange tones without textures** (2026-12-01), darkest for the largest group. **The hole reads 95
-  while the legend rows add to 98** — models carry areas in two groups. That is real; a caption should
-  say so.
 
 **Runtime batch size: 100 molecules** (`RUNTIME_BATCH` in `src/default.py`; the five
 `Computational Performance` columns are 1/10/100/1,000/10,000 molecules). A `-1` in those columns means
@@ -502,23 +442,11 @@ molecules the median runtime is no higher than at 1 molecule (CP3/CP1 ratio 0.86
 and representation models the number is container startup, **not throughput — do not divide it by
 100**. What it buys is the Sampling box: median **481 s** against 34 s (Annotation) and 29 s
 (Representation), i.e. generative models are ~14× slower. That box rests on 10 of 19 models, so it is
-indicative only; every tick label carries its `n` and the script prints coverage on each run.
+indicative only; the script prints coverage on each run.
 
 The architecture donut is a **snapshot, not a trend** (45% dual-arch among 2021 models vs 77% among
 2026 — the 81% is accumulated stock, not current practice), so a caption needs the metadata snapshot
 date.
-
-**Panel sizes:** `task_subtask` is 60 × 60 mm (`cells=(2,2)`); the waffle and the two box panels are
-45 × 45 mm; the two ten-category fields are 45.75 × 45.75 mm (a quarter of the page width, two side by
-side); the three donuts are 25 mm wide; `pathogen_circles` crops to **63 × 76 mm** — on a
-183 × 170 mm page. The
-`*_by_subtask` stacks are sized as a **pair to a page budget of 52 × 50 mm** (2026-08-05), with
-`Output` (4 bars) above `Source Type` (3 bars). Two properties are solved for and printed on every
-run: the pair's saved pages fill the budget without exceeding it (**51.96 × 49.96 mm**), and both
-panels draw **bars of the same thickness** (3.03 mm, equal to 0.0%) despite holding different numbers
-of them. Re-sizing the pair means editing those two budget numbers only — the footprints, the height
-split and the bar thickness are all solved from them. Only `Source Type` carries the `"Number of models"` axis title, so the unit states its
-quantity once, beneath the block.
 
 **Cutoff:** equal bar thickness costs a raised *layout* dpi (600, not matplotlib's 100). The layout
 grid is one canvas pixel, so at the default dpi the nearest achievable split of the height leaves the
@@ -547,52 +475,16 @@ nested circles with leader-lined labels. **120 × 60 mm** with column widths pro
 10.9 mm in a panel with **44% of the original area**. Tick labels are single-line; counts are in the
 CSV. Dot sizes scale with the footprint (`SIZE_REF_AREA`) — rescale both together.
 
-**Area encoding:** a dot's *area* encodes its model's training-set size
-as `n ** AREA_EXPONENT` with **`AREA_EXPONENT = 0.5`**, i.e. area ∝ √n, set in
-`src/plots_metadata.py`. Sizes span 96 to 5,000,000 compounds, so a linear encoding buries the
-small datasets. The exponent is the one knob: 1.0 is true data volume, →0 is pure model count.
-
-**Why not `1 + ln(n)`** (the earlier choice): every model then contributed at least ~5.5 to its
-pathogen's total regardless of size, so a pathogen's total tracked how *many* models it held
-rather than how much data — *E. coli* (12 models, 2.4M compounds) came out **larger** than
-*P. falciparum* (7 models, 6.0M). A power transform makes a small model contribute small area, so
-count stops inflating groups. At 0.5 the ordering follows data volume (*Pf* 33.6% vs *Ec* 21.5%
-of the training compounds) and the smallest mark stays ~9x above the readable floor. Note the count
-correlation cannot be driven to zero — pathogens with more models genuinely do hold more data
-(r = 0.62 even for strictly linear areas); what the transform removes is count *mechanically*
-inflating size.
-
-**Circle panel enclosures:** the grey circle is an enclosure, sized to whatever radius circlify
-needs plus a constant ring, so its dots fill only 43–75% of it. Under √n it nonetheless orders
-correctly (*Pf* r=77.2 > *Ec* r=62.9; enclosure area correlates 0.945 with data volume, 0.778
-with model count) — but it is still not an exact quantity, so read model count by **counting
-dots**, not from circle size.
-
-**Size legend (circle panel):** decade references (100 / 10,000 / 1,000,000 compounds) drawn as
-*nested* circles sharing a bottom tangent, in a band reserved inside the axis limits below the
-packing. Drawn in **data coordinates**, so they are exactly to scale with the dots by
-construction. Nested rather than in a row because under √n the keys span a 10x radius range and a
-row that wide takes over the panel. The band is reserved *before* labels are placed — adding it
-afterwards rescales the axis and every measured text extent then understates the rendered width.
-
-**Genus labels** use real rendered text extents (`_text_extents`), not a character-count
-estimate, which is what stopped neighbouring labels touching. Placement is: inside the circle if
-it fits, else adjacent to its own rim, else parked in free space with a **leader line**. Forcing
-an over-wide label inside a small circle is deliberately the last resort — it is what previously
-put *Enterobacter* and *Campylobacter* on top of each other.
-
-**Pathogen treemap — which models appear:** driven by `config/model_training_sizes.csv`, *not* by
-the Airtable Target Organism field. That file is the hand-curated model-to-pathogen mapping (one
-row per dot); three models whose organism annotation was too generic to be meaningful (eos2gth,
-eos2xeq, eos74km) were removed from it by hand and so do not appear. **The treemap therefore shows
-fewer models than the Target Organism bar panel**, which still counts every Airtable annotation —
-e.g. *E. coli* is 12 dots here against 13 bars there. Training sizes for the 15 shipped
+**`config/model_training_sizes.csv`** — the hand-curated model-to-pathogen mapping with training-set
+sizes (one row per model). It fed the pathogen circle-treemap, which is no longer part of Figure 1, so
+it currently has no consumer; three models whose organism annotation was too generic to be meaningful (eos2gth,
+eos2xeq, eos74km) were removed from it by hand. Training sizes for the 15 shipped
 ChEMBL/PubChem pathogen models are unique-compound counts over each model's retained endpoints;
 eos3dys is counted per organism over its CoAdd strain files; the rest were curated by hand from
 their publications. Two rows were added on 2026-11-30 (user decision) from the models' own
 documentation: **eos7s53** (mtbaim) = 25,645, its drug-susceptible classifier set (ChEMBL 37); its
 resistant set of 3,749 is left out because the overlap between the two is not published, so this is a
-lower bound. **eos8bpb** (ecoli-permeation-efflux) = 16,237 since 2026-12-03 (user decision): the training set of its activity model, from the MechGate preprint (arXiv 2610.33809, Section 2.7). It was 73,154 from 2026-11-30, taken as the CO-ADD set its percentiles are built on; the preprint gives no such size and trains its other four measures on 45 to 933 molecules, so the number was dropped. The treemap dot now stands for the activity model only.
+lower bound. **eos8bpb** (ecoli-permeation-efflux) = 16,237 since 2026-12-03 (user decision): the training set of its activity model, from the MechGate preprint (arXiv 2610.33809, Section 2.7). It was 73,154 from 2026-11-30, taken as the CO-ADD set its percentiles are built on; the preprint gives no such size and trains its other four measures on 45 to 933 molecules, so the number was dropped.
 
 ### Cumulative models over time (`models_over_time_by_task.csv`)
 
@@ -678,10 +570,10 @@ figure-fraction positions on one `xlim`. Separately-saved panels cannot do this 
 sizes each file's tick-label column to its own content, which is what leaves the two subtask
 stacks in step 01 0.25 mm out of register (see `docs/figure_conventions.md`).
 
-**Size: 90 × 45 mm as saved** (half page width, 2026-12-01), four shades of blue from light to dark.
-The thin tracks are what force hand-placed axes, a measured inter-track gap, two y ticks per track,
-horizontal rather than rotated track labels, x ticks on the bottom track only, and summing away
-any category breakdown. The figure sits near the height at which matplotlib's `tight_layout`
+**Size: about 88 × 30 mm as saved** (Figure 1 g), four shades of blue from light to dark. The thin
+tracks are what force hand-placed axes, a measured inter-track gap, one y tick per track (the top
+value, on the right), horizontal track names on the left, x ticks on the bottom track only, and
+summing away any category breakdown. The figure sits near the height at which matplotlib's `tight_layout`
 refuses to run; the script warns if a future change crosses that line.
 
 **Vertical gridlines only.** The year rules are what the shared axis is for. Horizontal rules
