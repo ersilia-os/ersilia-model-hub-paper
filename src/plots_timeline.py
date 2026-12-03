@@ -49,6 +49,10 @@ from plotting_utils import LEGEND_KW
 #: labels, hand-placed axes) is a consequence of that budget. The script prints the measured
 #: per-track height on every run so the margin stays checkable rather than assumed.
 TIMELINE_CELLS = (1.397, 2.92)  # saves at 90 x 45 mm: 1.2 x the height of the other Figure 1 rows
+#: Figure 1 v2 (2026-12-03): beside the technical row (f) in the bottom row, at that row's height.
+#: Nominal 101.35 x 23.35 mm: left axis line where b and e start, drawing ending at the page edge, with the tracks spanning the same height as the axes of f.
+#: Its track names are on the left, tilted (LABEL_ANGLE_V2); all y ticks are on the right.
+TIMELINE_V2_CELLS = (23.35 / 30, 101.35 / 30)
 
 #: One year tick per year. The 45 mm community panels need ``YearLocator(2)`` because six labels
 #: collide at that width; at 90 mm all of them still fit.
@@ -90,6 +94,20 @@ def _line_handle(color, label):
     return Line2D([], [], color=color, linewidth=1.0, label=label)
 
 
+#: Rotation of the track names in the Figure 1 v2 timeline, in degrees (0 = horizontal).
+LABEL_ANGLE_V2 = 0
+
+#: Length of the y tick marks in the Figure 1 v2 timeline, in points (shorter than the default).
+V2_YTICK_LENGTH_PT = 1.5
+
+
+def _compact_count(value, _pos=None):
+    """Tick label for a count, with thousands as "k" (3,000 -> "3k") to keep the column narrow."""
+    if abs(value) >= 1000:
+        return f"{value / 1000:g}k"
+    return f"{value:,.0f}"
+
+
 class HubTimelinePlot(MultiPanelPlot):
     """Stacked thin tracks sharing one x axis.
 
@@ -107,12 +125,14 @@ class HubTimelinePlot(MultiPanelPlot):
     do it.
     """
 
-    def __init__(self, tracks, xlim, cells=TIMELINE_CELLS, name="hub_timeline"):
+    def __init__(self, tracks, xlim, cells=TIMELINE_CELLS, name="hub_timeline",
+                 v2_style=False):
         # _new_figure builds an nrows x 1 grid of SUBPLOTS, and subplots are exactly what must be
         # avoided here — see _place_axes. Ask it for a 1 x 1 figure purely to get the right canvas
         # size and the bookkeeping (name, cells, fig), then throw the axis away and place the
         # tracks by hand.
         self._new_figure(1, 1, cells, name)
+        self.v2_style = v2_style
         self.is_available = bool(tracks)
         if not self.is_available:
             return
@@ -125,6 +145,10 @@ class HubTimelinePlot(MultiPanelPlot):
 
         for i, (ax, track) in enumerate(zip(self.axes, tracks)):
             self._track(ax, track, xlim, is_last=(i == len(tracks) - 1))
+            if self.v2_style:
+                # v2: y ticks and their numbers on the right of every track; the names stay left.
+                ax.yaxis.tick_right()
+                ax.yaxis.set_label_position("left")
 
         # Without this the y labels sit at different x positions, because each is placed relative
         # to its own tick-label column and "1,000" is wider than "200" — which made the Commits
@@ -132,6 +156,24 @@ class HubTimelinePlot(MultiPanelPlot):
         # the leftmost requirement.
         self.fig.align_ylabels(self.axes)
         self._thin_y_labels()
+        if self.v2_style:
+            self._place_tilted_labels()
+
+    def _place_tilted_labels(self, pad_mm=0.8, angle=LABEL_ANGLE_V2):
+        """Put every track name ``pad_mm`` left of its track, tilted by ``angle`` degrees.
+
+        Used by the Figure 1 v2 timeline, whose y ticks are all on the right. The names are tilted
+        rather than vertical because a vertical "Commits" is longer than a ~4.5 mm track; tilted,
+        neighbouring names run parallel and do not touch.
+        """
+        pad_px = pad_mm / 25.4 * self.fig.dpi
+        for ax in self.axes:
+            left = ax.get_window_extent().x0
+            x = ax.transAxes.inverted().transform((left - pad_px, 0))[0]
+            ax.yaxis.set_label_coords(x, 0.5, transform=ax.transAxes)
+            # The y label rotates about its anchor (rotation_mode="anchor"), so the alignment is
+            # in the unrotated frame: the name's right end sits at the anchor, centred on the track.
+            ax.yaxis.label.set(rotation=angle, ha="right", va="center")
 
     def _place_axes(self, n):
         """Lay the tracks out by hand, with an exact gap between them and no gridspec.
@@ -173,8 +215,15 @@ class HubTimelinePlot(MultiPanelPlot):
             # rules gone they would leave bare unlabelled marks on the spine. The locator still
             # runs first, so the top tick is a round number chosen by MaxNLocator rather than the
             # raw data maximum.
-            ax.set_yticks([visible[0], visible[-1]] if len(visible) > 1 else visible)
-            ax.yaxis.set_major_formatter(mticker.FuncFormatter(lambda v, _pos: f"{v:,.0f}"))
+            if self.v2_style:
+                # v2: only the top value; the zero baseline is obvious for counts, and with every
+                # track's ticks on the right a "0" stacked on the next track's top value.
+                ax.set_yticks(visible[-1:])
+                ax.tick_params(axis="y", length=V2_YTICK_LENGTH_PT)
+            else:
+                ax.set_yticks([visible[0], visible[-1]] if len(visible) > 1 else visible)
+            ax.yaxis.set_major_formatter(mticker.FuncFormatter(
+                _compact_count if self.v2_style else (lambda v, _pos: f"{v:,.0f}")))
 
     # -- one track ----------------------------------------------------------
     def _track(self, ax, track, xlim, is_last):
@@ -255,8 +304,13 @@ class HubTimelinePlot(MultiPanelPlot):
         # single unreadable column ("IssuesCommitsPeopleModels"). Laid flat, each is ~2.1 mm tall
         # and fits, at the cost of ~8 mm of the 90 mm width, which this figure can afford
         # and the vertical budget cannot.
-        ax.yaxis.label.set(rotation=0, ha="right", va="center")
-        ax.yaxis.set_label_coords(_YLABEL_X, 0.5, transform=ax.transAxes)
+        if self.v2_style:
+            # Figure 1 v2 asks for rotated labels; matplotlib places them beside the tick labels
+            # and align_ylabels (in __init__) lines them up.
+            ax.yaxis.label.set(rotation=90, ha="center", va="bottom")
+        else:
+            ax.yaxis.label.set(rotation=0, ha="right", va="center")
+            ax.yaxis.set_label_coords(_YLABEL_X, 0.5, transform=ax.transAxes)
 
         if len(series) > 1:
             # Legend in the caller's order, which is the order that reads as a sentence, not the
@@ -272,10 +326,12 @@ class HubTimelinePlot(MultiPanelPlot):
         return box.height / self.fig.dpi * 25.4
 
 
-def save_timeline_figure(tracks, xlim, output_dir, cells=TIMELINE_CELLS):
+def save_timeline_figure(tracks, xlim, output_dir, cells=TIMELINE_CELLS, variants=None):
     """Render the timeline and write ``figure_cells.json`` for ``output_dir``.
 
     Sole writer of its manifest, so it writes wholesale rather than merging into an existing one.
+    ``variants`` is an optional ``{name: cells}`` dict of extra sizes, each saved under its own name
+    and recorded in the same manifest (e.g. the Figure 1 v2 ``hub_timeline_v2``).
     """
     import json
     import os
@@ -301,8 +357,22 @@ def save_timeline_figure(tracks, xlim, output_dir, cells=TIMELINE_CELLS):
     # shrunk or decorated past what its labels need — so only that one is surfaced.
     overconstrained = any("make Axes height small enough" in m for m in messages)
 
+    manifest = {plot.name: list(plot.cells)}
+    for name, variant_cells in (variants or {}).items():
+        with warnings.catch_warnings(record=True) as caught_variant:
+            warnings.simplefilter("always")
+            variant = HubTimelinePlot(tracks, xlim=xlim, cells=variant_cells, name=name,
+                                      v2_style=name.endswith("_v2"))
+            variant_height_mm = variant.track_height_mm()
+            variant.save(output_dir)
+        manifest[name] = list(variant.cells)
+        print(f"\n[{name}] measured track height {variant_height_mm:.1f} mm"
+              + ("  <-- tight_layout could not fit the labels"
+                 if any("make Axes height small enough" in str(w.message) for w in caught_variant)
+                 else ""))
+
     with open(os.path.join(output_dir, "figure_cells.json"), "w") as f:
-        json.dump({plot.name: list(plot.cells)}, f, indent=2)
+        json.dump(manifest, f, indent=2)
 
     print(f"\n[{plot.name}] {len(tracks)} tracks over "
           f"{xlim[0].date()} to {xlim[1].date()}, one shared x axis")

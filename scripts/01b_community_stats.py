@@ -43,7 +43,7 @@ import pandas as pd
 root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
-from plots_timeline import save_timeline_figure  # noqa: E402
+from plots_timeline import TIMELINE_V2_CELLS, save_timeline_figure  # noqa: E402
 from default import GITHUB_BOT_ACCOUNTS  # noqa: E402
 
 stats_dir = os.path.join(root, "..", "data", "raw", "github_stats")
@@ -261,4 +261,5 @@ with open(os.path.join(outpath, "01b_snapshot.txt"), "w") as f:
             f'The People track counts COMMIT AUTHORS only. "Contributors" in the wider sense '
             f"(issue / PR authors) is roughly three times larger — see the two counts above.\n")
 
-save_timeline_figure(tracks=tracks, xlim=xlim, output_dir=outpath)
+save_timeline_figure(tracks=tracks, xlim=xlim, output_dir=outpath,
+                     variants={"hub_timeline_v2": TIMELINE_V2_CELLS})
