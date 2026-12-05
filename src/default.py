@@ -48,6 +48,14 @@ DRUGBANK_URL = (
     "sars-cov-2-chemspace/refs/heads/main/data/drugbank_smiles.csv"
 )
 
+# Each model's output-column table (name, type, direction, description of every endpoint), read
+# from its GitHub repo at the exact release tag the Airtable snapshot lists.
+RUN_COLUMNS_URL = (
+    "https://raw.githubusercontent.com/ersilia-os/"
+    "{model_id}/{tag}/model/framework/columns/run_columns.csv"
+)
+RUN_COLUMNS_HEADER = ["name", "type", "direction", "description"]
+
 # Public eosvc bucket, read over HTTPS by 00_download_data.py (Section 1). Each companion repo's
 # published data lives under {EOSVC_PUBLIC_URL}/{repo}/{path-within-repo}.
 EOSVC_PUBLIC_URL = "https://eosvc-public.s3.amazonaws.com"
@@ -113,76 +121,46 @@ CONTRIBUTOR_ALIASES = {
 SUBTASK_DISPLAY = {
     "Property calculation or prediction": "Property prediction",
 }
-BIOAREA_DISPLAY = {
-    "Antimicrobial resistance": "AMR",
-    "Diarrheal diseases": "Diarrhoea",
-}
 
-# The Annotation subtask the grouped Biomedical Area panel is built from. Restricting to it is what
+# The Annotation subtask the grouped Biomedical Area donut is built from. Restricting to it is what
 # keeps the "Other" bucket honest: `Any` (no disease area) is 22 of the 40 "Property calculation or
 # prediction" models but only 6 of the 93 Activity prediction ones, because generic property
 # predictors (logP, solubility) have no area to declare.
 ACTIVITY_SUBTASK = "Activity prediction"
 
-# Biomedical Area -> one of five groups, for the compact grouped panel. Signed off 2026-08-02,
-# revised 2026-08-07 when the fungal areas were split out of Antimicrobial (see below), extended
-# 2026-08-14 with `Leishmaniasis`.
+# Biomedical Area -> one of three groups for the Figure 1 donut: Antibacterial (the bacterial
+# diseases), ADMET, and Other (parasites, viruses, fungi, other diseases, and `Any`, i.e. no area
+# declared). Every raw Airtable value must appear here: the counting step raises on an unmapped value
+# rather than dropping it, so a new area added upstream fails loudly instead of vanishing.
 #
-# Every raw Airtable value must appear here: the counting step raises on an unmapped value rather than
-# dropping it, so a new area added upstream fails loudly instead of vanishing from the figure. That
-# guard is what caught `Fungal infections` arriving with eos3f8h on the 2026-08-07 snapshot, and
-# `Leishmaniasis` arriving on eos60mw in the 2026-08-14 manual revision.
-#
-# Membership was checked against each model's Target Organism, not inferred from the area name:
+# Bacterial membership was checked against each model's Target Organism, not inferred from the name:
 #   Peptic ulcer disease  -> eos9eyo, Helicobacter pylori (bacterial, not the NSAID aetiology)
 #   Diarrheal diseases    -> all Campylobacter / E. coli, i.e. Gram-negative bacteria
-#
-# ANTIFUNGAL IS ITS OWN GROUP (2026-08-07). Candidiasis and Mycetoma previously sat inside
-# Antimicrobial; `Fungal infections` (eos3f8h) made the fungal set large enough to name explicitly,
-# so all three moved out together. Organisms behind it: Candida albicans (eos3f8h, eos8jx6) and
-# Madurella mycetomatis (eos4f95). It is the smallest group (3 models) and is NOT the catch-all —
-# that is still `Other` (10 models).
-#
-# THREE DELIBERATE STRETCHES, kept because Ersilia's own naming already treats them this way (the
-# S. mansoni model's slug is literally `antimicrobial-activity-smansoni`):
-#   Malaria         -> Plasmodium falciparum is a PROTOZOAN, inside "antimicrobial" only on the broad
-#                      clinical definition.
-#   Leishmaniasis   -> Leishmania major is likewise a PROTOZOAN (added 2026-08-14 with the manual
-#                      metadata revision, which gave eos60mw/cidalsdb a second area alongside
-#                      COVID-19). Grouped with Malaria for exactly the same reason, so the two
-#                      protozoal diseases are never split across groups.
-#   Schistosomiasis -> Schistosoma mansoni is a multicellular HELMINTH, not a microorganism at all.
-# With the fungal split, a caption saying "antimicrobial" now covers antibacterial, antiprotozoal and
-# antihelminthic activity — NOT antifungal, which is reported separately. Rename the group to
-# "Anti-infective" if that still overclaims for a given venue.
-#
-# `Any` (no area declared) goes to Other rather than being dropped, so the five groups account for
-# every Activity prediction model. At this subtask it is only 6 models, so Other stays a genuine
-# residual (10 models) instead of the catch-all it would be across all of Annotation.
 BIOAREA_GROUP = {
+    "Antimicrobial resistance": "Antibacterial",
+    "Tuberculosis": "Antibacterial",
+    "Pneumonia": "Antibacterial",
+    "Diarrheal diseases": "Antibacterial",
+    "Gonorrhea": "Antibacterial",
+    "Peptic ulcer disease": "Antibacterial",
     "ADMET": "ADMET",
-    "Antimicrobial resistance": "Antimicrobial",
-    "Tuberculosis": "Antimicrobial",
-    "Malaria": "Antimicrobial",
-    "Leishmaniasis": "Antimicrobial",
-    "Pneumonia": "Antimicrobial",
-    "Diarrheal diseases": "Antimicrobial",
-    "Gonorrhea": "Antimicrobial",
-    "Schistosomiasis": "Antimicrobial",
-    "Peptic ulcer disease": "Antimicrobial",
-    "Candidiasis": "Antifungal",
-    "Mycetoma": "Antifungal",
-    "Fungal infections": "Antifungal",
-    "COVID-19": "Antiviral",
-    "AIDS": "Antiviral",
-    "Hepatitis B": "Antiviral",
+    "Malaria": "Other",
+    "Leishmaniasis": "Other",
+    "Schistosomiasis": "Other",
+    "Candidiasis": "Other",
+    "Mycetoma": "Other",
+    "Fungal infections": "Other",
+    "COVID-19": "Other",
+    "AIDS": "Other",
+    "Hepatitis B": "Other",
     "Cancer": "Other",
     "Alzheimer": "Other",
     "Any": "Other",
 }
 
-#: Catch-all group, pinned last in the panel however large it gets.
-BIOAREA_GROUP_OTHER = "Other"
+#: Group order in the donut, and the priority used when a model's areas fall in more than one group:
+#: it is counted once, in the first of its groups here, so the counts add up to the number of models.
+BIOAREA_GROUP_PRIORITY = ["Antibacterial", "ADMET", "Other"]
 
 ERSILIA_MODEL_IDS = {
     "abaumannii":"eos21dr",
@@ -293,6 +271,13 @@ COADD_HITSET_ENDPOINT = "inhib_50"
 # (SMILES); output columns are model-specific.
 ISAURA_PREDS_SUBDIR = "isaura_preds_ref_library"
 
+# Endpoint-correlation analysis. Each endpoint of the numeric Annotation and Projection models is
+# cached as one .npy file (reference-library order) under data/processed/<subdir>/. Only
+# endpoints whose run_columns `type` is one of ENDPOINT_NUMERIC_TYPES are used; text endpoints
+# have no numerical correlation.
+ISAURA_ENDPOINT_CACHE_SUBDIR = "isaura_endpoint_cache"
+ENDPOINT_NUMERIC_TYPES = ("float", "integer")
+
 # Rows read per chunk when filtering the large prediction files (one is 15.9 GB / 619 columns).
 CORR_CHUNK_SIZE = 200_000
 
@@ -334,9 +319,27 @@ PROJECTION_METHODS = ["pca", "umap", "tsne", "tmap"]
 # EXTRA_ISAURA_MODELS below.
 PHYSCHEM_MODEL_ID = "eos4djh"
 
+# The other six Ready Projection models of the 2026-11-30 snapshot (Task=Representation, so
+# 00_download_data.py would otherwise skip them). Together with PROJECTION_MODEL_ID they are all
+# seven Projection models; the endpoint-correlation analysis uses their output columns. Listed
+# explicitly, not derived from the snapshot: re-check this list whenever AIRTABLE_SNAPSHOT_DATE
+# is moved.
+OTHER_PROJECTION_MODEL_IDS = [
+    "eos19dk",
+    "eos26a4",
+    "eos2db3",
+    "eos45di",
+    "eos8ub5",
+    "eos9gg2",
+]
+
 # Non-Annotation models whose Isaura predictions the pipeline also needs. 00_download_data.py
 # fetches them together with the Ready Annotation models, version taken from the snapshot.
-EXTRA_ISAURA_MODELS = [PHYSCHEM_MODEL_ID, PROJECTION_MODEL_ID]
+EXTRA_ISAURA_MODELS = [
+    PHYSCHEM_MODEL_ID,
+    PROJECTION_MODEL_ID,
+    *OTHER_PROJECTION_MODEL_IDS,
+]
 
 # Grid resolution (bins x bins) each projection is reduced to before plotting — a display
 # resolution, not a data filter. 60 keeps a 15-pathogen small-multiples panel (~30x30 mm each)
@@ -663,3 +666,32 @@ TRAINING_DATA_SUBDIR = "training_data_annotation"
 # model, i.e. ~1.5 h per model for the whole library. Same size the earlier eosquality run used. The
 # sample is IDENTICAL for every model (drawn once with RANDOM_SEED) so groups are directly comparable.
 EQ_TRAINING_QUERY_N = 10_000
+
+
+# ---------------------------------------------------------------------------
+# Step 15b — E. coli endpoint map (PCoA of the top-1000 overlap between endpoints)
+# ---------------------------------------------------------------------------
+# Grey lines join two endpoints that share more than this many of their top ACTIVITY_BINARIZE_TOP_N
+# compounds. Two random sets of 1,000 out of 1,355,109 share about 0.7 by chance, so this is far above
+# chance (user-directed, 2026-12-02; earlier thresholds were 10, 100 and 300).
+ECOLI_MAP_EDGE_MIN = 250
+# Two tiers (user-directed): a light grey line above ECOLI_MAP_EDGE_MIN and a darker, slightly heavier one
+# above ECOLI_MAP_EDGE_STRONG_MIN. (A third, faint tier above 150 was drawn until 2026-12-02.)
+ECOLI_MAP_EDGE_STRONG_MIN = 500
+# The lines are gentle arcs, as if drawn by hand: each bows to a random side by a random fraction of its
+# length in this range (drawn with RANDOM_SEED, so the figure is reproducible).
+ECOLI_MAP_EDGE_BOW = (0.06, 0.22)
+
+# Dot area (points**2) grows with log10(training set size)**ECOLI_MAP_AREA_POWER between
+# 10**ECOLI_MAP_LOG_MIN and 10**ECOLI_MAP_LOG_MAX compounds (the data span 814 to 1,981,993). The
+# power is above 1 so small training sets read clearly smaller; the size key shows the decades.
+ECOLI_MAP_AREA_MIN = 38.0
+ECOLI_MAP_AREA_MAX = 1000.0
+ECOLI_MAP_LOG_MIN = 2.0
+ECOLI_MAP_LOG_MAX = 6.3
+ECOLI_MAP_AREA_POWER = 2.0
+ECOLI_MAP_SIZE_KEY = (100, 1_000_000)
+# The map panel is 45 x 45 mm. Dot diameters, ring widths and gaps are the ones drawn for a 96 mm map
+# (the first version of this figure) times this factor, so the 25 dots keep their relative sizes but
+# fit the smaller axes.
+ECOLI_MAP_DOT_SCALE = 0.5

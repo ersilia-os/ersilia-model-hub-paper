@@ -17,6 +17,13 @@ Access rules for [eosvc](https://github.com/ersilia-os/eosvc) are defined in `ac
 
 Make sure you have all requirements installed in a conda environment, the latest code pulled from Git and the data and outputs syced from S3 with `eosvc`. For further details see the [eosvc repository](https://github.com/ersilia-os/eosvc).
 
+**Set up the environment (Python 3.11):**
+```bash
+conda create -n ersiliapaper python=3.11 -y
+conda activate ersiliapaper
+pip install -r requirements.txt
+```
+
 **Download data:**
 ```bash
 eosvc download --path data/
