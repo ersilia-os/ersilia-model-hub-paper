@@ -1,6 +1,6 @@
 """Download and stage all input data needed for the analysis pipeline.
 
-Run this script once before any other analysis script. It runs seven stages in order:
+Run this script once before any other analysis script. It runs eight stages in order:
 
 1. Companion repos — published data of companion repos, downloaded from their storage in the
    public ``eosvc-public`` S3 bucket (sibling clones are never read). See ``COMPANION_SOURCES``.
@@ -17,6 +17,9 @@ Run this script once before any other analysis script. It runs seven stages in o
    ``EXTRA_ISAURA_MODELS`` (physicochemical descriptors and the Projection models). The
    major version of every model comes from the snapshot.
 7. Validation — reports Isaura models whose file is missing or does not cover the whole library.
+8. eosquality artifacts — the pre-fitted eosquality models (``<eos_id>_<vN>_domain.zip``) of the
+   public eosquality store, for step 16. Needs eosquality >= 0.4.0 (``catalog()`` / ``fetch()``),
+   i.e. the ``eosquality`` conda env; skipped with a message where it is not installed.
 
 Every stage is skip-if-exists: to re-stage a file after an upstream update, delete the local copy
 and re-run. This repo's own eosvc storage is not used here; pull or push it with the ``eosvc`` CLI.
@@ -26,7 +29,9 @@ the ``00_download_data.py`` section of ``scripts/README.md``.
 Usage
 -----
     python 00_download_data.py                 # all stages
-    python 00_download_data.py --skip-isaura   # stages 1-5 only (much faster)
+    python 00_download_data.py --skip-isaura   # skip stages 6-7 (much faster)
+    python 00_download_data.py --only eos2b6f eos8bpb   # stage 6-7 for just these models, then exit
+    python 00_download_data.py --eosquality-only        # stage 8 only (in the eosquality env)
 
 Outputs
 -------
@@ -41,6 +46,7 @@ Outputs
     data/raw/github_stats/                 GitHub activity of public repos, with snapshot.json
     config/airtable_metadata_{YYYYMMDD}.csv   (committed to git)
     data/processed/isaura_preds_ref_library/{model_id}_{vMajor}.csv
+    data/raw/eosquality_artifacts/{model_id}_{vN}_domain.zip
 """
 
 import argparse
@@ -68,6 +74,7 @@ from default import (
     AIRTABLE_VIEW_ID,
     DRUGBANK_URL,
     EOSVC_PUBLIC_URL,
+    EQ_ARTIFACTS_SUBDIR,
     EXTRA_ISAURA_MODELS,
     ISAURA_PREDS_SUBDIR,
     REFERENCE_LIBRARY_URL,
@@ -75,7 +82,11 @@ from default import (
     RUN_COLUMNS_URL,
 )
 from github_stats import collect_github_stats
-from isaura_utils import download_from_isaura
+
+try:  # the isaura env has no eosquality and the eosquality env has no isaura: each stage needs only its own
+    from isaura_utils import download_from_isaura
+except ImportError:
+    download_from_isaura = None
 
 repo_root = os.path.abspath(os.path.join(root, ".."))
 config_dir = os.path.join(repo_root, "config")
@@ -134,6 +145,21 @@ chembl_curation_dir = os.path.join(raw_dir, "chembl_curation")
 # E. coli endpoint, read by step 15b) is curated by hand and committed. Its training sizes came from
 # a per-column model table (16_model_table_by_column.tsv) that is not in any companion repo yet, so
 # they cannot be regenerated. Route it through this section once that table is published.
+
+# NOTE: config/atlas_molecules.csv (214 example molecules for the endpoints atlas, step 18) is committed, not
+# downloaded: it was built by tools/select_atlas_molecules.py from the ChEMBL REST API (ChEMBL_37, release
+# 2026-05-01) and the library keys, with seed 42. Re-run that tool to refresh it against a newer ChEMBL.
+
+# NOTE: data/raw/endpoints_correlations.csv (157 MB, 105,570 endpoint pairs, 460 endpoints, 116
+# columns: pearson/spearman/overlap/AUROC...) has no automated source yet. It was copied MANUALLY
+# (user-directed, 2026-11-30) from the user's Desktop/all.csv, unedited. No longer read (superseded by
+# the file below). Too large for git: eosvc-tracked like the rest of data/raw.
+
+# NOTE: data/raw/endpoint_pairs_slim.csv.gz (34 MB; 2,329,561 pairs of 2,159 Model Hub endpoints, 129
+# Annotation and 7 Projection models) has no automated source yet. The full matrix (46 statistics per
+# pair, 1.1 GB, received 2026-12-01 as ~/Downloads/endpoint_pairs_all.csv.gz, unedited) is reduced to
+# the columns step 17 reads by `tools/slim_endpoint_pairs.py`; nothing is filtered. Too large for git:
+# eosvc-tracked like the rest of data/raw. It supersedes data/raw/endpoints_correlations.csv (460 endpoints).
 COMPANION_SOURCES = [
     {
         "description": "EU OpenScreen — merged",
@@ -548,6 +574,8 @@ def isaura_models(meta: pd.DataFrame) -> list[tuple[str, str | None]]:
 
 def stage_isaura(models: list[tuple[str, str | None]]) -> None:
     """Stage 6: fetch reference-library predictions for each model not already on disk."""
+    if download_from_isaura is None:
+        sys.exit("isaura is not installed in this environment: run the Isaura stage in the paper env.")
     print(f"\nIsaura predictions for the reference library ({len(models)} models)")
     for model_id, version in models:
         if version is None:
@@ -601,6 +629,47 @@ def validate(models: list[tuple[str, str | None]]) -> None:
 
 
 # =============================================================================
+# Stage 8 — eosquality artifacts
+# =============================================================================
+
+
+def stage_eosquality_artifacts() -> None:
+    """Stage 8: fetch every pre-fitted eosquality model of the public store into data/raw/.
+
+    One ``<eos_id>_<vN>_domain.zip`` per Ersilia model (reference and training modalities, fitted on the
+    Ersilia reference library v0). Uses ``eosquality.catalog()`` / ``eosquality.fetch()``, so it needs an
+    eosquality that has them (main from commit f320de6, after the 0.4.0 release). A file already present
+    with the stored size is kept; a file of the same name but another size (e.g. one fitted by an older
+    eosquality, which the current one refuses to read) is replaced. Used by step 16. The zips embed the
+    training molecules.
+    """
+    try:
+        import eosquality
+    except ImportError:
+        eosquality = None
+    if eosquality is None or not hasattr(eosquality, "catalog"):
+        print(
+            "\n[SKIP] eosquality >= 0.4.0 is not installed here: run `00_download_data.py --eosquality-only` "
+            "in the eosquality env to fetch the pre-fitted artifacts (step 16)."
+        )
+        return
+
+    out_dir = os.path.join(raw_dir, EQ_ARTIFACTS_SUBDIR)
+    os.makedirs(out_dir, exist_ok=True)
+    store = eosquality.catalog()
+    versions = ", ".join(sorted(set(store["eosquality_version"].dropna())))
+    print(f"\nPre-fitted eosquality models: {len(store)} in the store (fitted with eosquality {versions})")
+    for row in store.itertuples():
+        name = f"{row.eos_id}_{row.version}_domain.zip"
+        path = os.path.join(out_dir, name)
+        stale = os.path.exists(path) and os.path.getsize(path) != row.size
+        if os.path.exists(path) and not stale:
+            continue
+        print(f"  {'replacing' if stale else 'fetching'}: {name} ({row.size / 1e6:.0f} MB)", flush=True)
+        eosquality.fetch(row.eos_id, out_dir, version=row.version, force=stale)
+
+
+# =============================================================================
 # Main
 # =============================================================================
 
@@ -612,7 +681,37 @@ def main() -> None:
         action="store_true",
         help="Skip the Isaura predictions and their validation (much faster).",
     )
+    parser.add_argument(
+        "--only",
+        nargs="+",
+        metavar="MODEL",
+        default=None,
+        help="Fetch only these models from Isaura (major version from the snapshot), then exit. "
+        "The reference library must already be staged.",
+    )
+    parser.add_argument(
+        "--eosquality-only",
+        action="store_true",
+        help="Fetch only the pre-fitted eosquality artifacts (stage 8, eosquality env), then exit.",
+    )
     args = parser.parse_args()
+
+    if args.eosquality_only:
+        stage_eosquality_artifacts()
+        return
+    if args.only:
+        if not os.path.exists(reference_library_path):
+            sys.exit(f"Reference library not staged yet: {reference_library_path}. Run without --only first.")
+        meta = load_airtable_metadata(verbose=False)
+        models = []
+        for model_id in args.only:
+            try:
+                models.append((model_id, prediction_version(model_id, meta)))
+            except ValueError:
+                models.append((model_id, None))
+        stage_isaura(models)
+        validate(models)
+        return
 
     stage_companion_repos()
     stage_github()
@@ -622,9 +721,10 @@ def main() -> None:
     stage_github_stats()
     if args.skip_isaura:
         print("\n[--skip-isaura] Isaura predictions and validation skipped.")
-        return
-    stage_isaura(models)
-    validate(models)
+    else:
+        stage_isaura(models)
+        validate(models)
+    stage_eosquality_artifacts()
 
 
 if __name__ == "__main__":

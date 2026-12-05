@@ -661,12 +661,22 @@ OVERLAP_BLANK_DIAGONAL = True
 # endpoints have no file and why.
 TRAINING_DATA_SUBDIR = "training_data_annotation"
 
+# Pre-trained eosquality artifacts (`<eos_id>_<vN>_domain.zip`) staged under data/raw/ by 00_download_data.py
+# from the eosquality eosvc. Fitted with eosquality 0.3.2 on the Ersilia reference library v0.
+EQ_ARTIFACTS_SUBDIR = "eosquality_artifacts"
+EQ_ARTIFACTS_VERSION = "0.4.0"
+
+# Models whose pathogen columns were all trained on ONE compound library (user-directed, 2026-12-01): EU OpenScreen
+# (eos3f8h, ~100,000 compounds screened against every pathogen) and CO-ADD (eos3dys). Their per-pathogen groups
+# have near-identical similarity to training (E. coli / K. pneumoniae / P. aeruginosa of eos3f8h share one
+# identical training set), so the step-16 dumbbell shows ONE pooled row per model instead of one per pathogen.
+EQ_POOLED_MODELS = ("eos3f8h", "eos3dys")
+
 # Size of the seeded random sample of the reference library that is scored against each training set.
 # A sample, not the full 1,355,109 molecules: `eosquality run` costs ~4 s per 1,000 molecules per
 # model, i.e. ~1.5 h per model for the whole library. Same size the earlier eosquality run used. The
 # sample is IDENTICAL for every model (drawn once with RANDOM_SEED) so groups are directly comparable.
 EQ_TRAINING_QUERY_N = 10_000
-
 
 # ---------------------------------------------------------------------------
 # Step 15b — E. coli endpoint map (PCoA of the top-1000 overlap between endpoints)
@@ -695,3 +705,142 @@ ECOLI_MAP_SIZE_KEY = (100, 1_000_000)
 # (the first version of this figure) times this factor, so the 25 dots keep their relative sizes but
 # fit the smaller axes.
 ECOLI_MAP_DOT_SCALE = 0.5
+
+# ---------------------------------------------------------------------------
+# Step 17 — endpoints atlas (layout of every endpoint on a square grid)
+# ---------------------------------------------------------------------------
+# Pairwise endpoint statistics over the reference library for 2,159 Model Hub endpoints, received
+# 2026-12-01 and slimmed by tools/slim_endpoint_pairs.py (no automated source yet; see the NOTE in
+# 00_download_data.py). The earlier file, endpoints_correlations.csv (460 endpoints), is no longer read.
+ATLAS_CORRELATIONS_FILE = "endpoint_pairs_slim.csv.gz"
+
+# Endpoint affinities compared in step 17 (how strongly two endpoints agree across the reference
+# library). "spearman" = |Spearman| (global rank agreement); "tail_k<K>" = symmetrised log enrichment
+# of the top-K compounds of one endpoint inside the top-K of the other (see
+# eval_atlas_layout.load_tail_affinity). K = 1,000 / 10,000 / 100,000 of 1,355,109 compounds.
+ATLAS_AFFINITIES = ("spearman", "tail_k10000")  # the slim file holds only these two
+
+# The affinity the atlas is built on (user sign-off 2026-11-30: top-tail enrichment, k = 10,000).
+ATLAS_PRIMARY_AFFINITY = "tail_k10000"
+
+# Arrangements: "free" = embedding snapped to the grid, categories ignored; "territories" =
+# contiguous country / province blobs (capacity-constrained assignment). A layout is named
+# "<affinity>_<arrangement>". Written: territories for every affinity, free for the primary one
+# and for spearman (the reference).
+ATLAS_FREE_AFFINITIES = ("spearman", "tail_k10000")
+
+# Diagnostics: |rho| lift is reported at grid distances 1..ATLAS_DECAY_MAX_DIST.
+ATLAS_DECAY_MAX_DIST = 8
+
+# Curated endpoint -> country / province mapping (model-level rows, endpoint-level overrides).
+ATLAS_CATEGORIES_FILE = "atlas_categories.csv"
+
+# Country whose endpoints are kept in the categories table but left off the atlas (currently the
+# antivirals and chemical-space projections, user decisions 2026-11-30).
+ATLAS_EXCLUDED_COUNTRY = "Excluded"
+
+# Tiles (user decisions 2026-12-01). Every endpoint column on the atlas has a tier 1, 2 or 3 in
+# config/atlas_tiers.csv (Ersilia consensus and derived columns are tier 3, individual Ersilia models
+# and peer-reviewed pathogen models tier 1) and a weight per tier. Columns that agree across the library
+# are clustered into one tile (average linkage, mean top-10,000 affinity inside a cluster at least
+# ATLAS_REDUNDANCY_AFFINITY); a column's weight is its tier weight divided by its cluster size, and a tile's
+# area on the map is proportional to the summed weight. See src/atlas_tiles.py.
+ATLAS_TIERS_FILE = "atlas_tiers.csv"
+ATLAS_TIER_WEIGHTS = {1: 4, 2: 2, 3: 1}
+ATLAS_REDUNDANCY_AFFINITY = 0.7
+# Scaffold of the territory layout: the grid side is the smallest square that holds the summed tile weight
+# plus the Chemical space cells, and the tiles' cell counts are scaled up to fill it exactly (a tile is at
+# least one cell), so the map covers the whole square with no sea (user decision 2026-12-01).
+
+# ---------------------------------------------------------------------------
+# Step 18 — example molecules drawn on the endpoints atlas
+# ---------------------------------------------------------------------------
+# Curated example molecules (ChEMBL approved drugs found in the reference library), built by
+# tools/select_atlas_molecules.py; committed because it is small and has no automated source.
+ATLAS_MOLECULES_FILE = "atlas_molecules.csv"
+
+# Layout whose cell positions the molecule maps are drawn on.
+ATLAS_MOLECULE_LAYOUT = "tail_k10000_territories"
+
+# Endpoint kinds left off the atlas for now (PCA components have no per-molecule values yet; user
+# decision 2026-11-30). They stay in the categories table, like the Excluded country.
+ATLAS_EXCLUDED_KINDS = ("pca",)
+
+# Smoothing scales (in grid cells) for the molecule-map distinguishability check; 0 = no smoothing
+# (layout-independent reference).
+ATLAS_CONTRAST_SIGMAS = (0.0, 1.0, 2.0)
+
+# Step 19 — terrain: Gaussian smoothing scale (in grid cells) turning endpoint values into a landscape.
+ATLAS_TERRAIN_SIGMA = 0.9  # only for ATLAS_TERRAIN_METHOD = "average"
+
+# How endpoint values become a landscape. "average" = Gaussian-weighted mean, which flattens
+# isolated extremes: only 60% of endpoints at or above the 90th percentile are drawn in strong
+# colours (stretched value >= 0.85, tested on 80 molecules). "soft" = soft maximum of the hills and
+# pits: 78% (a hard maximum gives 98% but leaves angular ridges), and stays smooth.
+ATLAS_TERRAIN_METHOD = "average"
+
+# How endpoint values become a landscape. "average" = Gaussian-weighted mean (flattens isolated
+# extremes: only 60% of endpoints at or above the 90th percentile are drawn in strong colours);
+# "soft" = soft maximum of the hills and pits (98% hard maximum, 71-78% soft; see
+# eval of 2026-11-30), which keeps high percentiles strong while staying smooth.
+ATLAS_TERRAIN_METHOD = "soft"
+# Pixels per grid cell of the fine raster the map geography and the terrain are drawn on (step 19).
+ATLAS_GEO_RES = 40
+ATLAS_TERRAIN_SOFT_SIGMA = 1.4  # cells; 0.8 for the 15x15 cell atlas; 1.4 chosen on 2026-12-01 by eye (0.8 gave one spot per small tile, 2.0 blurred the detail)
+ATLAS_TERRAIN_SOFT_P = 3
+
+# Step 17/18/19 — the "Chemical space" country: one more country of the square map, made of
+# ATLAS_CHEM_AREA_CELLS grid cells anchored at ATLAS_CHEM_ANCHOR (a fraction of the grid, (0.5, 0.5) = the
+# middle, so it borders many countries) and shaped by the same layout machinery as every other country.
+# Its cells are the lattice of a self-organizing map trained on the 2D projections of several Hub
+# projection models together (ATLAS_CHEM_MODELS below): every 2D projection is one block, centred and scaled
+# to unit spread so each counts equally (user decision 2026-12-01: more than UMAP, equal weighting), and a
+# compound is the blocks joined. A molecule's value in a cell is the share of the library farther from the
+# cell's weight than the molecule (src/atlas_som.py). The cell count is a layout choice (about 10 x 10).
+ATLAS_CHEM_COUNTRY = "Chemical space"
+# The country takes ATLAS_CHEM_AREA_CELLS grid cells of the map (shared equally by the provinces below), and
+# each province is a SOM lattice of ATLAS_CHEM_LATTICE x ATLAS_CHEM_LATTICE cells drawn inside its area, so
+# Chemical space cells are smaller than endpoint cells (user decision 2026-12-01: 64 cells per province, "they can
+# be smaller"; a 5 x 5 lattice, 25 cells per province, looked too simple and its molecules shared only 19 to 24
+# cells; at 8 x 8 they use 38 to 49 of 64). Hills in Chemical space are narrower (ATLAS_CHEM_SIGMA, in grid cells).
+ATLAS_CHEM_AREA_CELLS = 100
+ATLAS_CHEM_LATTICE = 8
+ATLAS_CHEM_SIGMA = 0.8
+# Projection models whose reference-library outputs train the SOM: model id -> {"blocks": {block name:
+# (x column, y column)}}. Their files are staged by 00_download_data.py (all four are in EXTRA_ISAURA_MODELS)
+# as ISAURA_PREDS_SUBDIR/{model}_{vMajor}.csv, the major version taken from the Airtable snapshot (2026-12-05:
+# eos1klk v3, eos26a4 v2, eos45di v3, eos19dk v1; the atlas was first built on v1 of all four, same column
+# names). All are Task = Representation, Subtask = Projection in the Hub (Airtable snapshot 2026-11-09):
+#   eos1klk  lazychemvis-reference-library  PCA/UMAP/t-SNE/TMAP against the Ersilia reference library (1.3M)
+#   eos26a4  lazychemvis-coconut            the same four against COCONUT natural products (~715k)
+#   eos45di  lazychemvis-enamine-hl         the same four against the Enamine Hit Locator (~416k)
+#   eos19dk  molcompass                     MolCompass, a parametric t-SNE trained on ChEMBL (1.56M)
+# Their UMAP/t-SNE are fitted surrogates and their TMAP is the nearest reference molecule's position
+# (Hub descriptions), so coordinates mean something only relative to each model's own reference.
+_LAZYCHEMVIS_BLOCKS = {m: (f"{m}_x", f"{m}_y") for m in ("pca", "umap", "tsne", "tmap")}
+ATLAS_CHEM_MODELS = {
+    "eos1klk": {"blocks": _LAZYCHEMVIS_BLOCKS},
+    "eos26a4": {"blocks": _LAZYCHEMVIS_BLOCKS},
+    "eos45di": {"blocks": _LAZYCHEMVIS_BLOCKS},
+    "eos19dk": {"blocks": {"molcompass": ("x", "y")}},
+}
+# Chemical space has one province per reference space (user decision 2026-12-01), each a SOM trained on the 2D
+# projections of one model: (province, model id). Equal areas, ATLAS_CHEM_AREA_CELLS split between
+# them; provinces sit in the quadrants around the anchor in this order (top-left, top-right, bottom-left,
+# bottom-right). Training one SOM per model replaces the earlier joint SOM of eos1klk + eos19dk (a joint SOM
+# of all four models clustered ATC classes worse and left molecules far from every cell, scripts/README.md).
+ATLAS_CHEM_PROVINCES = (
+    ("Natural products", "eos26a4"),
+    ("Ersilia reference library", "eos1klk"),
+    ("Enamine Hit Locator", "eos45di"),
+    ("Medicinal chemistry (ChEMBL)", "eos19dk"),
+)
+ATLAS_CHEM_ANCHOR = (0.5, 0.5)
+# SOM settings (algorithm settings, not data cutoffs; review on the images): a batch SOM trained for
+# ATLAS_SOM_EPOCHS passes on a seeded random sample of ATLAS_SOM_TRAIN_N library compounds, with a Gaussian
+# neighbourhood that narrows from ATLAS_SOM_SIGMA[0] to ATLAS_SOM_SIGMA[1] cells.
+# Tried on 2026-12-01 (8 numbers per compound, 49 cells): ending at 0.5 cells gave topographic error 17%,
+# 1.0 gave 4%, 1.5 gave 2% but very uneven cells (3k to 84k compounds); 1.0 was taken as the balance.
+ATLAS_SOM_TRAIN_N = 200_000
+ATLAS_SOM_EPOCHS = 40
+ATLAS_SOM_SIGMA = (3.0, 1.0)

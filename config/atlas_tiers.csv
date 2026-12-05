@@ -1,0 +1,687 @@
+model_id,column_name,tier,role,reason
+eos11sm,abx_score,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos12x7,nsps_score,2,individual,Peer-reviewed context model
+eos12x7,sps_score,2,individual,Peer-reviewed context model
+eos157v,freesolv,3,individual,"Context model, preprint"
+eos18ie,saureus_inhibition_probability,1,individual,Peer-reviewed pathogen-specific model
+eos19mt,amino_acid_der,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,aminocoumarins,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,aminoglycosides_aminocyclitols,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,aminopyrimidines_trimethoprim_der,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,ansamycins_rifamycins_macrolides,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,anthracyclines,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,antifungal,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,arsenic_cpds,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,b_lactamase_inhibitors,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,b_lactams_all,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,b_lactams_carbapenems,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,b_lactams_cephalosporins_cephems,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,b_lactams_monobactams,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,b_lactams_penicillins,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,biguanides,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,depsipeptides,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,fluoroquinolones,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,glycopeptides,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,hydrazides,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,lc_fatty_acids,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,lipopeptides,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,mc_fatty_acids,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,nitrofurans,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,nucleosides,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,oxazolidinones,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,penams,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,peroxides,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,phenols,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,phosphonic_acid_der,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,polyketides_type_1,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,polyketides_type_2,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,polypeptides,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,pyrazines,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,pyridinium,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,quat_ammonium_cpds,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,quinolines,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,quinolones,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos19mt,sulfonamides,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos1af5,log10_passive_permeability,2,individual,Peer-reviewed context model
+eos1amr,p_np,3,individual,"Context model, preprint"
+eos1lb5,diff_rank,1,individual,Individual model built by Ersilia
+eos1lb5,epr_rank,1,individual,Individual model built by Ersilia
+eos1lb5,perm_rank_janardhan,1,individual,Individual model built by Ersilia
+eos1lb5,perm_rank_lepori_msm,1,individual,Individual model built by Ersilia
+eos1lb5,perm_rank_lepori_mtb,1,individual,Individual model built by Ersilia
+eos1lb5,perm_rank_mtbpen,1,individual,Individual model built by Ersilia
+eos1pu1,cardiotoxicity_risk,2,individual,Peer-reviewed context model
+eos1soi,nongrowing_antimicrobial_rank,1,individual,Individual model built by Ersilia
+eos21dr,chembl_dose_response_0,1,individual,Individual model built by Ersilia
+eos21dr,chembl_dose_response_1,1,individual,Individual model built by Ersilia
+eos21dr,chembl_dose_response_2,1,individual,Individual model built by Ersilia
+eos21dr,chembl_dose_response_3,1,individual,Individual model built by Ersilia
+eos21dr,chembl_dose_response_4,1,individual,Individual model built by Ersilia
+eos21dr,chembl_dose_response_5,1,individual,Individual model built by Ersilia
+eos21dr,chembl_dose_response_6,1,individual,Individual model built by Ersilia
+eos21dr,chembl_dose_response_7,1,individual,Individual model built by Ersilia
+eos21dr,chembl_single_point_0,1,individual,Individual model built by Ersilia
+eos21dr,consensus_score,3,consensus,Consensus of the model's own component models (sits between them in the matrix)
+eos21q7,dili_rank,2,individual,Peer-reviewed context model
+eos22io,ppb_fraction,2,individual,Peer-reviewed context model
+eos24jm,class,1,individual,Peer-reviewed pathogen-specific model
+eos2b6f,pka_stddev,2,individual,Peer-reviewed context model
+eos2b6f,pka_value,2,individual,Peer-reviewed context model
+eos2e3s,chembl_dose_response_0,1,individual,Individual model built by Ersilia
+eos2e3s,chembl_dose_response_1,1,individual,Individual model built by Ersilia
+eos2e3s,chembl_dose_response_2,1,individual,Individual model built by Ersilia
+eos2e3s,chembl_dose_response_3,1,individual,Individual model built by Ersilia
+eos2e3s,chembl_dose_response_4,1,individual,Individual model built by Ersilia
+eos2e3s,chembl_dose_response_5,1,individual,Individual model built by Ersilia
+eos2e3s,chembl_dose_response_6,1,individual,Individual model built by Ersilia
+eos2e3s,chembl_dose_response_7,1,individual,Individual model built by Ersilia
+eos2e3s,chembl_single_point_0,1,individual,Individual model built by Ersilia
+eos2e3s,chembl_single_point_1,1,individual,Individual model built by Ersilia
+eos2e3s,chembl_single_point_2,1,individual,Individual model built by Ersilia
+eos2e3s,chembl_single_point_3,1,individual,Individual model built by Ersilia
+eos2e3s,chembl_single_point_4,1,individual,Individual model built by Ersilia
+eos2e3s,chembl_single_point_5,1,individual,Individual model built by Ersilia
+eos2e3s,consensus_score,3,consensus,Consensus of the model's own component models (sits between them in the matrix)
+eos2fy6,hepg2_proba1,2,individual,Peer-reviewed context model
+eos2hbd,log10_permcoeff,2,individual,Peer-reviewed context model
+eos2l0q,adult_ic50_rank,1,individual,Individual model built by Ersilia
+eos2l0q,adult_perc_33_rank,1,individual,Individual model built by Ersilia
+eos2l0q,adult_perc_rank,1,individual,Individual model built by Ersilia
+eos2l0q,nts_ic50_rank,1,individual,Individual model built by Ersilia
+eos2l0q,nts_perc_10_rank,1,individual,Individual model built by Ersilia
+eos2l0q,nts_perc_rank,1,individual,Individual model built by Ersilia
+eos2lqb,applicability_20perc,2,individual,Peer-reviewed context model
+eos2lqb,applicability_50perc,2,individual,Peer-reviewed context model
+eos2lqb,hob_20perc,2,individual,Peer-reviewed context model
+eos2lqb,hob_50perc,2,individual,Peer-reviewed context model
+eos2r5a,ra_score,2,individual,Peer-reviewed context model
+eos2ta5,herg_inhibition,2,individual,Peer-reviewed context model
+eos2xeq,betalactam_motif,3,feature,"Substructure or structural-alert flag, not a measurement"
+eos2xeq,carbepenem_motif,3,feature,"Substructure or structural-alert flag, not a measurement"
+eos2xeq,fluoroquinolone_motif,3,feature,"Substructure or structural-alert flag, not a measurement"
+eos2xeq,has_brenk,3,feature,"Substructure or structural-alert flag, not a measurement"
+eos2xeq,has_pains,3,feature,"Substructure or structural-alert flag, not a measurement"
+eos2xeq,is_sim_known_ab,3,feature,"Substructure or structural-alert flag, not a measurement"
+eos2xeq,nitrofuran_motif,3,feature,"Substructure or structural-alert flag, not a measurement"
+eos30f3,herg_inhibition_probability,2,individual,Peer-reviewed context model
+eos30gr,activity_80,2,individual,Peer-reviewed context model
+eos31ve,hlm_proba1,2,individual,Peer-reviewed context model
+eos3804,abaumannii_inhibition_probability,1,individual,Peer-reviewed pathogen-specific model
+eos39dp,bbb_permeability,2,individual,Peer-reviewed context model
+eos39dp,caco2_permeability,2,individual,Peer-reviewed context model
+eos39dp,cns_activity,2,individual,Peer-reviewed context model
+eos39dp,hs_15min,2,individual,Peer-reviewed context model
+eos39dp,hs_30min,2,individual,Peer-reviewed context model
+eos39dp,hs_60min,2,individual,Peer-reviewed context model
+eos39dp,mhl_subcellular,2,individual,Peer-reviewed context model
+eos39dp,mhl_tissue,2,individual,Peer-reviewed context model
+eos39dp,miclearence,2,individual,Peer-reviewed context model
+eos39dp,ob_05,2,individual,Peer-reviewed context model
+eos39dp,ob_08,2,individual,Peer-reviewed context model
+eos39dp,phl_1,2,individual,Peer-reviewed context model
+eos39dp,phl_12,2,individual,Peer-reviewed context model
+eos39dp,phl_6,2,individual,Peer-reviewed context model
+eos39dp,ppb,2,individual,Peer-reviewed context model
+eos39dp,rc_01,2,individual,Peer-reviewed context model
+eos39dp,rc_05,2,individual,Peer-reviewed context model
+eos39dp,rc_1,2,individual,Peer-reviewed context model
+eos3b5e,mol_weight,3,individual,"Context model, other"
+eos3dys,abaumannii_atcc19606_inhib_50,1,individual,Individual model built by Ersilia
+eos3dys,abaumannii_atcc19606_mic_25,1,individual,Individual model built by Ersilia
+eos3dys,calbicans_atcc90028_inhib_50,1,individual,Individual model built by Ersilia
+eos3dys,calbicans_atcc90028_mic_25,1,individual,Individual model built by Ersilia
+eos3dys,cdeuterogattii_cbs7750_mic_25,1,individual,Individual model built by Ersilia
+eos3dys,cglabrata_atcc90030_mic_25,1,individual,Individual model built by Ersilia
+eos3dys,cneoformans_h99_inhib_50,1,individual,Individual model built by Ersilia
+eos3dys,cneoformans_h99_mic_25,1,individual,Individual model built by Ersilia
+eos3dys,cytotoxicity_ic50,1,individual,Individual model built by Ersilia
+eos3dys,ecoli_atcc25922_inhib_50,1,individual,Individual model built by Ersilia
+eos3dys,ecoli_atcc25922_mic_25,1,individual,Individual model built by Ersilia
+eos3dys,ecoli_lpxc_inhib_50,1,individual,Individual model built by Ersilia
+eos3dys,ecoli_tolc_inhib_50,1,individual,Individual model built by Ersilia
+eos3dys,hemolitic_activity,1,individual,Individual model built by Ersilia
+eos3dys,kpneumoniae_atcc700603_inhib_50,1,individual,Individual model built by Ersilia
+eos3dys,kpneumoniae_atcc700603_mic_25,1,individual,Individual model built by Ersilia
+eos3dys,paeruginosa_atcc27853_inhib_50,1,individual,Individual model built by Ersilia
+eos3dys,paeruginosa_atcc27853_mic_25,1,individual,Individual model built by Ersilia
+eos3dys,paeruginosa_pao397_inhib_50,1,individual,Individual model built by Ersilia
+eos3dys,paeruginosa_pao397_mic_25,1,individual,Individual model built by Ersilia
+eos3dys,saureus_atcc43300_inhib_50,1,individual,Individual model built by Ersilia
+eos3dys,saureus_atcc43300_mic_25,1,individual,Individual model built by Ersilia
+eos3ev6,cyp3a4_inhib,2,individual,Peer-reviewed context model
+eos3ev6,cyp3a4_subs,2,individual,Peer-reviewed context model
+eos3f8h,abaumannii,1,individual,Individual model built by Ersilia
+eos3f8h,calbicans,1,individual,Individual model built by Ersilia
+eos3f8h,ecoli,1,individual,Individual model built by Ersilia
+eos3f8h,efaecalis,1,individual,Individual model built by Ersilia
+eos3f8h,kpneumoniae,1,individual,Individual model built by Ersilia
+eos3f8h,paeruginosa,1,individual,Individual model built by Ersilia
+eos3f8h,saureus,1,individual,Individual model built by Ersilia
+eos3le9,ic50_hepg2_72h_10um_rank,1,individual,Individual model built by Ersilia
+eos3le9,ic50_hepg2_72h_5um_rank,1,individual,Individual model built by Ersilia
+eos3lyd,efflux_evader_rank,1,individual,Individual model built by Ersilia
+eos3ujl,permeability_probability,1,individual,Peer-reviewed pathogen-specific model
+eos3xip,e1_cam,3,individual,Quantum-property preprint
+eos3xip,e1_cc2,3,individual,Quantum-property preprint
+eos3xip,e1_pbe0,3,individual,Quantum-property preprint
+eos3xip,e2_cam,3,individual,Quantum-property preprint
+eos3xip,e2_cc2,3,individual,Quantum-property preprint
+eos3xip,e2_pbe0,3,individual,Quantum-property preprint
+eos3xip,f1_cam,3,individual,Quantum-property preprint
+eos3xip,f1_cc2,3,individual,Quantum-property preprint
+eos3xip,f1_pbe0,3,individual,Quantum-property preprint
+eos3xip,f2_cam,3,individual,Quantum-property preprint
+eos3xip,f2_cc2,3,individual,Quantum-property preprint
+eos3xip,f2_pbe0,3,individual,Quantum-property preprint
+eos42ez,cytotoxicity_hepg2,2,individual,Peer-reviewed context model
+eos42ez,cytotoxicity_hskmc,2,individual,Peer-reviewed context model
+eos42ez,cytotoxicity_imr90,2,individual,Peer-reviewed context model
+eos43at,pic50,2,individual,Peer-reviewed context model
+eos43d6,chembl_dose_response_00,1,individual,Individual model built by Ersilia
+eos43d6,chembl_dose_response_01,1,individual,Individual model built by Ersilia
+eos43d6,chembl_dose_response_02,1,individual,Individual model built by Ersilia
+eos43d6,chembl_dose_response_03,1,individual,Individual model built by Ersilia
+eos43d6,chembl_dose_response_04,1,individual,Individual model built by Ersilia
+eos43d6,chembl_dose_response_05,1,individual,Individual model built by Ersilia
+eos43d6,chembl_dose_response_06,1,individual,Individual model built by Ersilia
+eos43d6,chembl_dose_response_07,1,individual,Individual model built by Ersilia
+eos43d6,chembl_dose_response_08,1,individual,Individual model built by Ersilia
+eos43d6,chembl_dose_response_09,1,individual,Individual model built by Ersilia
+eos43d6,chembl_dose_response_10,1,individual,Individual model built by Ersilia
+eos43d6,chembl_dose_response_11,1,individual,Individual model built by Ersilia
+eos43d6,chembl_dose_response_12,1,individual,Individual model built by Ersilia
+eos43d6,chembl_dose_response_13,1,individual,Individual model built by Ersilia
+eos43d6,chembl_dose_response_14,1,individual,Individual model built by Ersilia
+eos43d6,chembl_single_point_0,1,individual,Individual model built by Ersilia
+eos43d6,chembl_single_point_1,1,individual,Individual model built by Ersilia
+eos43d6,chembl_single_point_2,1,individual,Individual model built by Ersilia
+eos43d6,chembl_single_point_3,1,individual,Individual model built by Ersilia
+eos43d6,chembl_single_point_4,1,individual,Individual model built by Ersilia
+eos43d6,chembl_single_point_5,1,individual,Individual model built by Ersilia
+eos43d6,chembl_single_point_6,1,individual,Individual model built by Ersilia
+eos43d6,chembl_single_point_7,1,individual,Individual model built by Ersilia
+eos43d6,chembl_single_point_8,1,individual,Individual model built by Ersilia
+eos43d6,chembl_single_point_9,1,individual,Individual model built by Ersilia
+eos43d6,consensus_score,3,consensus,Consensus of the model's own component models (sits between them in the matrix)
+eos43d6,pubchem_0,1,individual,Individual model built by Ersilia
+eos43d6,pubchem_1,1,individual,Individual model built by Ersilia
+eos43d6,pubchem_aid1259417,1,individual,Individual model built by Ersilia
+eos43d6,pubchem_aid1332,1,individual,Individual model built by Ersilia
+eos43d6,pubchem_aid1949,1,individual,Individual model built by Ersilia
+eos43d6,pubchem_aid2842,1,individual,Individual model built by Ersilia
+eos43d6,pubchem_aid449764,1,individual,Individual model built by Ersilia
+eos43d6,pubchem_aid492952,1,individual,Individual model built by Ersilia
+eos43d6,pubchem_aid743175,1,individual,Individual model built by Ersilia
+eos46ev,proba_chemtb,1,individual,Peer-reviewed pathogen-specific model
+eos4an7,chembl_dose_response_00,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_01,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_02,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_03,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_04,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_05,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_06,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_07,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_08,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_09,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_10,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_11,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_12,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_13,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_14,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_15,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_16,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_17,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_18,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_19,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_20,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_21,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_22,1,individual,Individual model built by Ersilia
+eos4an7,chembl_dose_response_chembl3137666,1,individual,Individual model built by Ersilia
+eos4an7,chembl_single_point_0,1,individual,Individual model built by Ersilia
+eos4an7,chembl_single_point_1,1,individual,Individual model built by Ersilia
+eos4an7,chembl_single_point_2,1,individual,Individual model built by Ersilia
+eos4an7,chembl_single_point_3,1,individual,Individual model built by Ersilia
+eos4an7,chembl_single_point_4,1,individual,Individual model built by Ersilia
+eos4an7,chembl_single_point_5,1,individual,Individual model built by Ersilia
+eos4an7,chembl_single_point_6,1,individual,Individual model built by Ersilia
+eos4an7,consensus_score,3,consensus,Consensus of the model's own component models (sits between them in the matrix)
+eos4an7,pubchem_0,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_1,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_2,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_3,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_4,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_5,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_aid1159568,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_aid1347380,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_aid1347416,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_aid1347417,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_aid1815,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_aid1876,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_aid1877,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_aid1882,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_aid1883,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_aid504315,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_aid504832,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_aid504834,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_aid504848,1,individual,Individual model built by Ersilia
+eos4an7,pubchem_aid504850,1,individual,Individual model built by Ersilia
+eos4e40,inhibition_50um,1,individual,Peer-reviewed pathogen-specific model
+eos4f95,mycetoma_inhibition_rank,1,individual,Individual model built by Ersilia
+eos4n4d,weighted_accumulation,1,individual,Peer-reviewed pathogen-specific model
+eos4r1g,entry_rank,1,individual,Individual model built by Ersilia
+eos4rta,ic50_nf54_ldh_72h_1um_rank,1,individual,Individual model built by Ersilia
+eos4rta,ic50_nf54_lum_72h_1um_rank,1,individual,Individual model built by Ersilia
+eos4rta,perc_nf54_ldh_72h_50_rank,1,individual,Individual model built by Ersilia
+eos4rta,perc_nf54_lum_72h_50_rank,1,individual,Individual model built by Ersilia
+eos4zfy,maip_score,1,individual,Peer-reviewed pathogen-specific model
+eos526j,number_of_precursors,3,feature,"Count output of the route search, not a score"
+eos526j,number_of_precursors_in_stock,3,feature,"Count output of the route search, not a score"
+eos526j,number_of_steps,2,individual,Peer-reviewed context model
+eos526j,top_score,2,individual,Peer-reviewed context model
+eos531m,pred_half_life_min,3,individual,"Context model, preprint"
+eos531m,pred_log10_half_life,3,individual,"Context model, preprint"
+eos531m,pred_std,3,individual,"Context model, preprint"
+eos531m,sdc,3,individual,"Context model, preprint"
+eos5505,rlm_proba1,2,individual,Peer-reviewed context model
+eos5bsw,retention_rank,1,individual,Individual model built by Ersilia
+eos5cl7,ngonorrhoeae_inhibition_rank,1,individual,Individual model built by Ersilia
+eos5eya,chembl_dose_response_0,1,individual,Individual model built by Ersilia
+eos5eya,chembl_dose_response_1,1,individual,Individual model built by Ersilia
+eos5eya,chembl_dose_response_2,1,individual,Individual model built by Ersilia
+eos5eya,chembl_dose_response_3,1,individual,Individual model built by Ersilia
+eos5eya,chembl_dose_response_4,1,individual,Individual model built by Ersilia
+eos5eya,chembl_single_point_0,1,individual,Individual model built by Ersilia
+eos5eya,chembl_single_point_1,1,individual,Individual model built by Ersilia
+eos5eya,chembl_single_point_2,1,individual,Individual model built by Ersilia
+eos5eya,chembl_single_point_3,1,individual,Individual model built by Ersilia
+eos5eya,chembl_single_point_4,1,individual,Individual model built by Ersilia
+eos5eya,chembl_single_point_5,1,individual,Individual model built by Ersilia
+eos5eya,consensus_score,3,consensus,Consensus of the model's own component models (sits between them in the matrix)
+eos5eya,pubchem_aid1053175,1,individual,Individual model built by Ersilia
+eos5gge,animal_hepatotoxicity_a,2,individual,Peer-reviewed context model
+eos5gge,animal_hepatotoxicity_b,2,individual,Peer-reviewed context model
+eos5gge,besp,2,individual,Peer-reviewed context model
+eos5gge,dili,2,individual,Peer-reviewed context model
+eos5gge,diverse_dili_a,2,individual,Peer-reviewed context model
+eos5gge,diverse_dili_c,2,individual,Peer-reviewed context model
+eos5gge,human_hepatotoxicity,2,individual,Peer-reviewed context model
+eos5gge,mitotox,2,individual,Peer-reviewed context model
+eos5gge,preclinical_hepatotoxicity,2,individual,Peer-reviewed context model
+eos5gge,reactive_metabolite,2,individual,Peer-reviewed context model
+eos5jv3,mycomembrane_permeation,1,individual,Peer-reviewed pathogen-specific model
+eos5jz9,cyp2c9_inhib,2,individual,Peer-reviewed context model
+eos5jz9,cyp2c9_subs,2,individual,Peer-reviewed context model
+eos5nqn,hts_activity,2,individual,Pathogen-specific preprint
+eos5nqn,tolc_activity,2,individual,Pathogen-specific preprint
+eos5pt8,drug_likeness,2,individual,Peer-reviewed context model
+eos5q52,chembl_dose_response_0,1,individual,Individual model built by Ersilia
+eos5q52,chembl_dose_response_1,1,individual,Individual model built by Ersilia
+eos5q52,chembl_dose_response_2,1,individual,Individual model built by Ersilia
+eos5q52,chembl_dose_response_3,1,individual,Individual model built by Ersilia
+eos5q52,chembl_dose_response_4,1,individual,Individual model built by Ersilia
+eos5q52,chembl_dose_response_5,1,individual,Individual model built by Ersilia
+eos5q52,chembl_dose_response_6,1,individual,Individual model built by Ersilia
+eos5q52,chembl_single_point_0,1,individual,Individual model built by Ersilia
+eos5q52,consensus_score,3,consensus,Consensus of the model's own component models (sits between them in the matrix)
+eos5qya,chembl_dose_response_0,1,individual,Individual model built by Ersilia
+eos5smc,nr_ahr,3,individual,"Context model, preprint"
+eos5smc,nr_ar,3,individual,"Context model, preprint"
+eos5smc,nr_ar_lbd,3,individual,"Context model, preprint"
+eos5smc,nr_aromatase,3,individual,"Context model, preprint"
+eos5smc,nr_er,3,individual,"Context model, preprint"
+eos5smc,nr_er_lbd,3,individual,"Context model, preprint"
+eos5smc,nr_ppar_gamma,3,individual,"Context model, preprint"
+eos5smc,sr_are,3,individual,"Context model, preprint"
+eos5smc,sr_atad5,3,individual,"Context model, preprint"
+eos5smc,sr_hse,3,individual,"Context model, preprint"
+eos5smc,sr_mmp,3,individual,"Context model, preprint"
+eos5smc,sr_p53,3,individual,"Context model, preprint"
+eos5xng,bcenocepacia_inhibition,1,individual,Peer-reviewed pathogen-specific model
+eos60mw,leishmania_chemberta,1,individual,Peer-reviewed pathogen-specific model
+eos60mw,leishmania_mlp,1,individual,Peer-reviewed pathogen-specific model
+eos60mw,leishmania_rf,1,individual,Peer-reviewed pathogen-specific model
+eos65rt,clogp,2,individual,Peer-reviewed context model
+eos69jj,activity_score,1,individual,Peer-reviewed pathogen-specific model
+eos69p9,nr_ahr,2,individual,Peer-reviewed context model
+eos69p9,nr_ar,2,individual,Peer-reviewed context model
+eos69p9,nr_ar_lbd,2,individual,Peer-reviewed context model
+eos69p9,nr_aromatase,2,individual,Peer-reviewed context model
+eos69p9,nr_er,2,individual,Peer-reviewed context model
+eos69p9,nr_er_lbd,2,individual,Peer-reviewed context model
+eos69p9,nr_ppar_gamma,2,individual,Peer-reviewed context model
+eos69p9,sr_are,2,individual,Peer-reviewed context model
+eos69p9,sr_atad5,2,individual,Peer-reviewed context model
+eos69p9,sr_hse,2,individual,Peer-reviewed context model
+eos69p9,sr_mmp,2,individual,Peer-reviewed context model
+eos69p9,sr_p53,2,individual,Peer-reviewed context model
+eos6ao8,fraction_bound,2,individual,Peer-reviewed context model
+eos6fza,ct_tox,3,individual,"Context model, preprint"
+eos6fza,fda_approved,3,individual,"Context model, preprint"
+eos6m2k,akkermansia_muciniphila_nt5021,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,apscore_gnegative,3,aggregate,Aggregate of the per-strain predictions (apscore)
+eos6m2k,apscore_gpositive,3,aggregate,Aggregate of the per-strain predictions (apscore)
+eos6m2k,apscore_total,3,aggregate,Aggregate of the per-strain predictions (apscore)
+eos6m2k,bacteroides_caccae_nt5050,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,bacteroides_fragilis_et_nt5033,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,bacteroides_fragilis_nt_nt5003,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,bacteroides_ovatus_nt5054,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,bacteroides_thetaiotaomicron_nt5004,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,bacteroides_uniformis_nt5002,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,bacteroides_vulgatus_nt5001,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,bacteroides_xylanisolvens_nt5064,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,bifidobacterium_adolescentis_nt5022,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,bifidobacterium_longum_nt5028,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,bilophila_wadsworthia_nt5036,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,blautia_obeum_nt5069,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,clostridium_bolteae_nt5026,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,clostridium_difficile_nt5083,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,clostridium_perfringens_nt5032,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,clostridium_ramosum_nt5006,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,clostridium_saccharolyticum_nt5037,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,collinsella_aerofaciens_nt5073,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,coprococcus_comes_nt5048,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,dorea_formicigenerans_nt5076,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,eggerthella_lenta_nt5024,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,escherichia_coli_ed1a_nt5078,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,escherichia_coli_iai1_nt5077,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,eubacterium_eligens_nt5075,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,eubacterium_rectale_nt5009,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,fusobacterium_nucleatum_nt5025,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,lactobacillus_paracasei_nt5042,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,odoribacter_splanchnicus_nt5081,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,parabacteroides_distasonis_nt5074,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,parabacteroides_merdae_nt5071,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,prevotella_copri_nt5019,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,roseburia_hominis_nt5079,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,roseburia_intestinalis_nt5011,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,ruminococcus_bromii_nt5045,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,ruminococcus_gnavus_nt5046,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,ruminococcus_torques_nt5047,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,streptococcus_parasanguinis_nt5072,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,streptococcus_salivarius_nt5038,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6m2k,veillonella_parvula_nt5017,2,individual,"Organism-agnostic or class-level, not a pathogen readout"
+eos6o0z,u0_atom,3,individual,Quantum-property preprint
+eos6ojg,num_sim_0_3_all,3,feature,"Count or class feature of similar known antibiotics, not a measurement"
+eos6ojg,num_sim_0_3_subset,3,feature,"Count or class feature of similar known antibiotics, not a measurement"
+eos6ojg,num_sim_0_5_all,3,feature,"Count or class feature of similar known antibiotics, not a measurement"
+eos6ojg,num_sim_0_5_subset,3,feature,"Count or class feature of similar known antibiotics, not a measurement"
+eos6ojg,num_sim_0_7_all,3,feature,"Count or class feature of similar known antibiotics, not a measurement"
+eos6ojg,num_sim_0_7_subset,3,feature,"Count or class feature of similar known antibiotics, not a measurement"
+eos6ojg,num_sim_0_9_all,3,feature,"Count or class feature of similar known antibiotics, not a measurement"
+eos6ojg,num_sim_0_9_subset,3,feature,"Count or class feature of similar known antibiotics, not a measurement"
+eos6ojg,num_sim_1_0_all,3,feature,"Count or class feature of similar known antibiotics, not a measurement"
+eos6ojg,num_sim_1_0_subset,3,feature,"Count or class feature of similar known antibiotics, not a measurement"
+eos6ojg,scaff_class,3,feature,"Count or class feature of similar known antibiotics, not a measurement"
+eos6oli,solubility,2,individual,Peer-reviewed context model
+eos6wb7,chembl_dose_response_0,1,individual,Individual model built by Ersilia
+eos6wb7,chembl_dose_response_1,1,individual,Individual model built by Ersilia
+eos6wb7,chembl_dose_response_2,1,individual,Individual model built by Ersilia
+eos6wb7,chembl_dose_response_3,1,individual,Individual model built by Ersilia
+eos6wb7,chembl_dose_response_4,1,individual,Individual model built by Ersilia
+eos6wb7,chembl_single_point_0,1,individual,Individual model built by Ersilia
+eos6wb7,chembl_single_point_1,1,individual,Individual model built by Ersilia
+eos6wb7,chembl_single_point_2,1,individual,Individual model built by Ersilia
+eos6wb7,chembl_single_point_3,1,individual,Individual model built by Ersilia
+eos6wb7,chembl_single_point_4,1,individual,Individual model built by Ersilia
+eos6wb7,consensus_score,3,consensus,Consensus of the model's own component models (sits between them in the matrix)
+eos74bo,sol_proba,2,individual,Peer-reviewed context model
+eos74km,acid_fast,2,individual,"Organism-class prediction (Gram-positive, Gram-negative, acid-fast, fungi), not one organism"
+eos74km,fungi,2,individual,"Organism-class prediction (Gram-positive, Gram-negative, acid-fast, fungi), not one organism"
+eos74km,gram_negative,2,individual,"Organism-class prediction (Gram-positive, Gram-negative, acid-fast, fungi), not one organism"
+eos74km,gram_positive,2,individual,"Organism-class prediction (Gram-positive, Gram-negative, acid-fast, fungi), not one organism"
+eos74km,inactive,3,derived,Complement of the class predictions
+eos77w8,blood_lymphatic_system_disorders,3,individual,"Context model, preprint"
+eos77w8,cardiac_disorders,3,individual,"Context model, preprint"
+eos77w8,congenital_familial_genetic_disorders,3,individual,"Context model, preprint"
+eos77w8,ear_labyrinth_disorders,3,individual,"Context model, preprint"
+eos77w8,endocrine_disorders,3,individual,"Context model, preprint"
+eos77w8,eye_disorders,3,individual,"Context model, preprint"
+eos77w8,gastrointestinal_disorders,3,individual,"Context model, preprint"
+eos77w8,general_disorders_administration_site_conditions,3,individual,"Context model, preprint"
+eos77w8,hepatobiliary_disorders,3,individual,"Context model, preprint"
+eos77w8,immune_system_disorders,3,individual,"Context model, preprint"
+eos77w8,infections_infestations,3,individual,"Context model, preprint"
+eos77w8,injury_poisoning_procedural_complications,3,individual,"Context model, preprint"
+eos77w8,investigations,3,individual,"Context model, preprint"
+eos77w8,metabolism_nutrition_disorders,3,individual,"Context model, preprint"
+eos77w8,musculoskeletal_connective_tissue_disorders,3,individual,"Context model, preprint"
+eos77w8,neoplasms_benign_malignant_unspecified_incl_cysts_polyps,3,individual,"Context model, preprint"
+eos77w8,nervous_system_disorders,3,individual,"Context model, preprint"
+eos77w8,pregnancy_puerperium_perinatal_conditions,3,individual,"Context model, preprint"
+eos77w8,product_issues,3,individual,"Context model, preprint"
+eos77w8,psychiatric_disorders,3,individual,"Context model, preprint"
+eos77w8,renal_urinary_disorders,3,individual,"Context model, preprint"
+eos77w8,reproductive_system_breast_disorders,3,individual,"Context model, preprint"
+eos77w8,respiratory_thoracic_mediastinal_disorders,3,individual,"Context model, preprint"
+eos77w8,skin_subcutaneous_tissue_disorders,3,individual,"Context model, preprint"
+eos77w8,social_circumstances,3,individual,"Context model, preprint"
+eos77w8,surgical_medical_procedures,3,individual,"Context model, preprint"
+eos77w8,vascular_disorders,3,individual,"Context model, preprint"
+eos7a45,coprinet,2,individual,Peer-reviewed context model
+eos7eos,synfrag,2,individual,Peer-reviewed context model
+eos7iak,chembl_dose_response_0,1,individual,Individual model built by Ersilia
+eos7ike,glob,2,individual,"Rule-based entry model (2017), not a trained predictor"
+eos7ike,primary_amine,2,individual,"Rule-based entry model (2017), not a trained predictor"
+eos7ike,rb,2,individual,"Rule-based entry model (2017), not a trained predictor"
+eos7kpb,aq_sol,1,individual,Individual model built by Ersilia
+eos7kpb,aq_sol_norm,3,duplicate,Normalised copy of the raw column (Spearman 1.0)
+eos7kpb,caco_2,1,individual,Individual model built by Ersilia
+eos7kpb,caco_2_norm,3,duplicate,Normalised copy of the raw column (Spearman 1.0)
+eos7kpb,cho,1,individual,Individual model built by Ersilia
+eos7kpb,cho_norm,3,duplicate,Normalised copy of the raw column (Spearman 1.0)
+eos7kpb,clint_h,1,individual,Individual model built by Ersilia
+eos7kpb,clint_h_norm,3,duplicate,Normalised copy of the raw column (Spearman 1.0)
+eos7kpb,clint_m,1,individual,Individual model built by Ersilia
+eos7kpb,clint_m_norm,3,duplicate,Normalised copy of the raw column (Spearman 1.0)
+eos7kpb,clint_r,1,individual,Individual model built by Ersilia
+eos7kpb,clint_r_norm,3,duplicate,Normalised copy of the raw column (Spearman 1.0)
+eos7kpb,cyp2c19,1,individual,Individual model built by Ersilia
+eos7kpb,cyp2c19_norm,3,duplicate,Normalised copy of the raw column (Spearman 1.0)
+eos7kpb,cyp2c9,1,individual,Individual model built by Ersilia
+eos7kpb,cyp2c9_norm,3,duplicate,Normalised copy of the raw column (Spearman 1.0)
+eos7kpb,cyp2d6,1,individual,Individual model built by Ersilia
+eos7kpb,cyp2d6_norm,3,duplicate,Normalised copy of the raw column (Spearman 1.0)
+eos7kpb,cyp3a4,1,individual,Individual model built by Ersilia
+eos7kpb,cyp3a4_norm,3,duplicate,Normalised copy of the raw column (Spearman 1.0)
+eos7kpb,hepg2,1,individual,Individual model built by Ersilia
+eos7kpb,hepg2_norm,3,duplicate,Normalised copy of the raw column (Spearman 1.0)
+eos7kpb,mtb,1,individual,Individual model built by Ersilia
+eos7kpb,mtb_norm,3,duplicate,Normalised copy of the raw column (Spearman 1.0)
+eos7kpb,pf_k1,1,individual,Individual model built by Ersilia
+eos7kpb,pf_k1_norm,3,duplicate,Normalised copy of the raw column (Spearman 1.0)
+eos7kpb,pf_nf54,1,individual,Individual model built by Ersilia
+eos7kpb,pf_nf54_norm,3,duplicate,Normalised copy of the raw column (Spearman 1.0)
+eos7l5m,effluxed_rank,1,individual,Individual model built by Ersilia
+eos7l5m,pumped_rank,1,individual,Individual model built by Ersilia
+eos7m30,ames,2,individual,Peer-reviewed context model
+eos7m30,bbb_martins,2,individual,Peer-reviewed context model
+eos7m30,bioavailability_ma,2,individual,Peer-reviewed context model
+eos7m30,caco2_wang,2,individual,Peer-reviewed context model
+eos7m30,carcinogens_lagunin,2,individual,Peer-reviewed context model
+eos7m30,clearance_hepatocyte_az,2,individual,Peer-reviewed context model
+eos7m30,clearance_microsome_az,2,individual,Peer-reviewed context model
+eos7m30,clintox,2,individual,Peer-reviewed context model
+eos7m30,cyp1a2_veith,2,individual,Peer-reviewed context model
+eos7m30,cyp2c19_veith,2,individual,Peer-reviewed context model
+eos7m30,cyp2c9_substrate_carbonmangels,2,individual,Peer-reviewed context model
+eos7m30,cyp2c9_veith,2,individual,Peer-reviewed context model
+eos7m30,cyp2d6_substrate_carbonmangels,2,individual,Peer-reviewed context model
+eos7m30,cyp2d6_veith,2,individual,Peer-reviewed context model
+eos7m30,cyp3a4_substrate_carbonmangels,2,individual,Peer-reviewed context model
+eos7m30,cyp3a4_veith,2,individual,Peer-reviewed context model
+eos7m30,dili,2,individual,Peer-reviewed context model
+eos7m30,half_life_obach,2,individual,Peer-reviewed context model
+eos7m30,herg,2,individual,Peer-reviewed context model
+eos7m30,hia_hou,2,individual,Peer-reviewed context model
+eos7m30,hydrationfreeenergy_freesolv,2,individual,Peer-reviewed context model
+eos7m30,hydrogen_bond_acceptors,3,descriptor,Calculated descriptor already covered by Basic physchem
+eos7m30,hydrogen_bond_donors,3,descriptor,Calculated descriptor already covered by Basic physchem
+eos7m30,ld50_zhu,2,individual,Peer-reviewed context model
+eos7m30,lipinski,3,descriptor,Calculated descriptor already covered by Basic physchem
+eos7m30,lipophilicity_astrazeneca,2,individual,Peer-reviewed context model
+eos7m30,logp,2,individual,Peer-reviewed context model
+eos7m30,molecular_weight,3,descriptor,Calculated descriptor already covered by Basic physchem
+eos7m30,nr_ahr,2,individual,Peer-reviewed context model
+eos7m30,nr_ar,2,individual,Peer-reviewed context model
+eos7m30,nr_ar_lbd,2,individual,Peer-reviewed context model
+eos7m30,nr_aromatase,2,individual,Peer-reviewed context model
+eos7m30,nr_er,2,individual,Peer-reviewed context model
+eos7m30,nr_er_lbd,2,individual,Peer-reviewed context model
+eos7m30,nr_ppar_gamma,2,individual,Peer-reviewed context model
+eos7m30,pampa_ncats,2,individual,Peer-reviewed context model
+eos7m30,pgp_broccatelli,2,individual,Peer-reviewed context model
+eos7m30,ppbr_az,2,individual,Peer-reviewed context model
+eos7m30,qed,3,descriptor,Calculated descriptor already covered by Basic physchem
+eos7m30,skin_reaction,2,individual,Peer-reviewed context model
+eos7m30,solubility_aqsoldb,2,individual,Peer-reviewed context model
+eos7m30,sr_are,2,individual,Peer-reviewed context model
+eos7m30,sr_atad5,2,individual,Peer-reviewed context model
+eos7m30,sr_hse,2,individual,Peer-reviewed context model
+eos7m30,sr_mmp,2,individual,Peer-reviewed context model
+eos7m30,sr_p53,2,individual,Peer-reviewed context model
+eos7m30,stereo_centers,3,descriptor,Calculated descriptor already covered by Basic physchem
+eos7m30,tpsa,3,descriptor,Calculated descriptor already covered by Basic physchem
+eos7m30,vdss_lombardo,2,individual,Peer-reviewed context model
+eos7nno,cyp2d6_inhib,2,individual,Peer-reviewed context model
+eos7nno,cyp2d6_subs,2,individual,Peer-reviewed context model
+eos7pw8,syba_score,2,individual,Peer-reviewed context model
+eos7s53,dr_clf_sim,3,variant,Similarity- or threshold-weighted variant of the main score
+eos7s53,dr_pmic,2,individual,Pathogen-specific preprint
+eos7s53,dr_pmic90,3,variant,Similarity- or threshold-weighted variant of the main score
+eos7s53,dr_pmic90_sim,3,variant,Similarity- or threshold-weighted variant of the main score
+eos7s53,dr_pmic99,3,variant,Similarity- or threshold-weighted variant of the main score
+eos7s53,dr_pmic99_sim,3,variant,Similarity- or threshold-weighted variant of the main score
+eos7s53,dr_pmic_sim,3,variant,Similarity- or threshold-weighted variant of the main score
+eos7s53,dr_prob_active,2,individual,Pathogen-specific preprint
+eos7s53,ds_clf_sim,3,variant,Similarity- or threshold-weighted variant of the main score
+eos7s53,ds_pmic,2,individual,Pathogen-specific preprint
+eos7s53,ds_pmic90,3,variant,Similarity- or threshold-weighted variant of the main score
+eos7s53,ds_pmic90_sim,3,variant,Similarity- or threshold-weighted variant of the main score
+eos7s53,ds_pmic99,3,variant,Similarity- or threshold-weighted variant of the main score
+eos7s53,ds_pmic99_sim,3,variant,Similarity- or threshold-weighted variant of the main score
+eos7s53,ds_pmic_sim,3,variant,Similarity- or threshold-weighted variant of the main score
+eos7s53,ds_prob_active,2,individual,Pathogen-specific preprint
+eos7yti,ic50_1um_rank,1,individual,Individual model built by Ersilia
+eos7yti,ic50_2point5um_rank,1,individual,Individual model built by Ersilia
+eos80ch,asexual_blood_stage,1,individual,Peer-reviewed pathogen-specific model
+eos80ch,sexual_stage,1,individual,Peer-reviewed pathogen-specific model
+eos81ew,pampa5_proba1,2,individual,Peer-reviewed context model
+eos81zy,chembl_dose_response_0,1,individual,Individual model built by Ersilia
+eos81zy,chembl_dose_response_1,1,individual,Individual model built by Ersilia
+eos81zy,chembl_dose_response_2,1,individual,Individual model built by Ersilia
+eos81zy,chembl_dose_response_3,1,individual,Individual model built by Ersilia
+eos81zy,chembl_dose_response_4,1,individual,Individual model built by Ersilia
+eos81zy,chembl_dose_response_5,1,individual,Individual model built by Ersilia
+eos81zy,chembl_dose_response_6,1,individual,Individual model built by Ersilia
+eos81zy,chembl_single_point_0,1,individual,Individual model built by Ersilia
+eos81zy,consensus_score,3,consensus,Consensus of the model's own component models (sits between them in the matrix)
+eos8451,log_solubility,3,individual,"Context model, preprint"
+eos85a3,lipo,3,individual,"Context model, preprint"
+eos8bpb,activity_call,2,individual,Pathogen-specific preprint
+eos8bpb,activity_percentile,3,duplicate,Percentile copy of the score column (Spearman 1.0)
+eos8bpb,activity_score,2,individual,Pathogen-specific preprint
+eos8bpb,efflux_percentile,3,duplicate,Percentile copy of the score column (Spearman 1.0)
+eos8bpb,efflux_score,2,individual,Pathogen-specific preprint
+eos8bpb,lipid_cut,3,derived,Cut-off call derived from the score column
+eos8bpb,lipid_percentile,3,duplicate,Percentile copy of the score column (Spearman 1.0)
+eos8bpb,lipid_score,2,individual,Pathogen-specific preprint
+eos8bpb,multiporin_cut,3,derived,Cut-off call derived from the score column
+eos8bpb,multiporin_percentile,3,duplicate,Percentile copy of the score column (Spearman 1.0)
+eos8bpb,multiporin_score,2,individual,Pathogen-specific preprint
+eos8bpb,ompf_cut,3,derived,Cut-off call derived from the score column
+eos8bpb,ompf_percentile,3,duplicate,Percentile copy of the score column (Spearman 1.0)
+eos8bpb,ompf_score,2,individual,Pathogen-specific preprint
+eos8d8a,mycpermcheck_rank,1,individual,Peer-reviewed pathogen-specific model
+eos8ioa,confidence,2,individual,Peer-reviewed context model
+eos8ioa,nplikeness,2,individual,Peer-reviewed context model
+eos8jx6,chembl_dose_response_0,1,individual,Individual model built by Ersilia
+eos8jx6,chembl_dose_response_1,1,individual,Individual model built by Ersilia
+eos8jx6,chembl_dose_response_2,1,individual,Individual model built by Ersilia
+eos8jx6,chembl_dose_response_3,1,individual,Individual model built by Ersilia
+eos8jx6,chembl_dose_response_4,1,individual,Individual model built by Ersilia
+eos8jx6,chembl_dose_response_5,1,individual,Individual model built by Ersilia
+eos8jx6,chembl_dose_response_6,1,individual,Individual model built by Ersilia
+eos8jx6,chembl_dose_response_7,1,individual,Individual model built by Ersilia
+eos8jx6,chembl_dose_response_8,1,individual,Individual model built by Ersilia
+eos8jx6,chembl_dose_response_9,1,individual,Individual model built by Ersilia
+eos8jx6,chembl_single_point_0,1,individual,Individual model built by Ersilia
+eos8jx6,chembl_single_point_1,1,individual,Individual model built by Ersilia
+eos8jx6,chembl_single_point_2,1,individual,Individual model built by Ersilia
+eos8jx6,chembl_single_point_3,1,individual,Individual model built by Ersilia
+eos8jx6,chembl_single_point_4,1,individual,Individual model built by Ersilia
+eos8jx6,consensus_score,3,consensus,Consensus of the model's own component models (sits between them in the matrix)
+eos8jx6,pubchem_0,1,individual,Individual model built by Ersilia
+eos8jx6,pubchem_aid1242,1,individual,Individual model built by Ersilia
+eos8lcw,chembl_dose_response_0,1,individual,Individual model built by Ersilia
+eos8lcw,chembl_dose_response_1,1,individual,Individual model built by Ersilia
+eos8lcw,chembl_dose_response_2,1,individual,Individual model built by Ersilia
+eos8lcw,chembl_dose_response_3,1,individual,Individual model built by Ersilia
+eos8lcw,chembl_dose_response_4,1,individual,Individual model built by Ersilia
+eos8lcw,chembl_dose_response_5,1,individual,Individual model built by Ersilia
+eos8lcw,chembl_dose_response_6,1,individual,Individual model built by Ersilia
+eos8lcw,chembl_dose_response_7,1,individual,Individual model built by Ersilia
+eos8lcw,chembl_single_point_0,1,individual,Individual model built by Ersilia
+eos8lcw,chembl_single_point_1,1,individual,Individual model built by Ersilia
+eos8lcw,chembl_single_point_2,1,individual,Individual model built by Ersilia
+eos8lcw,chembl_single_point_3,1,individual,Individual model built by Ersilia
+eos8lcw,chembl_single_point_4,1,individual,Individual model built by Ersilia
+eos8lcw,chembl_single_point_5,1,individual,Individual model built by Ersilia
+eos8lcw,chembl_single_point_6,1,individual,Individual model built by Ersilia
+eos8lcw,consensus_score,3,consensus,Consensus of the model's own component models (sits between them in the matrix)
+eos8lcw,pubchem_0,1,individual,Individual model built by Ersilia
+eos8lcw,pubchem_aid1014,1,individual,Individual model built by Ersilia
+eos8lcw,pubchem_aid463173,1,individual,Individual model built by Ersilia
+eos8v1a,chembl_dose_response_0,1,individual,Individual model built by Ersilia
+eos8v1a,chembl_single_point_0,1,individual,Individual model built by Ersilia
+eos8v1a,chembl_single_point_1,1,individual,Individual model built by Ersilia
+eos8v1a,chembl_single_point_2,1,individual,Individual model built by Ersilia
+eos8v1a,consensus_score,3,consensus,Consensus of the model's own component models (sits between them in the matrix)
+eos92sw,sa_score,2,individual,Peer-reviewed context model
+eos92sw,tox_score,2,individual,Peer-reviewed context model
+eos96f4,molecular_complexity,2,individual,Peer-reviewed context model
+eos96ia,cyp3a4_proba,2,individual,Peer-reviewed context model
+eos9bpi,chembl_dose_response_0,1,individual,Individual model built by Ersilia
+eos9bpi,chembl_dose_response_1,1,individual,Individual model built by Ersilia
+eos9bpi,chembl_dose_response_2,1,individual,Individual model built by Ersilia
+eos9bpi,chembl_dose_response_3,1,individual,Individual model built by Ersilia
+eos9bpi,chembl_single_point_0,1,individual,Individual model built by Ersilia
+eos9bpi,consensus_score,3,consensus,Consensus of the model's own component models (sits between them in the matrix)
+eos9cvt,caco2_er,2,individual,Peer-reviewed context model
+eos9cvt,caco2_papp,2,individual,Peer-reviewed context model
+eos9cvt,mdck_er,2,individual,Peer-reviewed context model
+eos9cvt,nih_mdck_er,2,individual,Peer-reviewed context model
+eos9ei3,sa_score,2,individual,Peer-reviewed context model
+eos9eyo,chembl_dose_response_0,1,individual,Individual model built by Ersilia
+eos9f7c,permeability_rank,1,individual,Individual model built by Ersilia
+eos9ivc,mic50_10um_rank,1,individual,Individual model built by Ersilia
+eos9ivc,mic90_10um_rank,1,individual,Individual model built by Ersilia
+eos9ivc,wcs_70percent_rank,1,individual,Individual model built by Ersilia
+eos9n1s,tmm_proba,2,individual,Peer-reviewed pathogen-specific model
+eos9p4a,druglikeness_score,2,individual,Peer-reviewed context model
+eos9tyg,pampa74_proba1,2,individual,Peer-reviewed context model
+eos9x3z,gn_activity,1,individual,Peer-reviewed pathogen-specific model
+eos9ym3,logp,2,individual,Peer-reviewed context model
+eos9yui,np_score,2,individual,Peer-reviewed context model
+eos9yy1,hlcs_proba1,2,individual,Peer-reviewed context model
+eos7dg4,n_hits,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,aliphatic_long_chain,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,oxygen_nitrogen_single_bond,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,imine_a,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,michael_acceptor_a,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,nitro_group,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,isolated_alkene,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,imine_b,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,thiocarbonyl_group,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,triple_bond,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,phthalimide,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,aniline,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,phosphor,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,cumarine,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,diketo_group,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,hydroxamic_acid,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,quaternary_nitrogen_a,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,betaketo_anhydride,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,thiol_b,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7dg4,alkyl_halide,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos2egp,n_hits,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos2egp,catechol_ether,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
