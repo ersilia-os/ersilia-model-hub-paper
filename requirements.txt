@@ -2,7 +2,7 @@ eosvc==1.2.0
 isaura==2.4.1
 git+https://github.com/ersilia-os/eosframes.git@v1.1.0
 pandas==2.3.0
-numpy==2.5.1
+numpy==2.4.6
 stylia==1.0.1
 matplotlib==3.11.1
 requests==2.32.5
@@ -21,6 +21,8 @@ pycirclize==1.10.1
 
 # eosquality: prediction-quality scoring for Ersilia model outputs, used by
 # xx_eosquality.py. Work in progress and unreleased — pinned to a git ref, not a version.
+# NOTE: step 16 needs a newer eosquality (>= 0.4.0, pre-fitted store via catalog()/fetch()) in its own
+# `eosquality` conda env, not this pin.
 git+https://github.com/ersilia-os/eosquality.git@d63ec34
 # rdkit pinned to EXACTLY the version the published eosquality reference-library index was
 # built with (see its metadata.json). eosquality's VectorIndex._check_rdkit_version
