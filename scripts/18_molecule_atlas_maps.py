@@ -10,7 +10,7 @@ A tile's percentile for a molecule is the mean percentile of its member columns 
 are ignored; a tile with no value at all is left empty and listed). The per-column table is written too.
 
 Coverage: columns in step 07's matrix are read from it; the others are read from the model's own raw
-prediction file in ``data/processed/annotation_preds_ref_library`` (only the needed columns). Models
+prediction file in ``data/processed/isaura_preds_ref_library`` (only the needed columns). Models
 without a prediction file (``eos2b6f``, ``eos531m``, ``eos7eos``, ``eos7s53``, ``eos8bpb`` on 2026-12-01)
 have no per-molecule value; their tiles are flat until the file is staged.
 
@@ -53,6 +53,7 @@ from default import (  # noqa: E402
     ATLAS_SOM_EPOCHS,
     ATLAS_SOM_SIGMA,
     ATLAS_SOM_TRAIN_N,
+    ISAURA_PREDS_SUBDIR,
     RANDOM_SEED,
 )
 from eval_atlas_molecules import (  # noqa: E402
@@ -65,11 +66,10 @@ from eval_projection import load_chem_blocks  # noqa: E402
 
 config_dir = os.path.join(root, "..", "config")
 atlas_dir = os.path.join(root, "..", "output", "17_molecule_atlas_maps")
-pred_dir = os.path.join(root, "..", "data", "processed", "annotation_preds_ref_library")
+pred_dir = os.path.join(root, "..", "data", "processed", ISAURA_PREDS_SUBDIR)
 matrix_path = os.path.join(
     root, "..", "output", "07_score_matrices", "07_score_matrix_full.parquet"
 )
-processed_dir = os.path.join(root, "..", "data", "processed")
 output_dir = os.path.join(root, "..", "output", "18_molecule_atlas_maps")
 os.makedirs(output_dir, exist_ok=True)
 
@@ -100,7 +100,7 @@ def chemical_space(keys):
     out = []
     for province, model in ATLAS_CHEM_PROVINCES:
         names = [f"chem:{model}:{i}" for i in range(len(lattice))]
-        library, blocks = load_chem_blocks(processed_dir, {model: ATLAS_CHEM_MODELS[model]})
+        library, blocks = load_chem_blocks(pred_dir, {model: ATLAS_CHEM_MODELS[model]})
         xy = joint_frame([library[[x, y]].to_numpy(float) for _, x, y in blocks])
         coord_cols = [c for _, x, y in blocks for c in (x, y)]
         weights = train_som(

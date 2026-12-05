@@ -1,16 +1,12 @@
 """Analyse Ersilia Model Hub metadata and plot summary statistics.
 
 Requires the frozen Airtable snapshot named by AIRTABLE_METADATA_FILE in src/default.py
-(run 00_download_data.py first), config/pathogens_of_interest.csv and
-config/model_training_sizes.csv.
+(run 00_download_data.py first).
 
-Counts are written per field; each metadata panel (Tasks & subtasks, Biomedical Area,
-Target Organism, the three donuts, the technical box row, pathogen circle-treemap) is saved as its
-own Nature-sized figure — raster PNG + vector PDF ready for Illustrator — using the reusable
-plotting stack in src/ (plotting_base, plotting_colors, plots_metadata).
-
-Source Type and Output are ALSO rendered as stacked bars segmented by Subtask, so the joint
-distribution reads from one panel instead of two.
+Counts are written per field, and each Figure 1 metadata panel (the subtask waffle, Output and
+Source Type as bars segmented by Subtask, the four donuts and the technical row) is saved as its own
+figure — raster PNG + vector PDF ready for Illustrator — using the plotting stack in src/
+(plotting_base, plotting_colors, plots_metadata). tools/assemble_figure1.py lays them out.
 
 Output
 ------
@@ -19,7 +15,7 @@ Output
     output/01_models_metadata/license_grouped_counts.csv         # simplified licences + reuse class
     output/01_models_metadata/technical_metrics_summary.csv      # runtime, image size, output dim per task
     output/01_models_metadata/output_dimension_bins.csv          # task x decade counts (circle panel)
-    output/01_models_metadata/biomedical_area_groups.csv         # 4-group classification, per area
+    output/01_models_metadata/biomedical_area_groups.csv         # 3 groups, each model counted once
     output/01_models_metadata/models_over_time_by_task.csv       # cumulative series for step 01b
     output/01_models_metadata/png/<panel>.png
     output/01_models_metadata/pdf/<panel>.pdf
@@ -37,18 +33,14 @@ sys.path.append(os.path.join(root, "..", "src"))
 from plots_metadata import save_metadata_figures  # noqa: E402
 from plotting_colors import (LICENSE_CLASS, LICENSE_MISSING, SUBTASK_ORDER,  # noqa: E402
                              TASK_COLORS)
-from plotting_utils import abbrev  # noqa: E402
-from default import (SUBTASK_PARENT, SUBTASK_DISPLAY, BIOAREA_DISPLAY,  # noqa: E402
-                     BIOAREA_GROUP, BIOAREA_GROUP_OTHER, ACTIVITY_SUBTASK,
+from default import (SUBTASK_PARENT, SUBTASK_DISPLAY, ACTIVITY_SUBTASK,  # noqa: E402
+                     BIOAREA_GROUP, BIOAREA_GROUP_PRIORITY,
                      RUNTIME_BATCH, RUNTIME_COLUMN,
                      AIRTABLE_METADATA_FILE, AIRTABLE_SNAPSHOT_DATE)
 from airtable_utils import load_airtable_metadata  # noqa: E402
 
 outpath = os.path.join(root, "..", "output", "01_models_metadata")
 os.makedirs(outpath, exist_ok=True)
-
-pathogens_path = os.path.join(root, "..", "config", "pathogens_of_interest.csv")
-training_sizes_path = os.path.join(root, "..", "config", "model_training_sizes.csv")
 
 df_all = load_airtable_metadata()
 print(f"Metadata: {AIRTABLE_METADATA_FILE} "
@@ -64,9 +56,6 @@ multi_value_fields = {"Output", "Biomedical Area", "Target Organism", "Tag"}
 fields = ["Output", "License", "Task", "Subtask", "Source Type",
           "Biomedical Area", "Target Organism", "Publication Type", "Tag",
           "Docker Architecture"]
-
-# Biomedical Area and Target Organism have many categories; cap at top 10 in the figure.
-top_n = {"Biomedical Area": 10, "Target Organism": 10}
 
 print(f"Total models: {len(df)}\n")
 
@@ -155,14 +144,11 @@ od_bins = pd.crosstab(od["Task"], od["decade"])
 od_bins.columns = [f"{10 ** c}-{10 ** (c + 1) - 1}" for c in od_bins.columns]
 od_bins.to_csv(os.path.join(outpath, "output_dimension_bins.csv"))
 
-# Biomedical Area collapsed into five groups (BIOAREA_GROUP, signed off 2026-08-02, Antifungal split
-# out 2026-08-07, Leishmaniasis added 2026-08-14), over ACTIVITY
-# PREDICTION models only. Two things this counting has to get right:
-#   1. Biomedical Area is MULTI-VALUE, so counts are of DISTINCT MODELS per group, not of area
-#      assignments. Grouping absorbs most of the multiplicity — 16 of the 22 multi-area Annotation
-#      models have all their areas inside one group (AMR+Pneumonia, AMR+Diarrhoea, Gonorrhea+AMR).
-#   2. Models that still span two groups are counted in BOTH, so the bars sum to more than n. That is
-#      the metadata's own claim and is not silently resolved; the count is printed below.
+# Biomedical Area in three groups (BIOAREA_GROUP: Antibacterial, ADMET, Other), over ACTIVITY
+# PREDICTION models only — disease labels belong almost entirely to that subtask. Biomedical Area is
+# multi-value, so a model whose areas fall in more than one group is counted ONCE, in its first group
+# by BIOAREA_GROUP_PRIORITY: the counts then add up to the number of models in the donut's centre.
+# The models resolved this way are printed below.
 act = df[df["Subtask"] == ACTIVITY_SUBTASK]
 ba = act[["Identifier", "Biomedical Area"]].dropna(subset=["Biomedical Area"]).copy()
 ba["Biomedical Area"] = ba["Biomedical Area"].str.split(",")
@@ -173,31 +159,19 @@ _unmapped = sorted(ba.loc[ba["group"].isna(), "Biomedical Area"].unique())
 if _unmapped:
     raise KeyError(f"Biomedical Area values with no BIOAREA_GROUP entry: {_unmapped}. "
                    "Add them to src/default.py — an unmapped area must not vanish from the figure.")
-
-# Substantive groups by size descending, with the catch-all pinned last however large it grows.
-_g = ba.groupby("group")["Identifier"].nunique().sort_values(ascending=False)
-_order = [g for g in _g.index if g != BIOAREA_GROUP_OTHER] + \
-         ([BIOAREA_GROUP_OTHER] if BIOAREA_GROUP_OTHER in _g.index else [])
+_rank = {g: i for i, g in enumerate(BIOAREA_GROUP_PRIORITY)}
+_group = ba.groupby("Identifier")["group"].agg(lambda g: min(g, key=_rank.get))
+_group_counts = _group.value_counts().reindex(BIOAREA_GROUP_PRIORITY, fill_value=0)
 counts["Biomedical Area grouped"] = pd.DataFrame(
-    {"value": _order, "count": [int(_g[g]) for g in _order]})
-# Distinct models behind the five groups, which is NOT their sum: five models carry areas in two
-# different groups, so the counts add to 98 over 93 models. The donut shows this in its hole, and
-# would otherwise state a model count that does not exist.
-counts["Biomedical Area grouped"].attrs["n_models"] = int(ba["Identifier"].nunique())
-(ba.groupby(["group", "Biomedical Area"])["Identifier"].nunique()
-   .rename("n_models").reset_index()
-   .to_csv(os.path.join(outpath, "biomedical_area_groups.csv"), index=False))
-
-_spanning = ba.groupby("Identifier")["group"].nunique()
-_spanning = sorted(_spanning[_spanning > 1].index)
-print(f"\n[biomedical_area] {ACTIVITY_SUBTASK} models: {ba['Identifier'].nunique()} of {len(act)}; "
-      + ", ".join(f"{g} {int(_g[g])}" for g in _order))
-print(f"{'':18s}bars sum to {int(_g.sum())} because {len(_spanning)} model(s) span two groups "
-      f"and are counted in both: {', '.join(_spanning)}")
-
-# Shorten crowded axis labels: Biomedical Area abbreviations and genus-abbreviated organisms.
-counts["Biomedical Area"]["value"] = counts["Biomedical Area"]["value"].replace(BIOAREA_DISPLAY)
-counts["Target Organism"]["value"] = counts["Target Organism"]["value"].map(abbrev)
+    {"value": BIOAREA_GROUP_PRIORITY, "count": [int(c) for c in _group_counts]})
+counts["Biomedical Area grouped"].attrs["n_models"] = int(_group.size)
+counts["Biomedical Area grouped"].to_csv(os.path.join(outpath, "biomedical_area_groups.csv"),
+                                         index=False)
+_multi = ba.groupby("Identifier")["group"].nunique()
+print(f"\n[biomedical_area] {ACTIVITY_SUBTASK} models: {_group.size} of {len(act)}; "
+      + ", ".join(f"{g} {int(c)}" for g, c in _group_counts.items())
+      + f"; {int((_multi > 1).sum())} model(s) span groups and are counted once, by priority: "
+      + ", ".join(sorted(_multi[_multi > 1].index)))
 
 
 # Field x Subtask model counts, feeding the stacked Source Type and Output panels. Rows keep the
@@ -232,10 +206,7 @@ for field in ["Source Type", "Output"]:
 save_metadata_figures(
     counts=counts,
     df=df,
-    pathogens_path=pathogens_path,
-    training_sizes_path=training_sizes_path,
     output_dir=outpath,
-    top_n=top_n,
     cross_tabs=cross_tabs,
 )
 

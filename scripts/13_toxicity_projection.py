@@ -57,15 +57,21 @@ import pandas as pd
 root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
+from airtable_utils import prediction_version  # noqa: E402
 from default import (  # noqa: E402
-    PROJECTION_MODEL_ID, PROJECTION_PREDS_SUBDIR, TOX_PREFIX, TOX_PROJECTION_METHOD,
+    ISAURA_PREDS_SUBDIR,
+    PROJECTION_MODEL_ID,
+    TOX_PREFIX,
+    TOX_PROJECTION_METHOD,
 )
 from eval_property_matrix import property_endpoint_stats, report_missing  # noqa: E402
 from eval_tox_projection import run_all as run_tox_projection  # noqa: E402
 from plots_tox_projection import save_tox_projection_figures  # noqa: E402
 
 projection_file = os.path.join(
-    root, "..", "data", "processed", PROJECTION_PREDS_SUBDIR, f"{PROJECTION_MODEL_ID}_v1.csv")
+    root, "..", "data", "processed", ISAURA_PREDS_SUBDIR,
+    f"{PROJECTION_MODEL_ID}_{prediction_version(PROJECTION_MODEL_ID)}.csv",
+)
 config_dir = os.path.join(root, "..", "config")
 output_dir = os.path.join(root, "..", "output", "13_toxicity_projection")
 property_matrices_dir = os.path.join(root, "..", "output", "08_property_matrices")

@@ -30,7 +30,8 @@ from rdkit import Chem, RDLogger
 root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
-from default import RANDOM_SEED  # noqa: E402
+from airtable_utils import prediction_version  # noqa: E402
+from default import ISAURA_PREDS_SUBDIR, RANDOM_SEED  # noqa: E402
 
 RDLogger.DisableLog("rdApp.*")
 
@@ -45,7 +46,7 @@ ATC_GROUPS = [
     ("P02", "anthelmintic"),
 ]
 library_path = os.path.join(
-    root, "..", "data", "processed", "annotation_preds_ref_library", "eos18ie_v1.csv"
+    root, "..", "data", "processed", ISAURA_PREDS_SUBDIR, f"eos18ie_{prediction_version('eos18ie')}.csv"
 )
 out_path = os.path.join(root, "..", "config", "atlas_molecules.csv")
 

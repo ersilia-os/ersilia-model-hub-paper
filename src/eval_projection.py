@@ -28,6 +28,7 @@ import pandas as pd
 
 from default import (COADD_MODEL_ID, COADD_PROJECTION_METHOD, CORR_CHUNK_SIZE, PROJECTION_BINS,
                      PROJECTION_METHODS, PROJECTION_TOP_N)
+from airtable_utils import prediction_version
 from eval_correlations import latest_version_files
 
 JOIN_COLS = ("key", "input")
@@ -352,19 +353,19 @@ def run_coadd(proj, pred_path, selection_csv, output_dir, method=COADD_PROJECTIO
     return endpoints
 
 
-def load_chem_blocks(processed_dir, models):
+def load_chem_blocks(pred_dir, models):
     """Join the 2D projections of several projection models, compound by compound.
 
     Reads only the coordinate columns of each model's staged reference-library file
-    (``<processed_dir>/<subdir>/<model>_v1.csv``) and joins them on ``key``, so the order of compounds
-    in the files does not matter. Each 2D projection is one block.
+    (``<pred_dir>/<model>_<vMajor>.csv``, major version from the Airtable snapshot) and joins them on
+    ``key``, so the order of compounds in the files does not matter. Each 2D projection is one block.
 
     Parameters
     ----------
-    processed_dir : str
-        ``data/processed``.
+    pred_dir : str
+        ``data/processed/<ISAURA_PREDS_SUBDIR>``.
     models : dict
-        ``{model id: {"subdir": folder, "blocks": {block name: (x column, y column)}}}``, as
+        ``{model id: {"blocks": {block name: (x column, y column)}}}``, as
         ``ATLAS_CHEM_MODELS`` in ``src/default.py``.
 
     Returns
@@ -376,7 +377,7 @@ def load_chem_blocks(processed_dir, models):
     """
     frames, blocks = [], []
     for model, spec in models.items():
-        path = os.path.join(processed_dir, spec["subdir"], f"{model}_v1.csv")
+        path = os.path.join(pred_dir, f"{model}_{prediction_version(model)}.csv")
         rename = {
             src: f"{model}:{block}:{axis}"
             for block, pair in spec["blocks"].items()
