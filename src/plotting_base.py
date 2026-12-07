@@ -37,6 +37,11 @@ stylia.set_style("article")
 # the other presets so every hatched artist in the repo agrees.
 matplotlib.rcParams["hatch.linewidth"] = 0.35
 
+# Legends use stylia's print default (legend.fontsize, 6 pt) in every figure: no legend sets its own
+# size (user rule, 2026-12-05). stylia leaves legend titles at font.size (5 pt), so they are tied to
+# the same value here.
+matplotlib.rcParams["legend.title_fontsize"] = matplotlib.rcParams["legend.fontsize"]
+
 # House style: axis labels read as sentences — "Own-assay AUROC", not "own-assay AUROC". Enforced by
 # wrapping ``stylia.label`` ONCE, here, rather than by capitalising the ~30 label literals spread over
 # the plots_* modules. This is an invariant, and an invariant needs a single enforcement point: with
@@ -172,14 +177,91 @@ class BasePlot:
         """Mark the panel as having no data to draw (``save`` becomes a no-op)."""
         self.is_available = False
 
-    def save(self, output_dir):
+    #: Exact plot-frame size ``(width_mm, height_mm)``, or ``None`` for the usual tight crop. When
+    #: set, ``save`` builds the page around a frame of exactly this size (see ``_fix_frame``).
+    frame_mm = None
+
+    #: ``True`` when the plot has laid out its own page at an exact size (axes placed by hand, layout
+    #: engine off): ``save`` then writes the figure as it is, with no tight crop and no padding.
+    fixed_page = False
+    #: ``True`` to save a fixed page with a transparent background (PNG alpha, no PDF page fill); only
+    #: read on the ``fixed_page`` path.
+    transparent = False
+
+    def _fix_frame(self):
+        """Resize the figure so ``self.ax`` is exactly ``frame_mm`` and the page just holds the rest.
+
+        For panels whose frames must match other panels' exactly: a tight crop only gets the frame
+        to within ~0.25 mm, because the crop moves in steps of text extents. The decorations are
+        laid out once (``tight_layout``), the layout engine is switched off so nothing moves the
+        frame again, and the page grows or shrinks around the frame by the measured decoration
+        margins plus ``savefig.pad_inches``. Twin axes sharing the frame move with it. Works with an
+        axes divider too: the divider's base box is grown until the carved-out frame hits the target.
+        Repeated because a few decorations (an inline axis label, divider tracks sized in percent)
+        depend on the frame size.
+        Raises if the frame does not come out at the requested size.
+        """
+        import matplotlib
+        import matplotlib.pyplot as plt
+        import numpy as np
+
+        plt.figure(self.fig.number)
+        if self.fig.get_layout_engine() is not None:
+            plt.tight_layout()
+        self.fig.set_layout_engine("none")
+        width, height = (v / 25.4 for v in self.frame_mm)
+        pad = matplotlib.rcParams["savefig.pad_inches"]
+        to_in = self.fig.dpi_scale_trans.inverted()
+        # The frame is what ``self.ax`` draws, but what can be set is its ORIGINAL position: an axes
+        # divider (make_axes_locatable) carves tracks, a summary row and a colourbar out of that box,
+        # so the frame is smaller than it. Each pass grows the box by what the frame still lacks; for
+        # a plain axes the two are the same box and one pass is exact.
+        box_w, box_h = (v * s for v, s in zip(self.ax.get_position(original=True).size,
+                                               self.fig.get_size_inches()))
+        for _ in range(8):
+            self.fig.canvas.draw()
+            renderer = self.fig.canvas.get_renderer()
+            fig_w0, fig_h0 = self.fig.get_size_inches()
+            tight = self.fig.get_tightbbox(renderer)
+            frame = self.ax.get_window_extent(renderer).transformed(to_in)
+            box = self.ax.get_position(original=True)
+            box_x0, box_y0 = box.x0 * fig_w0, box.y0 * fig_h0
+            box_w, box_h = box_w + width - frame.width, box_h + height - frame.height
+            # Offsets of the frame inside the box, and of the page content around the frame.
+            in_left, in_bottom = frame.x0 - box_x0, frame.y0 - box_y0
+            left, right = frame.x0 - tight.x0, tight.x1 - frame.x1
+            bottom, top = frame.y0 - tight.y0, tight.y1 - frame.y1
+            fig_w, fig_h = left + width + right + 2 * pad, bottom + height + top + 2 * pad
+            same = [a for a in self.fig.axes
+                    if np.allclose(a.get_position(original=True).bounds, box.bounds)]
+            self.fig.set_size_inches(fig_w, fig_h)
+            # The figure size snaps to whole pixels at the figure dpi (~0.25 mm at 100 dpi), so the
+            # axes are placed against the size it actually took, not the one asked for — otherwise
+            # the frame cycles around the target by that step and never settles.
+            fig_w, fig_h = self.fig.get_size_inches()
+            rect = [(left + pad - in_left) / fig_w, (bottom + pad - in_bottom) / fig_h,
+                    box_w / fig_w, box_h / fig_h]
+            for a in same:
+                a.set_position(rect)
+        self.fig.canvas.draw()
+        frame = self.ax.get_window_extent(self.fig.canvas.get_renderer()).transformed(to_in)
+        got = (frame.width * 25.4, frame.height * 25.4)
+        if any(abs(g - w) > 0.01 for g, w in zip(got, self.frame_mm)):
+            raise ValueError(f"{self.name}: frame came out {got[0]:.2f} x {got[1]:.2f} mm, "
+                             f"not {self.frame_mm[0]} x {self.frame_mm[1]} mm")
+        tight = self.fig.get_tightbbox(self.fig.canvas.get_renderer())
+        if tight.x0 < -0.01 or tight.y0 < -0.01 or tight.x1 > fig_w + 0.01 or tight.y1 > fig_h + 0.01:
+            raise ValueError(f"{self.name}: content falls outside the page")
+
+    def save(self, output_dir, pdf=True):
         """Save this plot as a standalone figure into ``output_dir``.
 
         Writes both a raster preview (``output_dir/png/<name>.png``, 600 dpi) and a vector
         copy for Illustrator (``output_dir/pdf/<name>.pdf``, fonts embedded), then closes the
         figure. Only meaningful when the plot built its own figure (``ax=None``); a builder
         that composes a shared figure saves the whole figure itself. No-op when the plot is
-        not applicable.
+        not applicable. ``pdf=False`` skips the vector copy (only for a step that explicitly
+        waives it, e.g. hundreds of per-molecule terrain maps).
         """
         if not self.is_available:
             return
@@ -188,12 +270,29 @@ class BasePlot:
         png_dir = os.path.join(output_dir, "png")
         pdf_dir = os.path.join(output_dir, "pdf")
         os.makedirs(png_dir, exist_ok=True)
-        os.makedirs(pdf_dir, exist_ok=True)
+        if pdf:
+            os.makedirs(pdf_dir, exist_ok=True)
         # Make THIS plot's figure current so stylia.save_figure targets it, regardless of how
         # many other figures are open (plots may be constructed before any are saved).
         plt.figure(self.fig.number)
+        if self.fixed_page:
+            for path in [os.path.join(png_dir, self.name + ".png")] + (
+                    [os.path.join(pdf_dir, self.name + ".pdf")] if pdf else []):
+                self.fig.savefig(path, dpi=600, transparent=self.transparent)
+            plt.close(self.fig)
+            return
+        if self.frame_mm is not None:
+            # Fixed frame: the page is built around it, so no tight crop (it would move the frame).
+            self._fix_frame()
+            self.fig.savefig(os.path.join(png_dir, self.name + ".png"), dpi=600, transparent=False)
+            if pdf:
+                self.fig.savefig(os.path.join(pdf_dir, self.name + ".pdf"), dpi=600,
+                                 transparent=False)
+            plt.close(self.fig)
+            return
         stylia.save_figure(os.path.join(png_dir, self.name + ".png"))
-        stylia.save_figure(os.path.join(pdf_dir, self.name + ".pdf"))
+        if pdf:
+            stylia.save_figure(os.path.join(pdf_dir, self.name + ".pdf"))
         plt.close(self.fig)
 
 

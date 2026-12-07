@@ -4,10 +4,13 @@ import os
 
 import pandas as pd
 
-from default import AIRTABLE_METADATA_FILE, AIRTABLE_STATUS_REMAP
+from default import (
+    AIRTABLE_METADATA_FILE,
+    AIRTABLE_STATUS_REMAP,
+)
 
 root = os.path.dirname(os.path.abspath(__file__))
-AIRTABLE_METADATA_PATH = os.path.join(root, "..", "data", "raw", AIRTABLE_METADATA_FILE)
+AIRTABLE_METADATA_PATH = os.path.join(root, "..", "config", AIRTABLE_METADATA_FILE)
 
 
 def load_airtable_metadata(path: str = AIRTABLE_METADATA_PATH, verbose: bool = True) -> pd.DataFrame:
@@ -66,6 +69,7 @@ def prediction_version(model_id: str, meta: pd.DataFrame | None = None) -> str:
     ------
     ValueError
         If the model is not in the snapshot or has no release.
+
     """
     meta = load_airtable_metadata(verbose=False) if meta is None else meta
     release = meta.loc[meta["Identifier"] == model_id, "Release"]

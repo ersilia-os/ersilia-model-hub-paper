@@ -1,5 +1,5 @@
 """Per-ENDPOINT agreement statistics — the endpoint-level view of step 09's two pathogen-level
-agreement summaries, plus a confounder check used by step 14.
+agreement summaries, plus a confounder check used by step 11.
 
 Step 09 answers "do a pathogen's endpoints agree with each other more than with other pathogens'
 endpoints?" TWICE — once via top-N Jaccard overlap, once via AUROC self-performance — and both of
@@ -12,16 +12,16 @@ Two statistics per endpoint, reported side by side, each against the same two co
 
 - **AUROC (upranking)** — the endpoint's raw score used to rank the library, scored against a peer
   endpoint's top-``ACTIVITY_BINARIZE_TOP_N`` compounds as the positive class. Read straight from
-  step 09's ``09_activity_self_performance.csv``, which already holds the full directed 300x300
+  step 09's ``09_activity_self_performance.csv``, which already holds the full directed 315x315
   grid. This is the "can it uprank" number: 0.5 is chance, and **below 0.5 means the endpoint ranks
   its peers' actives BELOW its own inactives**.
 - **Top-N Jaccard (overlap)** — the overlap of the two endpoints' top-1000 compound sets, read from
   step 09's ``09_jaccard_top1000_baseline_matrix.csv``. Symmetric, so it has no direction.
 
-A third, optional statistic — the **confounder check** — is added by step 14, after its own
+A third, optional statistic — the **confounder check** — is added by step 11, after its own
 property-predictor analysis has run: the strongest physchem/abx/cytotox predictor of each endpoint's
-own top-1000, read from step 14's ``14_predictor_performance.csv``. It is not available at step-09
-time (step 14 has not run yet), so :func:`endpoint_quality_table` treats it as optional.
+own top-1000, read from step 11's ``11_predictor_performance.csv``. It is not available at step-09
+time (step 11 has not run yet), so :func:`endpoint_quality_table` treats it as optional.
 
 Each is summarised as a ``same_median`` (over the endpoint's own pathogen's other endpoints), a
 ``diff_median`` (over every endpoint of the OTHER pathogens in scope), and their difference, which
@@ -53,7 +53,7 @@ which endpoints are genuinely off is a scientific judgement left to the reader. 
 is reported, ``n_below_chance_peers``, is a definition (AUROC < 0.5 is inverse ranking) rather than
 a chosen cutoff.
 
-Everything is a re-slice of CSVs steps 09 and 14 already wrote — no pass over the 1.5 GB score
+Everything is a re-slice of CSVs steps 09 and 11 already wrote — no pass over the 1.7 GB score
 matrix, so the whole module runs in seconds.
 """
 
@@ -67,12 +67,12 @@ from eval_correlations import (column_metric_pairs, multi_column_pathogen_nodes,
 
 def _endpoint_key(model_id, column_name):
     """The ``"{model_id}:{column_name}"`` endpoint identifier used by every self-performance /
-    predictor-performance CSV (steps 09 and 14).
+    predictor-performance CSV (steps 09 and 11).
 
     The bridge between the repo's two naming conventions: step 09's matrices are keyed
     ``"{pathogen}__{model_id}__{column_name}"`` (built by
     :func:`eval_correlations.build_named_score_matrix`), while the self-performance (step 09) and
-    predictor-performance (step 14) long frames are keyed this way. Joining the two metrics is the
+    predictor-performance (step 11) long frames are keyed this way. Joining the two metrics is the
     only place both appear, so the conversion lives here rather than being spelled out at each call
     site.
     """
@@ -255,7 +255,7 @@ def auroc_endpoint_pairs(self_perf, meta):
     perfect value into every endpoint's same-pathogen distribution.
 
     ``same_pathogen`` is recomputed from ``meta`` rather than taken from the file's ``same_organism``
-    column: that column was computed against all 57 organisms, and the comparator here is the
+    column: that column was computed against all 58 organisms, and the comparator here is the
     in-scope pathogens only.
     """
     pathogen = meta.set_index("endpoint")["pathogen"]
@@ -271,6 +271,15 @@ def auroc_endpoint_pairs(self_perf, meta):
                                  "same_pathogen", "different_pathogen")
     return block[["endpoint", "peer", "pathogen", "peer_pathogen", "category",
                   "same_model", "auroc"]]
+
+
+def _mean_top_quartile(values):
+    """Mean of the values at or above their own 75th percentile (NaN-safe; NaN if none)."""
+    v = np.asarray(values, dtype=float)
+    v = v[np.isfinite(v)]
+    if not len(v):
+        return np.nan
+    return float(v[v >= np.percentile(v, 75)].mean())
 
 
 def auroc_endpoint_stats(pairs, chance=PREDICTOR_CHANCE_LEVEL):
@@ -289,12 +298,21 @@ def auroc_endpoint_stats(pairs, chance=PREDICTOR_CHANCE_LEVEL):
     ``n_below_chance_peers`` counts the same-pathogen peers this endpoint ranks below chance. It is
     a definition, not a threshold: AUROC < 0.5 means the peer's actives were ranked below its
     inactives, which is a statement about direction rather than a chosen cutoff.
+
+    ``auroc_out_*_mean`` and ``auroc_out_*_mean_top25`` (2026-12-02, user-directed) are alternative
+    summaries of the same outgoing distribution for the endpoint-specificity panel: the plain mean,
+    and the mean of the peers at or above the endpoint's own 75th percentile (its best-agreeing
+    quarter of peers, see :func:`_mean_top_quartile`).
     """
     same = pairs[pairs["category"] == "same_pathogen"]
     diff = pairs[pairs["category"] == "different_pathogen"]
     out = pd.DataFrame({
         "auroc_out_same_median": same.groupby("endpoint")["auroc"].median(),
         "auroc_out_diff_median": diff.groupby("endpoint")["auroc"].median(),
+        "auroc_out_same_mean": same.groupby("endpoint")["auroc"].mean(),
+        "auroc_out_diff_mean": diff.groupby("endpoint")["auroc"].mean(),
+        "auroc_out_same_mean_top25": same.groupby("endpoint")["auroc"].agg(_mean_top_quartile),
+        "auroc_out_diff_mean_top25": diff.groupby("endpoint")["auroc"].agg(_mean_top_quartile),
         "auroc_out_min": same.groupby("endpoint")["auroc"].min(),
         "n_below_chance_peers": same.assign(low=same["auroc"] < chance)
                                     .groupby("endpoint")["low"].sum(),
@@ -308,7 +326,7 @@ def auroc_endpoint_stats(pairs, chance=PREDICTOR_CHANCE_LEVEL):
 def confounder_stats(predictor_perf, meta, chance=PREDICTOR_CHANCE_LEVEL):
     """The strongest physchem / cytotox / abx predictor of each endpoint's own top-1000.
 
-    Read from step 14's ``14_predictor_performance.csv`` (101 property predictors x 300 activity
+    Read from step 11's ``11_predictor_performance.csv`` (101 property predictors x 315 activity
     targets). The question it answers is different from the peer-agreement one: an endpoint whose
     top-1000 is recovered almost perfectly by a single physicochemical descriptor is, whatever its
     peer agreement, largely reproducing a property filter rather than a bioactivity ranking.
@@ -349,9 +367,9 @@ def endpoint_quality_table(meta, jac_stats, auroc_stats, overlap_stats=None, bed
     ``auroc_stats`` added for the endpoint-specificity panel comparison (2026-09-03) — raw top-1000
     overlap count and BEDROC(alpha=20), rather than Jaccard ratio and plain AUROC.
 
-    ``conf_stats`` is optional (default ``None``): step 09 builds this table before step 14's
+    ``conf_stats`` is optional (default ``None``): step 09 builds this table before step 11's
     property-predictor analysis has run, so it calls this with the Jaccard/AUROC statistics only.
-    Step 14 re-derives the same table with ``conf_stats`` supplied, adding the confounder columns.
+    Step 11 re-derives the same table with ``conf_stats`` supplied, adding the confounder columns.
 
     Sorted by ``auroc_out_same_median`` ASCENDING, so the endpoints least able to uprank their own
     pathogen's peers are at the top. ``rank_overall`` and ``rank_within_pathogen`` follow the same

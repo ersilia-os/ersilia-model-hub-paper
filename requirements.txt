@@ -1,8 +1,24 @@
 eosvc==1.2.0
-isaura==2.4.1
-git+https://github.com/ersilia-os/eosframes.git@v1.1.0
-pandas==2.3.0
-numpy==2.5.1
+# isaura is NOT installed from this file: every isaura release (2.4.1 to 2.4.3) pins pandas==2.3.0 and
+# psutil==7.0.0 exactly, which conflicts with pandas 3 (required by eosquality 0.4.1). It works with
+# pandas 3 (tested 2026-12-05: downloads identical to the pandas 2.3 files at float32, isaura's storage
+# precision; only the text form of the floats changes). Install it after this file with:
+#     pip install --no-deps isaura==2.4.1
+# Its other dependencies, at the versions tested:
+boto3==1.43.106
+duckdb==1.5.6
+loguru==0.7.3
+pybloom-live==4.0.0
+python-dotenv==1.2.4
+pyyaml==6.0.3
+questionary==2.1.1
+rich-click==1.9.9
+rich==15.0.0
+tqdm==4.70.1
+psutil==7.2.2
+eosframes==1.2.0
+pandas==3.1.2  # pandas 3 since 2026-12-05 (eosquality 0.4.1 needs >= 3.0.2)
+numpy==2.5.1  # needs Python >= 3.12
 stylia==1.0.1
 matplotlib==3.11.1
 requests==2.32.5
@@ -10,7 +26,7 @@ circlify==0.15.1
 scikit-learn==1.8.0
 scipy==1.17.1
 pyarrow==25.0.1
-# FPSim2: fingerprint similarity search, used by xx_chembl_models_reflib.py / xx_chembl_models_drugbank.py
+# FPSim2: fingerprint similarity search; eosquality 0.4.1 pins this exact version.
 FPSim2==0.7.4
 # Explicit exception to the "stylia only" plotting rule (CLAUDE.md), scoped to step 15's chord
 # diagrams only — matplotlib has no chord-diagram primitive, and pycirclize draws proper circos
@@ -19,13 +35,12 @@ FPSim2==0.7.4
 # features, unused here) — unavoidable, not a direct choice.
 pycirclize==1.10.1
 
-# eosquality: prediction-quality scoring for Ersilia model outputs, used by
-# xx_eosquality.py. Work in progress and unreleased — pinned to a git ref, not a version.
-git+https://github.com/ersilia-os/eosquality.git@d63ec34
+# eosquality: training-data distance of the reference library, step 16 (pre-fitted store via
+# catalog()/fetch(), in the `paper` env since 2026-12-05).
+eosquality==0.4.1
 # rdkit pinned to EXACTLY the version the published eosquality reference-library index was
 # built with (see its metadata.json). eosquality's VectorIndex._check_rdkit_version
 # (vectorindex.py:363-377) compares the two with a strict string `!=` and raises
 # RuntimeError on ANY difference, so 2026.3.2+ cannot load the canonical index at all.
-# This pin binds the whole `paper` env (eosquality is installed there alongside the rest of
-# the project); before it, rdkit arrived transitively via eosframes/isaura with no pin.
+# eosquality 0.4.1 pins the same version. This pin binds the whole `paper` env.
 rdkit==2026.3.1

@@ -2,11 +2,11 @@
 
 The foundation of the correlation analysis. Every annotation model was run on the SAME
 ~1.35M-compound reference library and staged by ``00_download_data.py`` as
-``data/processed/annotation_preds_ref_library/{model_id}_{version}.csv``, all aligned on ``key``, so
+``data/processed/isaura_preds_ref_library/{model_id}_{version}.csv``, all aligned on ``key``, so
 the predictions form a clean rectangular matrix with no compound alignment needed.
 
 Reads the raw prediction CSVs and derives the **named matrix** — the raw scores for every
-``selected == Yes`` endpoint in ``config/08_endpoint_selection.csv``, columns renamed
+``selected == Yes`` endpoint in ``config/endpoint_selection.csv``, columns renamed
 ``{pathogen_code}__{model_id}__{column_name}`` so pathogen and source model read straight off the
 column name. Downstream steps derive their own scaled/row-normalized variants from this in memory
 (column z-score or rank-percentile, then row L2 or L1 normalization — see ``eval_correlations.
@@ -35,13 +35,14 @@ differ only by a constant factor — multiply by ``n_endpoints`` in the CSV for 
 
 **The centre of this distribution is fixed by construction, not a finding.** Each percentile-rank
 column has mean ~= 0.5, so the grand mean of the row means is ~= 0.5 necessarily. Only the spread and
-shape carry information: at 260 endpoints the observed SD was 0.133 against the ~0.018 that mutually
+shape carry information: at 315 endpoints the observed SD is 0.1322 against the ~0.0163 that mutually
 independent endpoints would give, i.e. the endpoints share a great deal of signal. What that means
 substantively — shared chemistry, correlated training data, genuine broad-spectrum compounds — is not
 something these numbers settle.
 
-Rows are NOT dropped for missing values: 15 compounds have one unscored endpoint
-(``pfalciparum__eos4zfy__maip_score``), so their mean is taken over one fewer endpoint. The
+Rows are NOT dropped for missing values: 12,208 compounds have one unscored endpoint (12,193 lack
+``ecoli__eos8bpb__activity_score``, 15 lack ``pfalciparum__eos4zfy__maip_score``), so their mean is
+taken over one fewer endpoint. The
 per-compound CSV carries ``n_endpoints`` per row, making those visible rather than silently averaged
 differently.
 
@@ -67,16 +68,16 @@ import pandas as pd
 root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
-from default import ANNOTATION_PREDS_SUBDIR  # noqa: E402
+from default import ISAURA_PREDS_SUBDIR  # noqa: E402
 from eval_correlations import build_full_library_matrix, build_named_score_matrix, scale_matrix  # noqa: E402
 from plots_matrix_analyses import MeanRankDistributionPlot  # noqa: E402
 
-pred_dir = os.path.join(root, "..", "data", "processed", ANNOTATION_PREDS_SUBDIR)
+pred_dir = os.path.join(root, "..", "data", "processed", ISAURA_PREDS_SUBDIR)
 output_dir = os.path.join(root, "..", "output", "07_score_matrices")
 config_dir = os.path.join(root, "..", "config")
 os.makedirs(output_dir, exist_ok=True)
 
-endpoint_selection_path = os.path.join(config_dir, "08_endpoint_selection.csv")
+endpoint_selection_path = os.path.join(config_dir, "endpoint_selection.csv")
 pathogens_of_interest_path = os.path.join(config_dir, "pathogens_of_interest.csv")
 full_matrix_cache_path = os.path.join(output_dir, "07_score_matrix_full.parquet")
 
@@ -90,7 +91,7 @@ if not os.path.exists(full_matrix_cache_path):
           f"{time.time() - t0:.1f}s")
     del full
 
-#: Mean-percentile-rank outputs (former step 09). Skip-if-exists; the per-compound CSV is the
+#: Mean-percentile-rank outputs (from a former standalone script). Skip-if-exists; the per-compound CSV is the
 #: marker, since it is the expensive one to write.
 mean_rank_csv = os.path.join(output_dir, "07_mean_rank_per_compound.csv")
 mean_rank_quantiles_csv = os.path.join(output_dir, "07_mean_rank_quantiles.csv")
@@ -99,7 +100,7 @@ QUANTILES = [0.001, 0.01, 0.05, 0.25, 0.5, 0.75, 0.95, 0.99, 0.999]
 mean_rank_pending = not os.path.exists(mean_rank_csv)
 
 # --------------------------------------------------------------------------- #
-# Mean percentile rank per compound (former step 09)                          #
+# Mean percentile rank per compound (former standalone script)                   #
 # --------------------------------------------------------------------------- #
 if not mean_rank_pending:
     print(f"[skip] {os.path.basename(mean_rank_csv)} already exists. Delete it to rebuild.")

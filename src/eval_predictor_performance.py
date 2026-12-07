@@ -1,9 +1,9 @@
-"""Steps 09/14 analysis engine — activity endpoints as predictors of each other, and property/
+"""Steps 09/12 analysis engine — activity endpoints as predictors of each other, and property/
 resemblance columns as predictors of pathogen activity.
 
 Two independent orchestrators share the machinery below, split along a real data boundary: step 09's
 :func:`run_activity_self_performance` reads ONLY the step-07 bioactivity matrix (no property data
-enters it at all), while step 14's :func:`run_predictor_performance` additionally reads the step-08
+enters it at all), while step 11's :func:`run_predictor_performance` additionally reads the step-08
 physchem/abx/cytotox property blocks and treats every one of their columns as a PREDICTOR, with every
 curated activity endpoint as a binary TARGET, giving one performance value per (predictor, target)
 pair.
@@ -13,7 +13,7 @@ and no seed is involved. Each number is a rank statistic over the full 1.35M-com
 
 Targets
 -------
-The ``selected == "Yes"`` rows of ``config/08_endpoint_selection.csv``, read from step 07's cached
+The ``selected == "Yes"`` rows of ``config/endpoint_selection.csv``, read from step 07's cached
 matrix. All are ``direction == "higher"`` (asserted), so binarization is unambiguous: the
 :data:`default.ACTIVITY_BINARIZE_TOP_N` highest-scoring compounds are the positive class and every
 remaining compound is negative — a rank cutoff on a fixed count, never a score threshold.
@@ -27,7 +27,7 @@ Chosen per predictor from its own value type, resolved on the FULL column (see
     ``sklearn.roc_auc_score``. The predictor is ranked ONCE (ties averaged, so the result is exact);
     each target is then a 1000-element gather and sum. The direct route would be ~26k AUROC calls
     over 1.35M rows each — hours of work for numerically identical answers. Verified against sklearn
-    in the step-14 script's spot-check.
+    in the step-11 script's spot-check.
 *   **binary -> balanced accuracy.** AUROC of a two-valued score collapses to a single operating
     point, so the standard imbalanced-data pairing is used instead.
 
@@ -41,9 +41,9 @@ Missing values
 Nothing is imputed and nothing is dropped library-wide. Two independent cases, both user-directed
 and both recorded in the outputs rather than absorbed silently:
 
-*   A TARGET with unscored compounds (currently ``eos4zfy:maip_score``, 15 of 1,355,109): an
-    unscored compound cannot be claimed to be in the top N, so it is ineligible for the positive
-    class and stays negative.
+*   A TARGET with unscored compounds (currently ``eos8bpb:activity_score``, 12,193 of 1,355,109,
+    and ``eos4zfy:maip_score``, 15): an unscored compound cannot be claimed to be in the top N, so it
+    is ineligible for the positive class and stays negative.
 *   A PREDICTOR with unscored compounds (currently the 11 ``eos6ojg`` columns, the same 6 compounds
     in each): evaluated pairwise-complete over its scored subset, with ``n_compounds`` and
     ``n_unscored`` carried in the summary CSV. Filling 0 was rejected — these are similarity counts,
@@ -86,7 +86,7 @@ def selected_targets(selection_csv):
         raise ValueError(
             f"{len(wrong)} selected endpoint(s) in {os.path.basename(selection_csv)} are not "
             f"direction=higher: {wrong['column_name'].tolist()}. Binarization assumes top-N is "
-            "most active — resolve the direction before running step 09 or 14.")
+            "most active — resolve the direction before running step 09 or 12.")
 
     sel["target"] = sel["model_id"] + ":" + sel["column_name"]
     return sel[["model_id", "column_name", "organism", "target"]].reset_index(drop=True)
@@ -100,7 +100,7 @@ def available_targets(parquet_path, targets):
     written) will be selected in the config but missing from the cache.
 
     Excluding rather than raising is user-directed, and the excluded list is both printed and written
-    to ``{step}_excluded_targets.csv`` by the caller (step 09 or step 14) — a narrowed analysis must
+    to ``{step}_excluded_targets.csv`` by the caller (step 09 or step 11) — a narrowed analysis must
     never be silent. The fix is to remove ``07_score_matrix_full.parquet`` and re-run
     ``07_score_matrices.py``, which re-extracts from the raw files.
     """
@@ -121,7 +121,7 @@ def target_top_indices(parquet_path, targets, top_n=ACTIVITY_BINARIZE_TOP_N, bat
     """``{target: int64[top_n]}`` of ROW POSITIONS of each target's ``top_n`` highest scores.
 
     Reads the step-07 matrix in column batches and reduces each column immediately, so only ~1 MB of
-    indices survives rather than a 1.35M x 260 float matrix (~2.8 GB). ``np.argpartition`` is used
+    indices survives rather than a 1.35M x 315 float matrix (~3.4 GB). ``np.argpartition`` is used
     rather than a full sort: only membership of the top-N matters, not the order within it.
 
     Row POSITIONS (not keys) are returned because every source is verified to share one key order,
@@ -154,8 +154,8 @@ def target_top_indices(parquet_path, targets, top_n=ACTIVITY_BINARIZE_TOP_N, bat
         del df
         print(f"  [targets] {min(i + batch, len(names))}/{len(names)} reduced to top {top_n}")
 
-    # Reported, never silently absorbed: currently only eos4zfy:maip_score, 15 of 1,355,109
-    # compounds — the same partially-scored compounds step 09 keeps and tracks. Signed off to stay
+    # Reported, never silently absorbed: currently eos8bpb:activity_score (12,193 of 1,355,109
+    # compounds) and eos4zfy:maip_score (15) — the same partially-scored compounds step 09 keeps and tracks. Signed off to stay
     # in the negative class. A column missing enough scores to matter would show up here loudly.
     if n_nan:
         total = sum(n_nan.values())
@@ -313,7 +313,7 @@ def pathogen_subset_endpoints(targets, pathogens_csv, consensus_col=CONSENSUS_CO
 
 
 def activity_self_performance(parquet_path, targets, tops, n_total, batch=TARGET_BATCH):
-    """The 260 x 260 block: each activity endpoint's RAW score against every endpoint's top-N
+    """The 315 x 315 block: each activity endpoint's RAW score against every endpoint's top-N
     binarization, as AUROC (``value``) AND BEDROC(alpha=20) (``value_bedroc``).
 
     Same machinery as the property predictors, with the activity endpoints on both sides — the
@@ -330,7 +330,7 @@ def activity_self_performance(parquet_path, targets, tops, n_total, batch=TARGET
         only as a correctness check that the pipeline returns 1.0 where it must, and is excluded
         from the figure.
     *   ``same_organism`` — two endpoints of the same pathogen. Expected to agree; this is model
-        self-consistency, not cross-pathogen predictive power. Note that the 41 organisms with a
+        self-consistency, not cross-pathogen predictive power. Note that the 42 organisms with a
         single selected endpoint have NO same-organism pairs once self-pairs are removed.
     *   ``same_model`` — two columns of one model, which share training data.
     """
@@ -474,7 +474,7 @@ def _assert_key_alignment(property_csvs, parquet_path):
         k = pd.read_csv(path, usecols=[KEY_COL])[KEY_COL]
         if not k.equals(k07):
             raise ValueError(
-                f"Key order in {os.path.basename(path)} differs from the step-07 matrix; step 14 "
+                f"Key order in {os.path.basename(path)} differs from the step-07 matrix; step 11 "
                 "compares them positionally. Rebuild them from the same reference library before "
                 "continuing.")
     print(f"[predictor-perf] key order verified across {len(property_csvs) + 1} sources "
@@ -488,7 +488,7 @@ def run_activity_self_performance(parquet_path, selection_csv, pathogens_csv, ou
 
     Bioactivity-only: reads nothing but the step-07 matrix, no property/resemblance data enters this
     analysis at all, which is exactly what lets it live in step 09 rather than alongside the
-    property-predictor analysis in step 14. Writes ``09_activity_self_performance.csv`` (all
+    property-predictor analysis in step 11. Writes ``09_activity_self_performance.csv`` (all
     selected targets) and ``09_pathogen_subset_self_performance.csv`` (restricted to the 15 pathogens
     of interest, consensus models collapsed).
     """
@@ -534,15 +534,15 @@ def run_activity_self_performance(parquet_path, selection_csv, pathogens_csv, ou
 def run_predictor_performance(property_csvs, parquet_path, selection_csv, output_dir,
                               pathogens_csv=None, top_n=ACTIVITY_BINARIZE_TOP_N,
                               coadd_model=COADD_MODEL_ID):
-    """Step 14 orchestrator. Writes the long per-pair CSV and the per-predictor summary."""
+    """Step 11 orchestrator. Writes the long per-pair CSV and the per-predictor summary."""
     from scipy.stats import rankdata
 
     n_total = _assert_key_alignment(property_csvs, parquet_path)
 
     targets, excluded = available_targets(parquet_path, selected_targets(selection_csv))
     if len(excluded):
-        excluded.to_csv(os.path.join(output_dir, "14_excluded_targets.csv"), index=False)
-        print(f"      -> 14_excluded_targets.csv ({len(excluded)} rows)")
+        excluded.to_csv(os.path.join(output_dir, "12_excluded_targets.csv"), index=False)
+        print(f"      -> 12_excluded_targets.csv ({len(excluded)} rows)")
     print(f"[predictor-perf] {len(targets)} activity targets, binarized at top {top_n} "
           f"(prevalence {top_n / n_total:.5%})")
     tops = target_top_indices(parquet_path, targets, top_n=top_n)
@@ -629,8 +629,8 @@ def run_predictor_performance(property_csvs, parquet_path, selection_csv, output
     perf = pd.DataFrame(records)
     summary = pd.DataFrame(summaries)
 
-    perf_path = os.path.join(output_dir, "14_predictor_performance.csv")
-    summary_path = os.path.join(output_dir, "14_predictor_summary.csv")
+    perf_path = os.path.join(output_dir, "11_predictor_performance.csv")
+    summary_path = os.path.join(output_dir, "11_predictor_summary.csv")
     perf.to_csv(perf_path, index=False)
     summary.to_csv(summary_path, index=False)
 
@@ -652,7 +652,7 @@ def run_predictor_performance(property_csvs, parquet_path, selection_csv, output
               f"x {len(sub_targets)} pathogen endpoints")
         curated = curated_predictor_performance(property_csvs, sub_targets, sub_tops,
                                                 n_total)
-        cur_path = os.path.join(output_dir, "14_curated_predictor_performance.csv")
+        cur_path = os.path.join(output_dir, "11_curated_predictor_performance.csv")
         curated.to_csv(cur_path, index=False)
         print(f"  -> {os.path.basename(cur_path)} ({len(curated)} rows; "
               f"{int(curated['same_model'].sum())} same-model pairs flagged)")

@@ -1,15 +1,16 @@
 """Step 06 analysis engine — evaluate the public ChEMBL pathogen models on CoAdd.
 
 Each organism that has both a ChEMBL model and a CoAdd reference strain (``COADD_REF_STRAINS``,
-8 organisms) is scored on that reference strain, for both endpoints (single-point ``inhib_50``
-and MIC ``mic_10``); metrics are reported ``raw`` + ``dedup`` (dedup removes the model's ChEMBL
+8 organisms; 7 get an AUROC, as efaecium's only endpoint has no actives) is scored on that
+reference strain, for both endpoints (single-point ``inhib_50`` and MIC ``mic_10``); metrics are reported ``raw`` + ``dedup`` (dedup removes the model's ChEMBL
 training compounds). Writes small summary CSVs into ``output/06_coadd_validation/`` that
 ``plots_coadd`` consumes.
 
 This is the mirror of step 05 (EU OpenScreen) on the CoAdd dataset. The CoAdd model ``eos3dys``
-is NOT evaluated here — it is validated the other way round (on EU OpenScreen) in step 05's
-``eos3dys_validation/``. CoAdd is richer (many strains/cutoffs per organism); this first version
-stays on the reference strain + two headline cutoffs, deferring the full multi-strain matrix.
+is NOT evaluated here (scoring it on CoAdd labels would be in-sample). CoAdd is richer (many
+strains/cutoffs per organism); this step stays on the reference strain + two headline cutoffs,
+plus hit promiscuity, exclusive vs shared hit AUROC and training-set overlap on the ``inhib_50``
+reference strains. The full multi-strain matrix is not built.
 
 Reuses the shared IO/merge/metric primitives in :mod:`eval_common`.
 """
@@ -48,7 +49,7 @@ def run_coadd(pred_dir, coadd_root, config, train_cache):
 
     Iterates ``COADD_REF_STRAINS`` (the organisms with a designated CoAdd reference strain — the
     CoAdd analogue of the EU OpenScreen shared set). Returns a list of metric records with an
-    ``endpoint`` field (inhib_50 / mic_10), raw + dedup. Models with no step-04 CoAdd prediction
+    ``endpoint`` field (inhib_50 / mic_10), raw + dedup. Models with no CoAdd prediction file
     yet are skipped (logged).
     """
     name_by_code = dict(zip(config["code"], config["pathogen"]))
@@ -77,7 +78,7 @@ def run_coadd(pred_dir, coadd_root, config, train_cache):
 def build_coadd_leakage_report(config, coadd_root, train_cache):
     """Overlap between each model's ChEMBL training InChIKeys and its CoAdd reference-strain data.
 
-    One row per (organism, endpoint) with a strain file — independent of whether the step-04
+    One row per (organism, endpoint) with a strain file — independent of whether the
     prediction exists yet. Mirrors ``eval_euopenscreen.build_leakage_report``.
     """
     name_by_code = dict(zip(config["code"], config["pathogen"]))
@@ -251,17 +252,17 @@ def run_coadd_exclusivity(pred_dir, coadd_root, config, train_cache):
     return records
 
 
-def run_all(pred_dir, coadd_root, models_root, config_path, output_dir):
+def run_all(pred_dir, coadd_root, datasets_dir, config_path, output_dir):
     """Run the CoAdd analyses and write the summary CSVs into ``output_dir``.
 
     A thin orchestrator, mirroring ``eval_euopenscreen.run_all``. Returns a dict of the written
     DataFrames.
     """
     config = pd.read_csv(config_path)  # columns: pathogen, code, eosid
-    train_cache = {code: training_inchikeys(models_root, code) for code in config["code"]}
+    train_cache = {code: training_inchikeys(datasets_dir, code) for code in config["code"]}
     if all(v is None for v in train_cache.values()):
         print("[leakage] no training sets found under "
-              f"{os.path.join(models_root, 'output', '07_datasets')} — reporting RAW only")
+              f"{datasets_dir} — reporting RAW only (run 00_download_data.py)")
 
     print("[CoAdd] evaluating own-strain AUROC (inhib_50 + mic_10) ...")
     coadd_df = pd.DataFrame(run_coadd(pred_dir, coadd_root, config, train_cache))

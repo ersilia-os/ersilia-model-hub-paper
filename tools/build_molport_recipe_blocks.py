@@ -1,20 +1,20 @@
-"""Generate config/23_molport_recipe_blocks.csv, the declarative definition of every MolPort recipe.
+"""Generate config/molport_recipe_blocks.csv, the declarative definition of every MolPort recipe.
 
 Why this file exists
 --------------------
-Recipe membership used to live in the `recipe` column of config/22_molport_endpoints.csv, which
+Recipe membership used to live in the `recipe` column of config/molport_endpoints.csv, which
 worked while there were four recipes and stopped working at fourteen: a model belongs to many
 recipes, in different blocks, sometimes in opposite directions (an organism scored UP in one recipe
 is scored DOWN in a selectivity recipe). One row per (recipe, block, column) expresses that; a
 pipe-joined string in a shared column does not.
 
-config/22_molport_endpoints.csv therefore keeps one job — deciding what step 22 downloads — and
+config/molport_endpoints.csv therefore keeps one job — deciding what step 25 downloads — and
 this file decides what each recipe scores.
 
 Organism registry
 -----------------
 Models are grouped by the pathogen they predict, following the manuscript's own panel
-(config/pathogens_of_interest.csv, config/08_endpoint_selection.csv) and taxonomy
+(config/pathogens_of_interest.csv, config/endpoint_selection.csv) and taxonomy
 (config/organism_taxonomy.csv). Each organism may carry two INDEPENDENT kinds of evidence:
 
   curated      - a consensus model trained on public ChEMBL/PubChem bioactivity records
@@ -38,7 +38,7 @@ repo_root = os.path.abspath(os.path.join(root, ".."))
 sys.path.append(os.path.join(repo_root, "src"))
 
 config_dir = os.path.join(repo_root, "config")
-OUTPUT = "23_molport_recipe_blocks.csv"
+OUTPUT = "molport_recipe_blocks.csv"
 
 # ---------------------------------------------------------------------------
 # Organism registry: pathogen -> the model columns that speak to it
@@ -142,7 +142,7 @@ ADME = [
 
 # Default block weights. Activity carries the recipe; a gate or a liability modulates it but must
 # not outvote it. Applied AFTER each block is reduced to one value per model, so a model emitting
-# 17 columns counts once - see score_blocks() in scripts/23_molport_recipes.py.
+# 17 columns counts once - see score_blocks() in scripts/26_molport_recipes.py.
 WEIGHTS = {"activity": 1.0, "gate": 0.5, "liability": 0.5, "adme": 0.5, "chemotype": 0.5}
 
 # ---------------------------------------------------------------------------
@@ -306,7 +306,7 @@ RECIPES = {
 def taxonomy():
     """Return {organism: (organism_class, phylum)} from the manuscript's taxonomy config."""
     tax = pd.read_csv(os.path.join(config_dir, "organism_taxonomy.csv"))
-    sel = pd.read_csv(os.path.join(config_dir, "08_endpoint_selection.csv"))
+    sel = pd.read_csv(os.path.join(config_dir, "endpoint_selection.csv"))
     klass = dict(zip(sel["organism"], sel["organism_class"]))
     return {
         r.organism: (klass.get(r.organism, "Unknown"), r.phylum) for r in tax.itertuples()
@@ -375,13 +375,13 @@ def main():
         rows += rows_for_recipe(name, spec, tax)
     df = pd.DataFrame(rows)
 
-    staged = pd.read_csv(os.path.join(config_dir, "22_molport_endpoints.csv"))
+    staged = pd.read_csv(os.path.join(config_dir, "molport_endpoints.csv"))
     have = {(r.model_id, r.version, r.column_name) for r in staged.itertuples()}
     want = {(r.model_id, r.version, r.column_name) for r in df.itertuples()}
     unstaged = sorted(want - have)
     if unstaged:
         sys.exit(
-            f"{len(unstaged)} recipe columns are not staged in 22_molport_endpoints.csv, so no "
+            f"{len(unstaged)} recipe columns are not staged in molport_endpoints.csv, so no "
             f"recipe could read them. Add their models to SPECS in "
             f"tools/build_molport_endpoint_config.py first.\n  "
             + "\n  ".join(f"{m}_{v}__{c}" for m, v, c in unstaged[:15])
@@ -398,7 +398,7 @@ def main():
     print(summary.join(blocks.rename("blocks")).to_string())
 
     # Write the stories next to the config so the narrative and the numbers cannot drift apart.
-    story_path = os.path.join(config_dir, "23_molport_recipe_stories.csv")
+    story_path = os.path.join(config_dir, "molport_recipe_stories.csv")
     pd.DataFrame([
         dict(recipe=n, label=s["label"], scoring=s["scoring"], story=" ".join(s["story"].split()))
         for n, s in RECIPES.items()

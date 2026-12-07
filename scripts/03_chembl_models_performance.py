@@ -7,13 +7,13 @@ concatenated, coloured by mean AUROC) and horizontal paired rank boxplots
 (all folds pooled). Per-fold AUROC comes from each {name}.csv; the per-compound
 probability and rank arrays come from the matching {name}_folds.json sidecar.
 
-The per-pathogen folders are the pipeline's **step 09** reports (196 trained models),
-which is a superset of the 193 models retained by step 10: three models were trained
+The per-pathogen folders are the pipeline's **step 11** reports (196 trained models),
+which is a superset of the 193 models retained by step 12: three models were trained
 and reported but then discarded for mean AUROC < 0.7 (calbicans/588506,
 hpylori/SP_catchall, pfalciparum/743093_merged2). All 196 are plotted; the summary
-CSVs carry the step-10 verdict in `retained` / `discard_reason` so the distinction is
-auditable. (The other three step-10 discards are `untrainable` and never produced a
-step-09 report, so they cannot appear here at all.)
+CSVs carry the step-12 verdict in `retained` / `discard_reason` so the distinction is
+auditable. (The other three step-12 discards are `untrainable` and never produced a
+step-11 report, so they cannot appear here at all.)
 
 Requires
 --------
@@ -77,7 +77,7 @@ def load_models(pathogen_dir):
         rank_actives, rank_inactives   (all folds pooled, out-of-fold)
 
     ``stem`` is the file stem, always a string, and is the join key against the
-    step-10 tables. The in-file ``model_name`` column is *not* usable for that: 26
+    step-12 tables. The in-file ``model_name`` column is *not* usable for that: 26
     models are named with digits only (e.g. 1242), so pandas types them as int64
     here and the join would silently miss them.
     """
@@ -143,7 +143,7 @@ pathogen_names = (
     .to_dict()
 )
 
-# Step-10 verdict per model. `name` is forced to str on both sides because the
+# Step-12 verdict per model. `name` is forced to str on both sides because the
 # purely-numeric model names (1242, 588506, ...) would otherwise be typed as int64
 # in one table and str in the other, and the lookup would miss them.
 step10_dir = os.path.join(reports_dir, "10_reports")
@@ -180,7 +180,7 @@ if not pathogens:
     print(f"No pathogen subdirectories found in {reports_dir}. Exiting.")
     sys.exit(0)
 
-# Unique cleaned molecules per pathogen (for the consensus-dot size); staged step-02 summary.
+# Unique cleaned molecules per pathogen (for the consensus-dot size); staged step-x01 summary.
 coverage_path = os.path.join(curation_dir, "general", "27_chembl_coverage.csv")
 mol_counts = {}
 if os.path.exists(coverage_path):
@@ -208,7 +208,7 @@ for pathogen in pathogens:
     print(f"  {len(models)} models loaded.")
     plotted_keys.update((pathogen, m["stem"]) for m in models)
 
-    # AUROC summary CSV, carrying the step-10 keep/discard verdict
+    # AUROC summary CSV, carrying the step-12 keep/discard verdict
     summary_df = pd.DataFrame([
         {"model": m["name"], "mean_auroc": round(m["mean_auroc"], 4),
          "std_auroc": round(m["std_auroc"], 4),
@@ -220,7 +220,7 @@ for pathogen in pathogens:
     summary_path = os.path.join(output_dir, f"{pathogen}_auroc_summary.csv")
     summary_df.to_csv(summary_path, index=False)
     n_dropped = int((~summary_df["retained"]).sum())
-    note = f" ({n_dropped} discarded at step 10)" if n_dropped else ""
+    note = f" ({n_dropped} discarded at step 12)" if n_dropped else ""
     print(f"  -> {summary_path}{note}")
 
     # Retained-only CV AUROCs feed the condensed cross-pathogen consensus figure.
@@ -249,7 +249,7 @@ print(f"\n-> {manifest}")
 
 # Condensed cross-pathogen figures at the top level of output_dir.
 #
-# Dataset size and balance per pathogen, from the step-10 report table. Added negatives are excluded
+# Dataset size and balance per pathogen, from the step-12 report table. Added negatives are excluded
 # from BOTH the size and the active fraction: n_compounds counts them, so subtracting them (and the
 # decoys, which are zero for every model) reproduces the curation pipeline's own n_mol_after and
 # ar_after. Only the 54 models that were given negatives are affected, but for those the change is
@@ -274,17 +274,17 @@ if top_fp:
     for name, cells in top_fp.items():
         print(f"-> {name} ({cells[0]}x{cells[1]} cells)")
 
-# Reconcile step 09 (plotted) against step 10 (retained + discarded). Anything in
+# Reconcile step 11 (plotted) against step 12 (retained + discarded). Anything in
 # neither table means the staged 10_reports/ is out of sync with 09_reports/.
 unaccounted = plotted_keys - retained_keys - set(discard_reasons)
 missing_reports = retained_keys - plotted_keys
-print(f"\nPlotted (step 09): {len(plotted_keys)} | retained (step 10): "
+print(f"\nPlotted (step 11): {len(plotted_keys)} | retained (step 12): "
       f"{len(plotted_keys & retained_keys)} | discarded: "
       f"{len(plotted_keys & set(discard_reasons))}")
 if unaccounted:
-    print(f"  [WARN] {len(unaccounted)} plotted models in neither step-10 table: "
+    print(f"  [WARN] {len(unaccounted)} plotted models in neither step-12 table: "
           f"{sorted(unaccounted)[:5]}")
 if missing_reports:
-    print(f"  [WARN] {len(missing_reports)} retained models have no step-09 report: "
+    print(f"  [WARN] {len(missing_reports)} retained models have no step-11 report: "
           f"{sorted(missing_reports)[:5]}")
 print("Done.")

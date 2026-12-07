@@ -11,7 +11,7 @@ Two panel types, one pair per pathogen:
 Both follow ``docs/figure_conventions.md``: ``BasePlot`` subclasses, sized in cells,
 saved as PNG + vector PDF, colours only from :mod:`plotting_colors`. The ROC grid is built
 on the shared :class:`GridPlot` scaffold and the shared ``roc_panel`` / ``box_with_jitter``
-primitives, so it reads identically to the step-05 ROC grid.
+primitives, so it reads identically to the step-07 ROC grid.
 """
 
 import json
@@ -24,7 +24,7 @@ from sklearn.metrics import auc, roc_curve
 from plotting_base import BasePlot, GridPlot
 from plotting_colors import (ACTIVE_INACTIVE_COLORS, REFERENCE_LINE, auroc_shades,
                              distinct_colors, hue, swap_pathogen_hues)
-from plotting_utils import (abbrev, box_with_jitter, marker_legend, nested_size_legend, ref_line,
+from plotting_utils import (abbrev, box_with_jitter, marker_legend, ref_line, size_legend,
                             roc_panel)
 from default import RANDOM_SEED
 
@@ -92,8 +92,8 @@ class PathogenActivityRatiosPlot(BasePlot):
     #: just crowds the dense clusters. Rescale this alongside ``cells``.
     SIZE_REF = 10_000
     SIZE_REF_AREA = 22.0
-    #: Decades shown in the size key.
-    SIZE_LEGEND_KEYS = (100, 1_000, 10_000, 100_000)
+    #: Sizes shown in the key (three, 2026-12-05; was four decades nested).
+    SIZE_LEGEND_KEYS = (100, 10_000, 100_000)
     #: Column widths are proportional to ``n_datasets ** WEIGHT_EXPONENT``, floored at
     #: ``MIN_WEIGHT`` of the mean. Equal columns waste the panel: the three pathogens with a single
     #: dataset need no spread at all, while *P. falciparum* needs every millimetre for its 51. The
@@ -120,12 +120,11 @@ class PathogenActivityRatiosPlot(BasePlot):
     #: ``column_width x sin(angle)`` exceeds the label's line height, so the steeper the angle the
     #: narrower a column may be. 40 deg lets the floored singleton columns hold a one-line name.
     LABEL_ROTATION = 40
-    #: Nested size key position, in axis fractions of the (normalised) x span. Pushed into the top-right
-    #: corner so it clears the data: the rightmost sparse columns reach ~0.63 active, which the
-    #: "Compounds" title used to sit on. Do not push x further — the widest label ("100,000") extends
-    #: right of the rings and at 0.90 already comes within ~2.5 mm of the spine.
-    LEGEND_X = 0.90
-    LEGEND_Y = 0.88
+    #: Size key: three dots in one row, smallest on the left, each value below its dot, under the
+    #: title "N. compounds" (2026-12-05). Its top-right corner, in axis fractions: the empty top right,
+    #: above the sparse columns, which reach ~0.67 active.
+    LEGEND_X_RIGHT = 0.97
+    LEGEND_Y_TOP = 0.975
 
     def _area(self, size):
         return self.SIZE_REF_AREA * np.sqrt(np.asarray(size, dtype=float) / self.SIZE_REF)
@@ -152,7 +151,7 @@ class PathogenActivityRatiosPlot(BasePlot):
         self.counts = {p: int((datasets["pathogen"] == p).sum()) for p in order}
         centres, halves = self._columns([self.counts[p] for p in order])
         # Both passes go through swap_pathogen_hues so a dot and its outline stay the same hue, and so
-        # the panel matches what pathogen_activity_colors hands step 05.
+        # the panel matches what pathogen_activity_colors hands step 07.
         fills = swap_pathogen_hues(order, distinct_colors(len(order), levels=self.FILL_LEVELS))
         accents = swap_pathogen_hues(order, distinct_colors(len(order), levels=self.ACCENT_LEVELS))
         self.means = {}
@@ -198,12 +197,12 @@ class PathogenActivityRatiosPlot(BasePlot):
         # clearance, which is what forced the wider columns.
         ax.set_xticklabels([abbrev(p, pathogen_names) for p in order],
                            rotation=self.LABEL_ROTATION, ha="right")
-        # Size key as nested circles, generated from the same _area function as the dots. Drawn last:
-        # it reads the live transform, so the limits above must already be final.
-        nested_size_legend(ax, self.SIZE_LEGEND_KEYS,
-                           [self._area(k) for k in self.SIZE_LEGEND_KEYS],
-                           x=self.LEGEND_X, y_base=self.LEGEND_Y, color=hue("silver"),
-                           title="Compounds", linewidth=0.5)
+        # Size key, generated from the same _area function as the dots. Drawn last: it reads the
+        # live transform, so the limits above must already be final.
+        size_legend(ax, self.SIZE_LEGEND_KEYS,
+                           [float(self._area(k)) for k in self.SIZE_LEGEND_KEYS],
+                    x_right=self.LEGEND_X_RIGHT, y_top=self.LEGEND_Y_TOP,
+                    title="N. compounds", color=hue("silver"), layout="row")
         self.label(ylabel="Active fraction of dataset", title="Dataset activity ratios")
 
 
@@ -304,7 +303,7 @@ class PathogenConsensusAurocPlot(BasePlot):
     representative ('consensus') per-pathogen value. The mean dot's **area encodes the number of
     unique molecules** in that pathogen's ChEMBL dataset (area interpolated between a min and max
     marker size so small datasets stay visible; see the size key). Rows sorted by mean (best on
-    top), unless ``order`` fixes them; the dashed line marks the step-10 retention floor (mean AUROC
+    top), unless ``order`` fixes them; the dashed line marks the step-12 retention floor (mean AUROC
     0.7).
 
     Drawn twice by step 03, for the same 193 retained models: once with the **random-split** CV

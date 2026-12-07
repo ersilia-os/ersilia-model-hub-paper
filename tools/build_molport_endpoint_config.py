@@ -1,4 +1,4 @@
-"""Generate the reviewable endpoint template for config/22_molport_endpoints.csv.
+"""Generate the reviewable endpoint template for config/molport_endpoints.csv.
 
 The MolPort screen (5.3M compounds) was run against 70 Ersilia model snapshots on the AI2050
 cluster. Only a subset is useful for compound selection: the featurizers are embeddings (and 634 GB
@@ -18,8 +18,8 @@ column_name  The output column as it appears in the prediction CSVs.
 direction    higher | lower | na — which end of the column is the desirable one.
 role         activity | gate | counter | abx | annotation (see below).
 recipe       Pipe-separated recipe names the column belongs to, or `all`.
-staged       Yes/No — pull this column into the condensed table (step 22).
-scored       Yes/No — let this column contribute to the recipe score (step 23).
+staged       Yes/No — pull this column into the condensed table (step 25).
+scored       Yes/No — let this column contribute to the recipe score (step 26).
 
 Roles
 -----
@@ -78,15 +78,15 @@ os.makedirs(config_dir, exist_ok=True)
 #       library (raw_data/) while every other model was run on the STANDARDIZED one (input/), so its
 #       `input` column holds a different SMILES string for the same molecule (verified on chunks 0
 #       and 250: 8,708 of 10,000 rows differ in spelling, none in structure). Its rows ARE still
-#       positionally aligned, but staging it would force the row-alignment assertion in step 22 to
+#       positionally aligned, but staging it would force the row-alignment assertion in step 25 to
 #       carry an exception, and the assertion is the thing keeping the whole positional-concatenation
-#       approach honest. Its only needed output is the Murcko scaffold, which step 23 computes with
+#       approach honest. Its only needed output is the Murcko scaffold, which step 26 computes with
 #       rdkit on the few thousand top-ranked compounds instead of all 5.3M.
 SPECS = {
     # --- Pathogen panel added 2026-12-05 ----------------------------------------
-    # These are models from the manuscript's own panel (config/08_endpoint_selection.csv and
+    # These are models from the manuscript's own panel (config/endpoint_selection.csv and
     # config/pathogens_of_interest.csv) that were precalculated on MolPort but never staged here.
-    # Recipe membership for all models now lives in config/23_molport_recipe_blocks.csv; the
+    # Recipe membership for all models now lives in config/molport_recipe_blocks.csv; the
     # `recipe` tag below only groups them for readability.
     "eos81zy": dict(version="v6", role="activity", recipe="grampos", direction="higher"),
     "eos5q52": dict(version="v5", role="activity", recipe="grampos", direction="higher"),
@@ -170,9 +170,9 @@ COLUMN_OVERRIDES = {
 }
 
 # Roles that never contribute to a recipe score.
-# Roles never scored by the legacy `scored` column of config/22_molport_endpoints.csv. That column
+# Roles never scored by the legacy `scored` column of config/molport_endpoints.csv. That column
 # is now only a staging-time default: since 2026-12-05 the recipes decide what is scored, in
-# config/23_molport_recipe_blocks.csv.
+# config/molport_recipe_blocks.csv.
 NEVER_SCORED = {"abx", "annotation", "counter", "liability", "adme", "complexity"}
 
 

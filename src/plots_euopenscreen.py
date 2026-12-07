@@ -18,9 +18,11 @@ import os
 
 import numpy as np
 import pandas as pd
-from matplotlib.colors import Normalize, TwoSlopeNorm
+from matplotlib.collections import LineCollection
+from matplotlib.colors import TwoSlopeNorm
+from matplotlib.lines import Line2D
 from matplotlib.patches import Patch
-from matplotlib.ticker import MaxNLocator
+from matplotlib.ticker import FuncFormatter, MaxNLocator
 
 from plotting_base import BasePlot, GridPlot
 from plotting_colors import (
@@ -42,16 +44,13 @@ from plotting_utils import (
     grouped_hbar,
     heatmap,
     marker_legend,
-    pie_scatter,
     roc_panel,
     sentence_case,
-    sequential_cmap,
     specificity_bars,
 )
 from default import (
     ACTIVITY_CLASSES,
     DEDUP_SUBDIR,
-    FULL_SUBDIR,
     HIT_CLASSES,
     RANDOM_SEED,
     SHARED_ORGANISMS,
@@ -79,49 +78,34 @@ BOX_NARROW = (4 / 3, 1.05)          # -> crop 31.3 x 41.1 mm
 # ---------------------------------------------------------------------------------------------- #
 # THE SIX MATCHED LANDSCAPE PANELS                                                                 #
 # ---------------------------------------------------------------------------------------------- #
-# One rule governs all six constants below: **every panel's AXES HEIGHT equals `euos_overlap`'s
-# 25.81 mm.** These panels are laid out together in Illustrator, so what has to line up is the
-# PLOTTING RECTANGLE, not the file. The crops are deliberately unequal (38.0 to 44.4 mm wide, 38.9 to
-# 44.3 mm tall) because each panel spends a different amount of itself on chrome — a second x axis, an
-# AUROC header, 45-degree class labels — and equalising the crops would push the data rectangles out
-# of register, which is the opposite of what the matching is for. Do not "fix" the crop spread.
+# Since 2026-12-06 these six panels have FIXED plot frames (`BasePlot.frame_mm`): the page is built
+# around a frame of exactly the size below, instead of the frame landing wherever the tight crop put
+# it (that only matched to within ~0.25 mm). They are laid out together in Illustrator, so what has to
+# line up is the PLOTTING RECTANGLE, not the file; the pages still differ because each panel spends a
+# different amount on chrome (a second x axis, an AUROC column, 45-degree class labels).
 #
-# `euos_overlap` is the reference because it is the constrained panel: it spends its height on chrome
-# twice over (two x axes, each with ticks AND a label), so 30 mm of height left a 9.5 mm axes for 7
-# genus rows that need 17.8 mm at the house 6 pt and the labels collided outright. It cannot give any
-# height back, so everything else comes to it. Its width carries a deliberate +2 mm (`+ 2 / 30`, 1
-# cell = 30 mm) over the tuned 45.0 mm crop, asked for so the panel breathes.
+# HEIGHT: one value for all six, `euos_overlap`'s (the constrained panel: two x axes, each with ticks
+# and a label, around 7 genus rows that need ~18 mm at 6 pt).
+# WIDTHS are matched in pairs, because those panels sit one above the other (user rule 2026-12-06):
+#     euos_overlap            <->  submodel_auroc_summary
+#     hit_promiscuity         <->  exclusive_hit_model_rank_percentile_dedup
+#     hit_exclusivity_events  <->  consensus_sum_by_hit_class_dedup
 #
-# WIDTHS are matched in pairs, not globally — panels sit side by side, so only their heights have to
-# agree:
-#     euos_overlap  <->  submodel_auroc_summary                     23.01 / 22.93 mm
-#     hit_promiscuity  <->  exclusive_hit_model_rank_..._dedup      26.74 / 26.74 mm
-#     hit_exclusivity_events  <->  consensus_sum_by_hit_class_dedup 24.05 / 24.00 mm
-#
-# ACHIEVED heights: 25.81 (overlap), 25.88 (promiscuity), 25.85 (rank), 25.71 (events), 25.87
-# (submodel), 25.73 (consensus sum) — a 0.17 mm spread, i.e. +-0.09 mm about the reference. That is
-# the floor, not a lack of effort: the tight bbox quantises to text extents so axes height moves in
-# ~0.25 mm steps, and `hit_exclusivity_events` and `consensus_sum_..._dedup` were both searched at a
-# 0.001-cell (0.03 mm) grid with no closer value on offer.
-#
-# HOW TO RE-TUNE, if any panel's chrome changes (a tick label, an axis label, a rotation, a legend):
-# the relation is `axes = cells/6 * 180 mm - chrome` with chrome near-constant, so correct
-# `cols += dw/30`, `rows += dh/30`, iterate 4-6 times, then local-search the last ~0.1 mm to beat the
-# quantisation. Measure the AXES via `ax.get_position()` scaled by the figure size, NOT the crop —
-# `crop_size_mm` predicts height exactly but runs ~1.2 mm under on width, and `pdf_page_mm` measures
-# the page, not the plotting area. Do NOT shrink much further either way: below ~(0.6, 0.9)
-# tight_layout gives up and the crop starts GROWING as the footprint falls (see the gotchas section of
-# docs/figure_conventions.md).
-WIDE_OVERLAP = (1.294, 1.395 + 2 / 30)   # reference -> crop 45.0 x 39.9, axes 23.01 x 25.81 mm
-WIDE_PROMISCUITY = (1.2723, 1.3298)      # -> crop 41.1 x 39.4, axes 26.74 x 25.88 mm
-WIDE_RANK = (1.2961, 1.2869)             # -> crop 39.9 x 40.3, axes 26.74 x 25.85 mm
-WIDE_SUBMODEL = (1.2547, 1.4413)         # -> crop 44.4 x 38.9, axes 22.93 x 25.87 mm
+# The `cells` footprints below only set the starting canvas; the saved page follows the frame.
+EUOS_FRAME_H_MM = 26.0
+FRAME_OVERLAP = (24.3, EUOS_FRAME_H_MM)        # euos_overlap and submodel_auroc_summary
+FRAME_PROMISCUITY = (26.8, EUOS_FRAME_H_MM)    # hit_promiscuity and the model-rank panel
+FRAME_EVENTS = (24.1, EUOS_FRAME_H_MM)         # hit_exclusivity_events and consensus sum by class
+WIDE_OVERLAP = (1.294, 1.395 + 2 / 30)
+WIDE_PROMISCUITY = (1.2723, 1.3298)
+WIDE_RANK = (1.2961, 1.2869)
+WIDE_SUBMODEL = (1.2547, 1.4413)
 
 # `hit_exclusivity_events` drops its own genus tick labels and is placed against `euos_overlap`'s, so
 # its rows must land on that panel's rows: the axes height AND the y limits (-0.6, n - 0.4) both have
 # to match, not just the footprint. Changing one without the other silently relabels every row.
-WIDE_EVENTS = (1.3626, 1.3293)           # -> crop 41.1 x 42.2, axes 24.05 x 25.71 mm
-BOX_EVENTS = (1.3205, 1.2116)            # -> crop 38.0 x 44.3, axes 24.00 x 25.73 mm
+WIDE_EVENTS = (1.3626, 1.3293)
+BOX_EVENTS = (1.3205, 1.2116)
 
 # SMALL_SQUARE plus 4 mm of width (1 cell = 30 mm), for `hit_exclusivity_auroc`. Its own constant
 # rather than a wider SMALL_SQUARE: that footprint is shared by five other panels across steps 05 and
@@ -153,14 +137,10 @@ HIT_CLASS_COLORS = {
     "narrow": hue("turquoise"),
     # Periwinkle, not crimson. Broad-spectrum IS the pan-active class, and periwinkle already carries
     # "shared / pan-active" in `hit_exclusivity_events` (see EXCLUSIVITY_COLORS) — the two panels are
-    # read together, so the same idea must not change hue between them. Applied to BOTH the full/ and
-    # deduplicated/ twins: a colour that means one thing in one variant and another in the other is a
-    # caption hazard, since the panels differ only in leakage filtering.
+    # read together, so the same idea must not change hue between them.
     "broad": hue("periwinkle"),
     "active": hue("crimson"),   # the four active classes collapsed to one (activity view)
 }
-# enrichment factor top-fractions.
-EF_COLORS = {"ef_1pct": hue("cobalt"), "ef_5pct": hue("turquoise")}
 
 _PRETTY = {
     "raw": "raw", "dedup": "dedup (no leakage)",
@@ -269,37 +249,6 @@ class MetricByOrganismPlot(BasePlot):
         grouped_hbar(self.ax, y_labels, series, group_colors, group_order,
                      xlabel=xlabel, title=title, ref=ref, xlim=xlim, counts=counts,
                      label_fn=_pretty, legend=legend)
-
-
-class EuosSharedEnrichmentPlot(BasePlot):
-    """Analysis 1 (companion) — EU OpenScreen enrichment factor (top 1% / 5%) per organism,
-    deduplicated. Enrichment = hit rate in the top k% over the base rate (1 = no enrichment)."""
-
-    def __init__(self, own_df, ax=None, cells=(3, 3), row_order=None):
-        BasePlot.__init__(self, ax=ax, cells=cells)
-        self.name = "euos_shared_enrichment"
-        if own_df is None or own_df.empty or "set" not in own_df.columns:
-            self._unavailable()
-            return
-        # one row per organism, preferring the deduplicated set
-        d = own_df.copy()
-        d["_r"] = (d["set"] == "dedup").astype(int)
-        d = d.sort_values("_r").drop_duplicates(["pathogen", "code"], keep="last")
-        if d.empty:
-            self._unavailable()
-            return
-        # Shared `euos_overlap` row order when supplied, else this panel's own EF@5% sort.
-        y_labels = _apply_row_order(d["pathogen"], row_order)
-        if y_labels is None:
-            d = d.sort_values("ef_5pct", ascending=True)
-            y_labels = d["pathogen"].tolist()
-        series = {}
-        for _, r in d.iterrows():
-            for ef in ("ef_1pct", "ef_5pct"):
-                series[(r["pathogen"], ef)] = r[ef]
-        grouped_hbar(self.ax, y_labels, series, EF_COLORS, ["ef_1pct", "ef_5pct"],
-                     xlabel="enrichment factor", title="", ref=1.0, xlim=None,
-                     label_fn=_pretty)
 
 
 class EuosRocGridPlot(GridPlot):
@@ -426,6 +375,9 @@ class EuosOverlapTwinPlot(BasePlot):
         self.ax.set_yticklabels([abbrev(p) for p in d["pathogen"]])
         self.ax.set_xlim(0, float((act_novel + act_ovl).max()) * 1.05)
         axt.set_xlim(0, float(d["n_eval_conclusive"].max()) * 1.05)
+        # Thousands as "k" (50k, 100k): the full numbers crowd the narrow top axis (2026-12-06).
+        axt.xaxis.set_major_formatter(FuncFormatter(
+            lambda v, _pos: f"{v / 1000:g}k" if v >= 1000 else f"{v:g}"))
         self.ax.xaxis.set_major_locator(MaxNLocator(nbins=self.ACTIVES_TICK_BINS, integer=True))
         self.ax.grid(False)
         axt.grid(False)
@@ -434,7 +386,7 @@ class EuosOverlapTwinPlot(BasePlot):
         # edge, which at 45 mm would take more width than the plot — hence the standalone
         # EuosOverlapKeyPlot.
         if legend:
-            self.ax.legend(handles=euos_overlap_handles(), fontsize=5, loc="center left",
+            self.ax.legend(handles=euos_overlap_handles(), loc="center left",
                            bbox_to_anchor=(1.01, 0.5), **LEGEND_KW)
 
         # Clears stylia's placeholder axis text. Without it the panel ships with a literal
@@ -515,7 +467,7 @@ class HitExclusivityEventPlot(BasePlot):
     #: Points, not axes fractions, so the clearance survives a change of footprint.
     #:
     #: The pair is drawn as three separate texts anchored right / centre / left rather than one
-    #: string, which is what lets each value keep its lane's colour — a single ``"0.70/0.98"``
+    #: string, which is what lets each value keep its lane's colour — a single ``"0.96/0.97"``
     #: string can only be one colour, and leaving the reader to infer which value is which from
     #: position is exactly the error the colours prevent.
     #: Line width of one hit tick. Thin: in the dense lanes (S. aureus exclusive, 176 hits in a
@@ -525,7 +477,7 @@ class HitExclusivityEventPlot(BasePlot):
 
     #: An AUROC over this many hits or fewer is marked. Four of the fourteen qualify, and two of
     #: those are n = 1 and n = 4 — at that size a single compound moves the value by tenths, so an
-    #: unmarked 0.98 beside a 0.86 computed over 176 compounds invites a comparison that the data
+    #: unmarked 0.97 beside a 0.87 computed over 176 compounds invites a comparison that the data
     #: does not support. The mark is a flag, not a filter: nothing is hidden or dropped.
     _SMALL_N = 10
     _SMALL_N_MARK = "*"
@@ -689,189 +641,9 @@ class HitExclusivityPlot(MetricByOrganismPlot):
             row_order=row_order)
 
 
-class ActiveOverlapHeatmapPlot(BasePlot):
-    """Pairwise Jaccard overlap between the 7 EU OpenScreen primary-assay active sets (label-only).
-    Shows how much the organisms' hit-sets coincide — the backdrop for reading the cross-organism
-    AUROCs. The self-overlap diagonal (=1) is blanked so the colour scale spans the informative
-    off-diagonal overlaps."""
-
-    def __init__(self, overlap_df, ax=None, cells=(4, 4)):
-        BasePlot.__init__(self, ax=ax, cells=cells)
-        self.name = "active_overlap_jaccard"
-        if overlap_df is None or overlap_df.empty:
-            self._unavailable()
-            return
-        codes = [c for c in SHARED_ORGANISMS if c in set(overlap_df["code_a"])]
-        name_by_code = dict(zip(overlap_df["code_a"], overlap_df["pathogen_a"]))
-        mat = overlap_df.pivot_table(index="code_a", columns="code_b", values="jaccard",
-                                     aggfunc="first").reindex(index=codes, columns=codes)
-        off = mat.where(~np.eye(len(codes), dtype=bool))  # blank the self-overlap diagonal
-        vmax = float(np.nanmax(off.values)) if np.isfinite(off.values).any() else 1.0
-        labels = [abbrev(name_by_code.get(c, c)) for c in codes]
-        heatmap(self.ax, off, cmap=sequential_cmap("cobalt"),
-                norm=Normalize(0.0, vmax), value_fmt="{:.2f}",
-                text_light_when=lambda v: v > 0.6 * vmax,
-                x_rotation=45, row_labels=labels, col_labels=labels)
-        self.label(title="")
-
-
-class ActiveOverlapPiePlot(BasePlot):
-    """Directional overlap between the 7 EU OpenScreen primary-assay active sets, as a matrix of
-    pies (label-only). The circle view of :class:`ActiveOverlapHeatmapPlot`.
-
-    The **coloured wedge** is ``containment`` = |A ∩ B| / |A|: the share of the ROW organism's actives
-    that are also active against the COLUMN organism.
-
-    The matrix is therefore **not symmetric** and both triangles must be read: *P. aeruginosa* shares
-    13 of its 14 actives with *A. baumannii* (93% of its row) while the reverse cell is 13/57 = 23%.
-    That asymmetry is exactly what a Jaccard heatmap hides, since a union denominator lets the larger
-    set dominate — the pair scores 0.22 either way. The diagonal needs no special case: containment
-    with itself is 1, so it renders as a full circle.
-
-    **Every pie is the same size, and each organism's active count is in its y tick label instead.**
-    An earlier version scaled circle area by the row's active count. That works at 120 mm, but this
-    panel is a 45 mm paper panel where the tick labels take ~60 % of the width and the cell pitch is
-    2.4 mm: a linear area scale then put *S. aureus* (378 actives) at 2.1 mm and *P. aeruginosa* (14)
-    at **0.40 mm**, which is a dot with no readable wedge. Since the wedge is the measurement and the
-    size was context, the size encoding was dropped and the counts became text — exact, rather than
-    estimated off an area a reader cannot resolve. ``self.set_sizes`` still publishes the counts.
-
-    Each ROW carries its pathogen's hue, matching ``pathogen_activity_ratios`` in step 03 via
-    :func:`plotting_colors.pathogen_activity_colors` — colour is redundant with the row label, exactly
-    as it is there, and exists so a reader can follow one pathogen across the two steps' panels. Note
-    those hues do NOT agree with ``SHARED_ORGANISM_COLORS`` in general (only the
-    ``PATHOGEN_HUE_SWAPS`` pair is reconciled), so the step-05 panels that break down BY pathogen
-    (``ExclusiveHitModelRankPlot``) take the same step-03 hues rather than letting two palettes
-    disagree inside one figure.
-
-    Pie radii are sized in POINTS from the measured axes box, not in data units, so the marks stay
-    round whatever ``tight_layout`` does to the axes. This requires layout to be final before the
-    marks are drawn — hence the ``tight_layout`` + ``draw`` before ``pie_scatter``.
-    """
-
-    #: Pie diameter as a fraction of the matrix cell pitch. Not larger: the centre gridlines run
-    #: UNDER the pies, so they are only visible in the gap between neighbours, and at 0.86 that gap
-    #: closes to ~0.3 mm and the grid disappears.
-    MAX_DIAM_FRAC = 0.76
-    #: Stroke around each slice. The "rest" slice is white, so a white edge (``pie_scatter``'s
-    #: default) would erase the circle's own outline against the page.
-    EDGE_WIDTH = 0.4
-
-    def __init__(self, overlap_df, row_colors=None, ax=None, cells=SMALL_SQUARE):
-        BasePlot.__init__(self, ax=ax, cells=cells)
-        self.name = "active_overlap_containment"
-        self.pie_area = None
-        self.set_sizes = {}
-        need = {"code_a", "code_b", "n_a", "n_intersect"}
-        if overlap_df is None or overlap_df.empty or not need.issubset(overlap_df.columns):
-            self._unavailable()
-            return
-        codes = [c for c in SHARED_ORGANISMS if c in set(overlap_df["code_a"])]
-        if not codes:
-            self._unavailable()
-            return
-        name_by_code = dict(zip(overlap_df["code_a"], overlap_df["pathogen_a"]))
-        d = overlap_df.copy()
-        # Derived rather than required: the column was added to the summary CSV alongside `jaccard`,
-        # but it is a pure function of columns that were always shipped, so older CSVs still plot.
-        if "containment" not in d.columns:
-            d["containment"] = d["n_intersect"] / d["n_a"]
-        frac = d.pivot_table(index="code_a", columns="code_b", values="containment",
-                             aggfunc="first").reindex(index=codes, columns=codes)
-        n_by_code = d.groupby("code_a")["n_a"].first()
-        n_row = np.array([float(n_by_code[c]) for c in codes])
-        self.set_sizes = {c: int(v) for c, v in zip(codes, n_row)}
-
-        k = len(codes)
-        labels = [abbrev(name_by_code.get(c, c)) for c in codes]
-        self.ax.set_xticks(range(k))
-        # 90 deg, not the usual 45: rotated labels on a shared baseline clear each other only when
-        # `pitch * sin(angle)` beats their line height, and at this footprint the pitch is ~2.4 mm —
-        # 45 deg yields 1.7 mm against a ~1.9 mm line, so the genus names overlapped.
-        self.ax.set_xticklabels(labels, rotation=90, ha="center")
-        self.ax.set_yticks(range(k))
-        # The row's active count rides on the y label — it is the denominator of every wedge in that
-        # row, and it no longer has a size encoding to live in.
-        self.ax.set_yticklabels([f"{lab} ({int(n)})" for lab, n in zip(labels, n_row)])
-        self.ax.set_xlim(-0.5, k - 0.5)
-        self.ax.set_ylim(k - 0.5, -0.5)   # first organism on top, as in the heatmap panels
-        self.ax.set_aspect("equal")        # square cells, so one pitch governs both axes
-        # Faint guides: with a sparse circle matrix there is otherwise nothing to carry the eye from a
-        # pie back to its row and column labels. Drawn on the MAJOR ticks, so a line runs through the
-        # circle centres and points straight at the label — not on cell boundaries, which would box
-        # every mark in and add a second grid of edges competing with the circles' own outlines.
-        # `set_axisbelow` keeps them under the pies; a line over a white slice would read as a radius.
-        self.ax.grid(which="major", color=REFERENCE_LINE, linewidth=0.3)
-        self.ax.set_axisbelow(True)
-        self.label(xlabel="Also active against", ylabel="Actives of")
-
-        # Layout must be final before radii are fixed in points (see the class docstring).
-        import matplotlib.pyplot as plt
-        plt.figure(self.fig.number)
-        plt.tight_layout()
-        self.fig.canvas.draw()
-        bb = self.ax.get_window_extent()
-        pitch = min(bb.width, bb.height) * 72.0 / self.fig.dpi / k
-        self.pie_area = (self.MAX_DIAM_FRAC * pitch) ** 2   # one marker area (pt^2) for every pie
-
-        # One pie_scatter call per row, because the wedge colour is per row: `pie_scatter` takes one
-        # (part, rest) pair per call.
-        for i, code in enumerate(codes):
-            xs, fs = [], []
-            for j in range(k):
-                v = frac.iat[i, j]
-                if np.isfinite(v):
-                    xs.append(j)
-                    fs.append(float(v))
-            if not xs:
-                continue
-            part = (row_colors or {}).get(code) or hue("cobalt")
-            pie_scatter(self.ax, xs, [i] * len(xs), fs, (part, "white"),
-                        s=self.pie_area, edgecolor=INK, linewidth=self.EDGE_WIDTH)
-
-
-class ActiveOverlapKeyPlot(BasePlot):
-    """Standalone key for :class:`ActiveOverlapPiePlot` — the wedge scale, drawn once as a strip.
-
-    Only one scale to explain, since the pies are all one size: what a given wedge angle means. The
-    swatches go through :func:`pie_scatter`, the same code path as the marks, so the key cannot drift
-    from what it explains. (It carried a ``nested_size_legend`` block too while circle area encoded
-    the row's active count; that encoding is gone — see :class:`ActiveOverlapPiePlot`.)
-
-    Swatches are drawn NEUTRAL, not in any pathogen's hue: in the panel colour identifies the row's
-    organism, so a key swatch in one organism's colour would read as a statement about that organism
-    rather than about the angle scale.
-
-    Swatches are deliberately LARGER than the panel's own 2.1 mm pies. A key is read once, up close,
-    to calibrate the eye; reproducing the mark at its true size would make the 25 %/50 % distinction
-    as hard to see here as it is in the matrix, which defeats the point of having a key.
-    """
-
-    #: Containment fractions shown in the strip.
-    WEDGE_FRACTIONS = (0.25, 0.5, 0.75, 1.0)
-    #: Marker area (pt^2) of the swatches — fixed, and independent of the panel's pie size.
-    WEDGE_AREA = 90.0
-
-    def __init__(self, ax=None, cells=(0.5, 1.5)):
-        BasePlot.__init__(self, ax=ax, cells=cells)
-        self.name = "active_overlap_containment_key"
-        self.ax.set_xlim(0, 1)
-        self.ax.set_ylim(0, 1)
-        self.ax.set_axis_off()
-
-        fracs = list(self.WEDGE_FRACTIONS)
-        xs = np.linspace(0.10, 0.90, len(fracs))
-        pie_scatter(self.ax, xs, [0.62] * len(fracs), fracs,
-                    (REFERENCE_LINE, "white"), s=self.WEDGE_AREA, edgecolor=INK,
-                    linewidth=ActiveOverlapPiePlot.EDGE_WIDTH)
-        for x, f in zip(xs, fracs):
-            self.ax.text(x, 0.26, f"{int(round(f * 100))}%", ha="center", va="top", fontsize=5)
-        self.ax.text(0.5, 1.0, "share of the row's actives", ha="center", va="top", fontsize=5)
-
-
 class HitPromiscuityPlot(BasePlot):
     """Hit promiscuity (label-only) — how many EU OpenScreen actives are hits in 1, 2, ... 7 of
-    the primary assays. The per-compound counterpart of the Jaccard overlap heatmap: most actives
+    the primary assays. Most actives
     are organism-specific singletons, while a small tail is pan-active across the panel.
 
     The y axis is log-scaled because the distribution spans two orders of magnitude (hundreds of
@@ -922,37 +694,59 @@ class HitPromiscuityPlot(BasePlot):
         self.label(xlabel="Pathogens hit", ylabel=f"Actives (n = {total:,})", title="")
 
 
+#: The exclusive-hit chance mark, and its key entry, share one style.
+CHANCE_COLOR = REFERENCE_LINE
+#: Half-width of a chance mark, matching matplotlib's default bar half-width so a mark spans its bar.
+CHANCE_HALF_WIDTH = 0.4
+#: Dashes per chance mark. Drawn as explicit segments in data units rather than a dashed linestyle:
+#: a dash pattern is laid in points from the left end, so the right end lands wherever the pattern
+#: runs out and the mark looks off-centre on its bar. Explicit segments start and end with a dash.
+CHANCE_DASHES = 4
+CHANCE_HANDLE = Line2D([], [], color=CHANCE_COLOR, linestyle=(0, (2, 1.2)), linewidth=0.9,
+                       label="Chance\n(shuffled labels)")
+
+
+def _chance_marks(ax, x, y, half_width=CHANCE_HALF_WIDTH, n_dashes=CHANCE_DASHES):
+    """Draw one symmetric dashed mark per bar: ``n_dashes`` dashes, gaps 0.6 x a dash."""
+    dash = 2 * half_width / (n_dashes + 0.6 * (n_dashes - 1))
+    starts = -half_width + np.arange(n_dashes) * dash * 1.6
+    segs = [[(xi + a, yi), (xi + a + dash, yi)] for xi, yi in zip(x, y) for a in starts]
+    ax.add_collection(LineCollection(segs, colors=CHANCE_COLOR, linewidths=0.9,
+                                     capstyle="butt", zorder=5))
+
+
 class ExclusiveHitModelRankPlot(BasePlot):
     """For each exclusive hit (active in exactly 1 of the 7 primary assays), where its own
     pathogen's model ranks it among all 7 models: rank 1 = its own pathogen scores it highest,
     rank 2 = one other pathogen's model ranks it higher, and so on to rank 7.
 
-    One panel per ranking mode — ``raw`` consensus scores as-is, or ``percentile`` (each score first
-    converted to its percentile within that model's own library distribution, which puts the models
-    on a common scale; the raw scores are not calibrated across models).
+    Ranked on ``percentile`` scores: each score is first converted to its percentile within that
+    model's own library distribution, which puts the models on a common scale (the raw scores are not
+    calibrated across models). The summary CSV also carries a ``raw`` ranking, which is not drawn.
 
     Bar height is the molecule count, split into segments coloured by the pathogen each hit belongs
     to (from the ``n_<code>`` columns of the summary CSV). Segment sizes therefore track how many
     exclusive hits each pathogen has in the first place — the legend gives those totals so a large
     segment isn't misread as a per-pathogen effect.
 
-    **No chance line.** A dashed neutral rule used to mark ``n_chance`` (the count expected if the
-    own-model rank were random, n_total / 7). It was removed: nothing on the panel said what it was,
-    a bare grey rule invites being read as a threshold or an axis break, and it ran straight through
-    the bar-top numbers. The value is still carried in the summary CSV's ``n_chance`` column, so it
-    belongs in the caption, where it can be named.
+    **Chance marks.** Each bar carries a short dashed neutral rule at ``n_chance_shuffled``: the
+    count expected at that rank if the own-pathogen labels were shuffled across the same hits (mean
+    over the permutations recorded in the CSV). It is per rank, not the flat n_total / 7, because
+    the shuffle keeps each pathogen's hit count and the correlation between the 7 models. An earlier
+    flat rule was removed because nothing named it and it ran through the bar-top counts; now the
+    panel names it in its own top-right legend (:data:`CHANCE_HANDLE`; the pathogen key does not carry
+    it) and a count is lifted above its mark when the two collide. The tallest bar's count is printed
+    inside the bar in white, so it cannot run past the top of the frame.
 
     ``pathogen_colors`` overrides the default ``SHARED_ORGANISM_COLORS``. It is passed the step-03
-    ``pathogen_activity_ratios`` hues so that this panel and
-    :class:`ActiveOverlapPiePlot` — the two step-05 panels that break a total down BY pathogen, and
-    which share a page — use ONE colour per pathogen. The two palettes disagree outright (step 03
-    gives *S. aureus* the lime the shared palette gives *E. coli*, and vice versa), so letting each
-    panel keep its own would put the same pathogen in two colours and two pathogens in each other's."""
+    ``pathogen_activity_ratios`` hues so that one pathogen has ONE colour across steps 03 and 05.
+    The two palettes disagree outright (step 03 gives *S. aureus* the lime the shared palette gives
+    *E. coli*, and vice versa)."""
 
     #: Gap between a bar's top and its count, in points.
     LABEL_PAD = 3.0
 
-    def __init__(self, rank_df, ranking="raw", name_by_code=None, dedup=False,
+    def __init__(self, rank_df, ranking="percentile", name_by_code=None, dedup=False,
                  pathogen_colors=None, ax=None, cells=(3, 3), legend=True):
         BasePlot.__init__(self, ax=ax, cells=cells)
         self.name = f"exclusive_hit_model_rank_{ranking}" + ("_dedup" if dedup else "")
@@ -990,11 +784,32 @@ class ExclusiveHitModelRankPlot(BasePlot):
         # away from breaking. Removing the grid makes the labels legible by construction.
         self.ax.grid(False)
         self.ax.set_xticks(x)
-        for xi, yi in zip(x, y):
-            if yi > 0:
-                self.ax.annotate(f"{int(yi)}", (xi, yi), ha="center", va="bottom",
-                                 fontsize=5, xytext=(0, self.LABEL_PAD),
-                                 textcoords="offset points")
+        chance = d["n_chance_shuffled"].to_numpy(dtype=float) \
+            if "n_chance_shuffled" in d.columns else None
+        if chance is not None:
+            _chance_marks(self.ax, x, chance)
+            # named on the panel itself, not in the pathogen key: it is a property of this plot
+            # at the count labels' size: the panel's own legend size spans the axes and covers bar 1
+            self.ax.legend(handles=[CHANCE_HANDLE], loc="upper right", fontsize=5,
+                           handlelength=1.6, handletextpad=0.4, borderaxespad=0.3,
+                           frameon=False)
+        # The tallest bar carries its count inside, in white: above it, the label would run past
+        # the top of the frame. Every other count sits above its bar.
+        tallest = int(np.argmax(y))
+        for i, (xi, yi) in enumerate(zip(x, y)):
+            if yi <= 0:
+                continue
+            if i == tallest:
+                self.ax.annotate(f"{int(yi)}", (xi, yi), ha="center", va="top", fontsize=5,
+                                 color="white", xytext=(0, -self.LABEL_PAD),
+                                 textcoords="offset points", zorder=6)
+                continue
+            # a count whose bar top sits just under its chance mark would print on the mark
+            y_lab = max(yi, chance[i] + 1.0) if chance is not None and chance[i] + 1.5 > yi \
+                else yi
+            self.ax.annotate(f"{int(yi)}", (xi, y_lab), ha="center", va="bottom",
+                             fontsize=5, xytext=(0, self.LABEL_PAD),
+                             textcoords="offset points")
         total = int(d["n_total"].iloc[0]) if "n_total" in d.columns else int(y.sum())
         suffix = ""   # the dedup status is in the folder name and the caption, not the axis
         n_ranked = int(d["n_models_ranked"].iloc[0]) if "n_models_ranked" in d.columns else len(x)
@@ -1008,8 +823,7 @@ class ScoreByHitClassPlot(BasePlot):
     A reusable panel type (both score-distribution figures below build on it). Boxes are drawn from
     the PRECOMPUTED statistics — the inactive class has ~10^5 compounds and is never shipped
     per-molecule — while the active classes, whose individual values the summary CSV does carry,
-    also get a jittered point overlay. Raw scores: training-set compounds are deliberately
-    included, so these panels describe the score distribution, not out-of-sample performance.
+    also get a jittered point overlay.
     """
 
     #: Box body and swarm geometry, matching the step-01 technical boxes (``TaskMetricBoxPlot``):
@@ -1065,7 +879,7 @@ class ScoreByHitClassPlot(BasePlot):
         #
         # The counts do not disappear: they stay in the box-stats CSV, are exposed here as
         # ``self.class_counts`` for the entry point to print, and **a caption must carry them** —
-        # the broad class of the dedup twin rests on 14 compounds, which no reader should have to
+        # the broad class of the dedup panel rests on 14 compounds, which no reader should have to
         # go looking for. Same trade-off, and the same resolution, as step 01's TaskMetricBoxPlot.
         self.class_counts = {c: int(by_class.loc[c, "n"]) for c in order}
         self.ax.set_xticks(range(len(order)))
@@ -1103,10 +917,9 @@ class ConsensusMaxRocPlot(BasePlot):
     ``eval_euopenscreen.run_consensus_max_by_activity``).
     """
 
-    def __init__(self, roc_df, normalized=False, dedup=False, ax=None, cells=(3, 3)):
+    def __init__(self, roc_df, dedup=False, ax=None, cells=(3, 3)):
         BasePlot.__init__(self, ax=ax, cells=cells)
-        name = "consensus_max_percentile_roc" if normalized else "consensus_max_roc"
-        self.name = name + ("_dedup" if dedup else "")
+        self.name = "consensus_max_percentile_roc" + ("_dedup" if dedup else "")
         if roc_df is None or roc_df.empty or "fpr" not in roc_df.columns:
             self._unavailable()
             return
@@ -1121,19 +934,17 @@ class ConsensusSumByHitClassPlot(ScoreByHitClassPlot):
     """Summed consensus score (over the 7 shared-organism models) by hit class: inactive everywhere
     / hit in exactly 1 pathogen (exclusive) / narrow-spectrum (2-3) / broad-spectrum (>3).
 
-    ``dedup=True`` reads the leakage-filtered twin, where every compound in ANY of the 7 models'
-    ChEMBL training sets is dropped from all four classes. **The two are not the same picture at a
-    different scale.** Leakage rises steeply with promiscuity — 17% of exclusive hits are in a
-    training set (68 of 390), against 40% of narrow (61 of 153) and 69% of broad ones (31 of 45) —
-    so the dedup panel loses most of its broad class and comparatively little of its exclusive one.
-    Any read of the class trend has to say which variant it is describing. Counts are the ones the
-    box-stats CSVs carry; re-derive them from there rather than trusting this comment.
+    ``dedup=True`` reads the leakage-filtered data, where every compound in ANY of the 7 models'
+    ChEMBL training sets is dropped from all four classes. Leakage rises steeply with promiscuity —
+    17% of exclusive hits are in a training set (68 of 390), against 40% of narrow (61 of 153) and
+    69% of broad ones (31 of 45) — so the broad class is the one that thins out most. Counts are the
+    ones the box-stats CSVs carry; re-derive them from there rather than trusting this comment.
     """
 
     #: Lighter swarm than the base's 6 pt^2. Four classes share the width here and the exclusive one
     #: carries ~400 points, so at 6 pt^2 (a 0.97 mm dot) its swarm read as a solid mass and the box
     #: outline it sits behind was lost in it. At 3 pt^2 (0.69 mm) the individual compounds separate
-    #: and the quartiles stay legible. Applied to both twins so the two panels stay comparable.
+    #: and the quartiles stay legible.
     _POINT_SIZE = 3
 
     def __init__(self, stats_df, actives_df=None, dedup=False, ax=None, cells=(3, 3),
@@ -1151,21 +962,16 @@ class ConsensusMaxByActivityPlot(ScoreByHitClassPlot):
     model is — for compounds inactive in every assay they were tested in vs compounds that are a hit
     in one or more pathogens (regardless of how many).
 
-    ``normalized=True`` reads the variant whose per-model scores were converted to within-model
-    library percentiles before taking the max (so the max is not biased towards whichever model
-    outputs the highest values), with that maximum then re-ranked over the library so the axis is a
-    plain library percentile rather than a best-of-7 value crowded against 1.0. Re-ranking is
-    monotone, so this panel and the raw one differ only in axis, not in ordering."""
+    Per-model scores are converted to within-model library percentiles before taking the max (so the
+    max is not biased towards whichever model outputs the highest values), and that maximum is then
+    re-ranked over the library so the axis is a plain library percentile rather than a best-of-7
+    value crowded against 1.0."""
 
-    def __init__(self, stats_df, actives_df=None, normalized=False, dedup=False,
-                 ax=None, cells=(3, 3)):
-        # Short forms: spelled out these ran to ~70 characters, and a rotated y label that long makes
+    def __init__(self, stats_df, actives_df=None, dedup=False, ax=None, cells=(3, 3)):
+        # Short form: spelled out this ran to ~70 characters, and a rotated y label that long makes
         # the panel's crop taller than its footprint. Model count and dedup status go in the caption.
-        ylabel = "best-model percentile" if normalized else "max consensus score"
-        name = "consensus_max_percentile_by_activity" if normalized \
-            else "consensus_max_by_activity"
-        if dedup:
-            name += "_dedup"
+        ylabel = "best-model percentile"
+        name = "consensus_max_percentile_by_activity" + ("_dedup" if dedup else "")
         super().__init__(stats_df, actives_df, classes=ACTIVITY_CLASSES,
                          score_col="consensus_max", ylabel=ylabel, name=name,
                          ax=ax, cells=cells)
@@ -1267,30 +1073,8 @@ class SubmodelAurocPlot(BasePlot):
         self.ax.set_yticks(y)
         self.ax.set_yticklabels(d["feature"].tolist(), fontsize=5)
         self.ax.set_xlim(0, 1)
-        self.ax.legend(fontsize=5, loc="lower right", **LEGEND_KW)
+        self.ax.legend(loc="lower right", **LEGEND_KW)
         self.label(xlabel="AUROC", title=abbrev(grp["pathogen"].iloc[0]))
-
-
-class SubmodelCorrPlot(BasePlot):
-    """Per-pathogen: pairwise Spearman correlation between sub-model scores over the library.
-    Cobalt = strongly correlated (rank alike), crimson = anti-correlated, white ≈ 0. Low
-    off-diagonal blocks flag sub-models that rank compounds differently."""
-
-    def __init__(self, corr, code, pathogen, ax=None):
-        n = 0 if corr is None else corr.shape[0]
-        side = min(6, max(3, round(n * 0.35))) if n else 3
-        BasePlot.__init__(self, ax=ax, cells=(side, side))
-        self.name = f"{code}_submodel_corr"
-        if corr is None or corr.empty:
-            self._unavailable()
-            return
-        labels = list(corr.columns)
-        heatmap(self.ax, corr, cmap=diverging_cmap(), norm=Normalize(-1, 1),
-                annotate=(n <= 12), text_light_when=lambda v: abs(v) > 0.6,
-                value_fmt="{:.2f}", annot_fontsize=3.5, x_rotation=90, colorbar=True,
-                row_labels=labels, col_labels=labels)
-        self.ax.tick_params(labelsize=4)
-        self.label(title=abbrev(pathogen))
 
 
 class SubmodelAurocSummaryPlot(BasePlot):
@@ -1314,7 +1098,7 @@ class SubmodelAurocSummaryPlot(BasePlot):
     45 mm row-B panels and growing it would break that row. That footprint is also why the key is
     NOT in-axes as step 03's is, the one place the twinning stops: with 7 genus tick labels taking
     half of the 45 mm crop the axes is 21.7 mm wide, and the two-entry key measures 14.4 mm against
-    a 7.9 mm clear corner (the bottom two rows floor at AUROC 0.490). Measured, not estimated — no
+    a 7.9 mm clear corner (measured on the 2026-11-30 snapshot). Measured, not estimated — no
     anchor placement recovers an 84 % overrun, so the key stays a standalone ``KeyPanel`` built from
     the same :data:`SUBMODEL_KEY_ENTRIES`. ``legend=True`` still draws it in-axes for anyone
     rendering this panel larger; the placement constants below are kept for that path.
@@ -1333,10 +1117,12 @@ class SubmodelAurocSummaryPlot(BasePlot):
     #: the one place the two panels deliberately differ, because the clear corner is a property of
     #: the data, not of the style. Step 03's rows are dense and its members never reach its 0.68
     #: floor, so its top-left is empty. Here the sub-models spread far below chance and the top rows
-    #: are the ones that reach leftmost (the best organism's members go down to 0.441), while the
-    #: bottom two rows floor at 0.490 — so the empty corner is the bottom one, with ~36 % of the
-    #: width against the top corner's ~30 %. Anchored on the spine, not inset, because 36 % of a
-    #: ~30 mm axes is ~11 mm and "consensus" needs nearly all of it.
+    #: were the ones that reached leftmost, so the empty corner was the bottom one, with ~36 % of the
+    #: width against the top corner's ~30 % (measured on the 2026-11-30 snapshot). On the 2026-12-06
+    #: snapshot this no longer holds: the bottom row (P. aeruginosa) has a sub-model at 0.264 and the
+    #: next (A. baumannii) at 0.444. Only the ``legend=True`` path uses this placement. Anchored on
+    #: the spine, not inset, because 36 % of a ~30 mm axes is ~11 mm and "consensus" needs nearly
+    #: all of it.
     _LEGEND_LOC = "lower left"
     _LEGEND_ANCHOR = (0.0, 0.0)
 
@@ -1411,17 +1197,20 @@ def euos_overlap_handles():
     """Patch handles for the EU OpenScreen overlap key: colour = leakage, hatch = which axis.
 
     The hatch is taken from :class:`EuosOverlapTwinPlot`, stroke width included, so the key cannot
-    end up showing a coarser texture than the bars it explains.
+    end up showing a coarser texture than the bars it explains. The library / actives swatches are
+    grey (user request 2026-12-06): they explain the texture only, and in the novel colour they read
+    as a third and fourth colour category next to the two that do carry colour.
     """
     novel, in_training = LEAKAGE_COLORS["novel"], LEAKAGE_COLORS["in_training"]
-    library = Patch(facecolor=novel, edgecolor="white",
+    texture_only = hue("silver")
+    library = Patch(facecolor=texture_only, edgecolor="white",
                     hatch=EuosOverlapTwinPlot.HATCH, label="library")
     library.set_hatch_linewidth(EuosOverlapTwinPlot.HATCH_WIDTH)
     return [
         Patch(facecolor=novel, label="novel to model"),
         Patch(facecolor=in_training, label="in training set"),
         library,
-        Patch(facecolor=novel, label="actives"),
+        Patch(facecolor=texture_only, label="actives"),
     ]
 
 
@@ -1447,7 +1236,7 @@ class KeyPanel(BasePlot):
         BasePlot.__init__(self, ax=ax, cells=cells)
         self.name = name
         if handles is not None:
-            self.ax.legend(handles=handles, loc="center", ncol=ncol, fontsize=5, **LEGEND_KW)
+            self.ax.legend(handles=handles, loc="center", ncol=ncol, **LEGEND_KW)
         elif entries is not None:
             marker_legend(self.ax, entries, loc="center", ncol=ncol)
         else:
@@ -1486,24 +1275,13 @@ def _step03_pathogen_colors(output_dir):
 
 
 def save_individual_performance_figures(indiv_dir):
-    """Build the per-pathogen sub-model panels (AUROC spread + score-correlation heatmap) from
-    the CSVs in ``indiv_dir`` and record their footprints in ``figure_cells.json``."""
+    """Build the per-pathogen sub-model AUROC panels from the CSVs in ``indiv_dir`` and record
+    their footprints in ``figure_cells.json``."""
     auroc = _read(indiv_dir, "05_submodel_auroc.csv")
     footprints = {}
     if not auroc.empty:
         for code, grp in auroc.groupby("code"):
             p = SubmodelAurocPlot(grp)
-            if p.is_available:
-                p.save(indiv_dir)
-                footprints[p.name] = list(p.cells)
-                print(f"  figure: individual_performance/{p.name}")
-        for code in auroc["code"].unique():
-            path = os.path.join(indiv_dir, f"{code}_submodel_corr.csv")
-            if not os.path.exists(path):
-                continue
-            corr = pd.read_csv(path, index_col=0)
-            pathogen = auroc[auroc["code"] == code]["pathogen"].iloc[0]
-            p = SubmodelCorrPlot(corr, code, pathogen)
             if p.is_available:
                 p.save(indiv_dir)
                 footprints[p.name] = list(p.cells)
@@ -1515,51 +1293,34 @@ def save_individual_performance_figures(indiv_dir):
 def save_euopenscreen_figures(output_dir):
     """Build every EU OpenScreen panel from the step-05 summary CSVs and save the available ones.
 
-    Panels are filed the same three ways as the CSVs that feed them (see
-    :func:`eval_euopenscreen.run_all`): the ``full/`` analysis keeps the compounds the models were
-    trained on, ``deduplicated/`` removes them, and the top level holds the panels with no leakage
-    dimension (label-only). Each of the three dirs gets its own ``png/``, ``pdf/`` and
-    ``figure_cells.json``. Panels with no data are skipped (logged).
-
-    Note the AUROC-family panels live under ``deduplicated/`` because they plot the leakage-filtered
-    values (``EuosRocGridPlot(set_name="dedup")``, ``_prefer`` picking dedup, and the dedup-derived
-    specificity index) — their ``full/`` counterparts exist as data, not as figures.
+    Panels are filed the same two ways as the CSVs that feed them (see
+    :func:`eval_euopenscreen.run_all`): every model-based panel sits under ``deduplicated/``
+    (training-set compounds removed), and the top level holds the panels with no leakage dimension
+    (label-only). Each dir gets its own ``png/``, ``pdf/`` and ``figure_cells.json``. Panels with no
+    data are skipped (logged).
     """
-    full_dir = os.path.join(output_dir, FULL_SUBDIR)
     dedup_dir = os.path.join(output_dir, DEDUP_SUBDIR)
 
     # no leakage dimension → top level
     leak = _read(output_dir, "05_leakage_report.csv")
-    overlap = _read(output_dir, "05_active_overlap.csv")
     promiscuity = _read(output_dir, "05_hit_promiscuity.csv")
-    # full: training-set compounds kept
-    sum_stats = _read(full_dir, "05_consensus_sum_boxstats.csv")
-    sum_actives = _read(full_dir, "05_consensus_sum_actives.csv")
-    max_stats = _read(full_dir, "05_consensus_max_boxstats.csv")
-    max_actives = _read(full_dir, "05_consensus_max_actives.csv")
-    maxp_stats = _read(full_dir, "05_consensus_max_percentile_boxstats.csv")
-    maxp_actives = _read(full_dir, "05_consensus_max_percentile_actives.csv")
-    model_rank = _read(full_dir, "05_exclusive_hit_model_rank.csv")
-    rank_compounds = _read(full_dir, "05_exclusive_hit_model_rank_compounds.csv")
     # deduplicated: training-set compounds removed
-    own = _read(dedup_dir, "05_euopenscreen_auroc.csv")
     roc = _read(dedup_dir, "05_euopenscreen_roc.csv")
     excl = _read(dedup_dir, "05_hit_exclusivity.csv")
     excl_pct = _read(dedup_dir, "05_hit_exclusivity_percentiles.csv")
     maxd_roc = _read(dedup_dir, "05_consensus_max_percentile_dedup_roc.csv")
     sumd_stats = _read(dedup_dir, "05_consensus_sum_dedup_boxstats.csv")
     sumd_actives = _read(dedup_dir, "05_consensus_sum_dedup_actives.csv")
-    max_roc = _read(full_dir, "05_consensus_max_roc.csv")
-    maxp_roc = _read(full_dir, "05_consensus_max_percentile_roc.csv")
     cross = _read(dedup_dir, "05_cross_organism_euos.csv")
     spec = _read(dedup_dir, "05_specificity_index.csv")
     maxd_stats = _read(dedup_dir, "05_consensus_max_percentile_dedup_boxstats.csv")
     maxd_actives = _read(dedup_dir, "05_consensus_max_percentile_dedup_actives.csv")
     model_rank_dedup = _read(dedup_dir, "05_exclusive_hit_model_rank_dedup.csv")
-    # code -> binomial name, for the per-pathogen legend of the rank panels
+    rank_compounds = _read(dedup_dir, "05_exclusive_hit_model_rank_dedup_compounds.csv")
+    # code -> binomial name, for the per-pathogen legend of the rank panel
     rank_names = dict(zip(rank_compounds["code"], rank_compounds["pathogen"])) \
         if not rank_compounds.empty else None
-    # its own analysis family, untouched by the full/dedup split
+    # its own analysis family, with its own folder
     submodel = _read(os.path.join(output_dir, "individual_performance"),
                      "05_submodel_auroc.csv")
 
@@ -1580,48 +1341,31 @@ def save_euopenscreen_figures(output_dir):
                                            name_by_code=rank_names, dedup=True,
                                            pathogen_colors=pathogen_colors,
                                            cells=WIDE_RANK, legend=False)
+    _framed(rank_dedup, FRAME_PROMISCUITY)
     rank_key = [
         KeyPanel("exclusive_hit_model_rank_key",
-                 {f"{abbrev(c, rank_names)} ({n})": rank_dedup.colors[c]
-                  for c, n in rank_dedup.segment_totals.items()}, ncol=2, cells=(0.9, 1.5)),
+                 handles=[Patch(color=rank_dedup.colors[c], label=f"{abbrev(c, rank_names)} ({n})")
+                          for c, n in rank_dedup.segment_totals.items()],
+                 ncol=2, cells=(0.9, 1.5)),
     ] if getattr(rank_dedup, "segment_totals", None) else []
-
-    overlap_pies = ActiveOverlapPiePlot(overlap, row_colors=pathogen_colors, cells=SMALL_SQUARE)
-    overlap_pie_key = [ActiveOverlapKeyPlot()] if overlap_pies.is_available else []
 
     groups = [
         (output_dir, "", [
-            EuosOverlapTwinPlot(leak, cells=WIDE_OVERLAP, legend=False),
+            _framed(EuosOverlapTwinPlot(leak, cells=WIDE_OVERLAP, legend=False), FRAME_OVERLAP),
             KeyPanel("euos_overlap_key", handles=euos_overlap_handles(), ncol=2,
                      cells=(0.55, 1.5)),
-            # Both views of the same active sets, kept side by side: the symmetric Jaccard heatmap
-            # and the directional containment pie matrix.
-            ActiveOverlapHeatmapPlot(overlap, cells=(4, 4)),
-            overlap_pies, *overlap_pie_key,
-            HitPromiscuityPlot(promiscuity, cells=WIDE_PROMISCUITY),
-        ]),
-        (full_dir, FULL_SUBDIR, [
-            ConsensusSumByHitClassPlot(sum_stats, sum_actives, cells=(3, 3)),
-            ConsensusMaxByActivityPlot(max_stats, max_actives, cells=(3, 3)),
-            ConsensusMaxByActivityPlot(maxp_stats, maxp_actives, normalized=True, cells=(3, 3)),
-            # The same separation as a retrieval curve; see ConsensusMaxRocPlot.
-            ConsensusMaxRocPlot(max_roc, cells=(3, 3)),
-            ConsensusMaxRocPlot(maxp_roc, normalized=True, cells=(3, 3)),
-            ExclusiveHitModelRankPlot(model_rank, ranking="raw", name_by_code=rank_names,
-                                      pathogen_colors=pathogen_colors, cells=(3, 3)),
-            ExclusiveHitModelRankPlot(model_rank, ranking="percentile", name_by_code=rank_names,
-                                      pathogen_colors=pathogen_colors, cells=(3, 3)),
+            _framed(HitPromiscuityPlot(promiscuity, cells=WIDE_PROMISCUITY), FRAME_PROMISCUITY),
         ]),
         (dedup_dir, DEDUP_SUBDIR, [
             EuosRocGridPlot(roc, set_name="dedup", cols=3),
-            EuosSharedEnrichmentPlot(own, cells=(3, 3), row_order=row_order),
             HitExclusivityPlot(excl, cells=EXCLUSIVITY_BARS, legend=False,
                                row_order=row_order),
             # The distribution behind the bars above: one tick per hit at its rank percentile,
             # with each lane's AUROC printed on the right. Kept ALONGSIDE the AUROC panel rather
             # than replacing it — the two share the exclusive/shared key, so choose one in
             # Illustrator and drop the other, as with pathogen_circles vs pathogen_voronoi.
-            HitExclusivityEventPlot(excl_pct, excl, leak_df=leak, cells=WIDE_EVENTS),
+            _framed(HitExclusivityEventPlot(excl_pct, excl, leak_df=leak, cells=WIDE_EVENTS),
+                    FRAME_EVENTS),
             KeyPanel("hit_exclusivity_auroc_key",
                      {_pretty(g): EXCLUSIVITY_COLORS[g]
                       for g in ("exclusive", "nonexclusive")}, ncol=2, cells=(0.4, 1.5)),
@@ -1631,19 +1375,19 @@ def save_euopenscreen_figures(output_dir):
             # WIDE_SUBMODEL the axes is 21.7 mm wide and the key measures 14.4 mm against 7.9 mm of
             # clear corner, so it stays a standalone panel. Both read SUBMODEL_KEY_ENTRIES, so the
             # key cannot drift from the marks.
-            SubmodelAurocSummaryPlot(submodel, cells=WIDE_SUBMODEL, legend=False,
-                                     row_order=row_order),
+            _framed(SubmodelAurocSummaryPlot(submodel, cells=WIDE_SUBMODEL, legend=False,
+                                             row_order=row_order), FRAME_OVERLAP),
             KeyPanel("submodel_auroc_summary_key", entries=SUBMODEL_KEY_ENTRIES, ncol=2,
                      cells=(0.4, 1.5)),
-            # Matched to hit_exclusivity_events on AXES HEIGHT (see BOX_EVENTS), which forces the
+            # Same frame as hit_exclusivity_events (FRAME_EVENTS), which forces the
             # class counts out of the tick labels — see ScoreByHitClassPlot. Its scale goes on the
-            # RIGHT spine, away from the event panel's AUROC column. The full/ twin keeps the
-            # counts, the left-hand scale and its 90 mm footprint.
-            ConsensusSumByHitClassPlot(sumd_stats, sumd_actives, dedup=True,
-                                       cells=BOX_EVENTS, show_counts=False,
-                                       label_rotation=45, ylabel_right=True),
-            ConsensusMaxRocPlot(maxd_roc, normalized=True, dedup=True, cells=SMALL_SQUARE),
-            ConsensusMaxByActivityPlot(maxd_stats, maxd_actives, normalized=True, dedup=True,
+            # RIGHT spine, away from the event panel's AUROC column.
+            _framed(ConsensusSumByHitClassPlot(sumd_stats, sumd_actives, dedup=True,
+                                               cells=BOX_EVENTS, show_counts=False,
+                                               label_rotation=45, ylabel_right=True),
+                    FRAME_EVENTS),
+            ConsensusMaxRocPlot(maxd_roc, dedup=True, cells=SMALL_SQUARE),
+            ConsensusMaxByActivityPlot(maxd_stats, maxd_actives, dedup=True,
                                        cells=BOX_NARROW),
             rank_dedup, *rank_key,
         ]),
@@ -1651,6 +1395,12 @@ def save_euopenscreen_figures(output_dir):
     for target_dir, label, plots in groups:
         os.makedirs(target_dir, exist_ok=True)
         _save_group(plots, target_dir, label)
+
+
+def _framed(plot, frame_mm):
+    """Give ``plot`` a fixed plot frame of ``frame_mm`` (see ``BasePlot.frame_mm``); returns it."""
+    plot.frame_mm = frame_mm
+    return plot
 
 
 def _save_group(plots, target_dir, label):

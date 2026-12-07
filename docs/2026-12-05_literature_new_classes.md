@@ -1,11 +1,11 @@
 # Literature-driven case study: genuinely new-class anti-infective small molecules
 
 **Status: draft for review. Not yet committed.**
-Compiled 2026-12-05. Companion data file: `config/24_literature_compounds.csv`.
+Compiled 2026-12-05. Companion data file: `config/literature_compounds.csv`.
 
 ## Why this exists
 
-Steps 22–23 score a 5.3 M-compound MolPort catalogue through Ersilia Model Hub endpoint
+Steps 25–26 score a 5.3 M-compound MolPort catalogue through Ersilia Model Hub endpoint
 models. That demonstrates throughput. This is the complementary question: take the small
 molecules that the best journals have *just* declared to be new antibiotic, antimalarial or
 antitubercular classes, and ask what the Hub says about them.
@@ -83,7 +83,7 @@ This is the part that earns the shortlist its credibility.
 
 ## The shortlist
 
-Full detail, with per-compound caveats, is in `config/24_literature_compounds.csv`
+Full detail, with per-compound caveats, is in `config/literature_compounds.csv`
 (**46 candidates + 6 rejected**; 21 of the 46 have a verified structure, one of them flagged
 borderline). Highlights:
 
@@ -173,7 +173,7 @@ NonCommercial/NoDerivatives terms and 24 are `NOASSERTION` while `access.json` m
 as public. So the verdicts here are **ChEMBL-based proxies**, which is defensible — the Hub's
 antimicrobial models are largely ChEMBL-derived — but it is a proxy. Upgrading them needs that
 Drive folder and `eosquality`'s `trn_match`/`trn_scaffold`, as used by
-`scripts/16_eosquality_training.py`.
+`scripts/17_eosquality_training.py`.
 
 ## Open items
 

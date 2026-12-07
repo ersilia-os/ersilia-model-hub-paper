@@ -17,7 +17,7 @@ would not be a meaningful number the way a within-family sum is.
 The merge (see :data:`default.ORGANISM_MERGE_METHOD` / :data:`default.ORGANISM_MERGE_AGG`): the
 organism's endpoint columns are scaled to percentile ranks within the full library, then averaged.
 Five organisms have exactly one endpoint, so nothing is merged and their score IS that endpoint's
-percentile rank — their row is not the same kind of quantity as E. coli's 12-endpoint mean.
+percentile rank — their row is not the same kind of quantity as E. coli's 13-endpoint mean.
 
 Source scores come from step 07's parquet CACHE, re-scaled here, not from
 ``07_score_matrix_named_rankpct.csv``: that 6.8 GB CSV is stale (260 columns, predating two config
@@ -158,7 +158,7 @@ def phylogeny_class_linkages(organisms, taxonomy_csv, class_order=ORGANISM_CLASS
 
     ``members`` is sorted by the lineage tuple ``(phylum, taxonomic_class, order, family, genus,
     organism)`` — the SAME sort :func:`phylogeny_organism_order` uses — so the dendrogram
-    (:func:`plots_auroc_matrix.save_dendrogram_figure`) and the ``phylo`` heatmap's row order can
+    (formerly drawn by step 10's dendrogram diagnostic, removed 2026-12-06) and the ``phylo`` heatmap's row order can
     never disagree on which organism sits where.
 
     Merge height = ``len(ranks)`` minus how many of the 5 ranks the two sides share, i.e. how many
@@ -361,7 +361,7 @@ def aggregated_matrix(scores, organisms, cols, property_csvs,
 
     Rows are organisms binarized at ``top_n`` on their aggregate score; columns are the aggregate
     scores themselves followed by the property predictors. Uses the same Mann-Whitney rank-sum kernel
-    as step 14 — rank each predictor once, then a ``top_n``-element gather per target.
+    as step 11 — rank each predictor once, then a ``top_n``-element gather per target.
 
     ``row_mask`` MUST be the same boolean array that was passed to :func:`organism_scores`. The
     property CSVs are indexed **positionally** by row positions derived from ``scores``; if ``scores``
@@ -416,7 +416,7 @@ def aggregated_matrix(scores, organisms, cols, property_csvs,
                 predictor_top_indices[predictor] = _top_indices(v, top_n)
             n_nan = int(np.isnan(v).sum())
             n_used, remap = n_total, None
-            if n_nan:  # pairwise-complete, as in step 14
+            if n_nan:  # pairwise-complete, as in step 11
                 valid = ~np.isnan(v)
                 n_used = int(valid.sum())
                 remap = np.full(n_total, -1, dtype=np.int64)

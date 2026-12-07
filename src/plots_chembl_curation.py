@@ -1,5 +1,5 @@
 """Concrete plot classes and the figure entry point for the ChEMBL data-curation figures
-(scripts/02_chembl_data_curation.py).
+(scripts/x01_chembl_data_curation.py).
 
 Each panel reproduces a step-27 figure from ``chembl-antimicrobial-tasks``
 (``scripts/27_general_plots.py``) but is rebuilt here **purely from the per-pathogen and
@@ -195,7 +195,7 @@ def _stacked_outcome_barh(ax, codes, fracs, xlabel, title, legend=True):
                  always_show=("retained",))
     if legend:
         ax.legend(loc="center left", bbox_to_anchor=(1.01, 0.5),
-                  fontsize=stylia.FONTSIZE_SMALL, **LEGEND_KW)
+                  **LEGEND_KW)
     stylia.label(ax, xlabel=xlabel, ylabel="", title=title)
 
 
@@ -484,49 +484,6 @@ class CutoffSensitivityPlot(MultiPanelPlot):
 # Pooling & modelling
 # --------------------------------------------------------------------------------------------
 
-class PoolPartitionPlot(MultiPanelPlot):
-    """Stacked bar per pathogen: molecule fraction in multi-dataset pool / singleton / not
-    considered, DR and SP panels. Ported from ``plot_chemspace``; reads
-    ``23_chemspace_partition.csv``."""
-
-    def __init__(self, data_dir, codes, cells=(3, 6)):
-        axs = self._new_figure(1, 2, cells, "pool_partition")
-        part = _collect(data_dir, codes, "23_chemspace_partition.csv")
-        if part.empty:
-            self._unavailable()
-            return
-        for cat in CATS:
-            self._panel(axs.next(), part, codes, cat)
-
-    def _panel(self, ax, part, codes, category):
-        sub = part[part["category"] == category].set_index("pathogen")
-        x = np.arange(len(codes))
-        f_multi, f_single, f_not = [], [], []
-        for c in codes:
-            if c in sub.index:
-                r = sub.loc[c]
-                tot = float(r["n_total"])
-                if tot > 0:
-                    f_multi.append(r["n_multi"] / tot)
-                    f_single.append(r["n_singleton"] / tot)
-                    f_not.append(r["n_not_considered"] / tot)
-                    continue
-            f_multi.append(0.0); f_single.append(0.0); f_not.append(1.0)
-        f_multi, f_single, f_not = np.array(f_multi), np.array(f_single), np.array(f_not)
-        seg = {"multi-dataset pool": hue("cobalt"), "singleton": hue("periwinkle"),
-               "not considered": REFERENCE_LINE}
-        ax.bar(x, f_multi, color=seg["multi-dataset pool"], label="multi-dataset pool")
-        ax.bar(x, f_single, bottom=f_multi, color=seg["singleton"], label="singleton")
-        ax.bar(x, f_not, bottom=f_multi + f_single, color=seg["not considered"],
-               label="not considered")
-        ax.set_xticks(x)
-        ax.set_xticklabels(_labels(codes), rotation=90)
-        ax.set_ylim(0, 1)
-        swatch_legend(ax, seg, loc="upper right")
-        stylia.label(ax, xlabel="", ylabel="fraction of molecules",
-                     title=f"Step-23 pool partition — {CAT_DISPLAY[category]}")
-
-
 def _final_pools(data_dir, codes):
     """Final pools as a long frame [pathogen, category, size, ratio, auroc] — the union of
     step-25 grown pools (size = n_mol_after, ratio = ar_after, auroc = grown_auroc) and step-26
@@ -624,7 +581,9 @@ class PoolCvAurocPlot(BasePlot):
                 _cat_box(self.ax, v, xi + dx, cat, vert=True, width=0.34, jitter_width=0.1,
                          point_size=6, point_alpha=0.6, rng=rng)
         self.ref_line(0.7, axis="y")
-        self.ax.set_ylim(0.4, 1.02)
+        # Starts at 0.5 (chance), not 0.4: every final pool sits above 0.58, so the extra 0.1 only
+        # compressed the boxes. Anything below 0.5 would be clipped — re-check if the data moves.
+        self.ax.set_ylim(0.5, 1.02)
         self.ax.set_xticks(np.arange(len(cc)))
         self.ax.set_xticklabels(_labels(cc), rotation=90)
         self.legend(_CAT_LEGEND, loc="lower right")
@@ -657,6 +616,8 @@ class MergeAurocPlot(MultiPanelPlot):
                 box_with_jitter(ax, v, xi + dx, fill, face=fill, vert=True, width=0.34,
                                 jitter=False)
         ref_line(ax, 0.7, axis="y")
+        # Kept at 0.4, unlike pool_cv_auroc's 0.5 (2026-12-01, user-directed): two baseline pools
+        # sit below chance (C. albicans DR 0.440, P. falciparum DR 0.497) and must stay visible.
         ax.set_ylim(0.4, 1.02)
         ax.set_xticks(np.arange(len(codes)))
         ax.set_xticklabels(_labels(codes), rotation=90)
@@ -802,7 +763,6 @@ def save_curation_figures(data_dir, output_dir, random_seed=42, name_map=None):
         ActivityRatioFlowPlot(data_dir, codes),
         ActivityRatioPerPathogenPlot(data_dir, codes),
         CutoffSensitivityPlot(data_dir, codes),
-        PoolPartitionPlot(data_dir, codes),
         # Row 2 of the assembled figure — two 90 mm (3-cell) panels across the 180 mm width,
         # DR/SP combined per panel; final pools = step-25 grown ∪ step-26 catch-all.
         PoolActiveRatiosPlot(data_dir, codes),
