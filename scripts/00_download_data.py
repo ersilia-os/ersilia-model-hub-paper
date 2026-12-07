@@ -1,7 +1,7 @@
 """Download and stage all input data needed for the analysis pipeline.
 
 Run this script once before running any other analysis scripts.
-Organised in four sections matching the data source type.
+Organised in five sections matching the data source type.
 
 Section 1 – Companion repos (via their eosvc)
     Published data of companion repos, downloaded from their eosvc storage in the public
@@ -18,10 +18,16 @@ Section 3 – Airtable
 Section 4 – Isaura
     Pre-computed model predictions fetched from the Isaura cache.
 
+Section 5 – AI2050 MolPort precalculations (private S3)
+    The SMILES -> MolPort catalogue-ID map for the 5.3M MolPort screen, read from a private bucket
+    in a second AWS account via the named `ai2050` profile. The only credentialed source here. Runs
+    BEFORE Section 4 in the file because Section 4 exits early under --skip-isaura.
+
 Usage
 -----
-    python 00_download_data.py                 # all four sections
-    python 00_download_data.py --skip-isaura   # Sections 1-3 only (much faster)
+    python 00_download_data.py                 # all five sections
+    python 00_download_data.py --skip-isaura   # Sections 1-3 and 5 only (much faster)
+    python 00_download_data.py --skip-ai2050   # skip the MolPort staging
 
 Every section is skip-if-exists. To re-stage something after an upstream update, delete the local
 file(s) and re-run. This repo's own eosvc storage is not used here: pull or push it with the
@@ -48,6 +54,7 @@ Outputs
     data/processed/annotation_preds_ref_library/{model_id}_{version}.csv
     data/processed/annotation_preds_ref_library/eos4djh_v1.csv
     data/processed/eos1klk_projection/eos1klk_v1.csv
+    tmp/molport/Molport_Screening_Compounds_5.3M_smiles_ids.csv   (Section 5; tmp/, see below)
 """
 
 import argparse
@@ -67,6 +74,9 @@ repo_root = os.path.abspath(os.path.join(root, ".."))
 sys.path.append(os.path.join(root, "..", "src"))
 
 from default import (
+    AI2050_BUCKET,
+    AI2050_PROFILE,
+    AI2050_REGION,
     AIRTABLE_BASE_ID,
     AIRTABLE_METADATA_FILE,
     AIRTABLE_SHARE_URL,
@@ -74,6 +84,8 @@ from default import (
     AIRTABLE_VIEW_ID,
     DRUGBANK_URL,
     EOSVC_PUBLIC_URL,
+    MOLPORT_RAW_PREFIX,
+    MOLPORT_SMILES_IDS_FILE,
     PHYSCHEM_MODEL_ID,
     PROJECTION_MODEL_ID,
     PROJECTION_PREDS_SUBDIR,
@@ -89,6 +101,19 @@ parser.add_argument(
     "--skip-isaura",
     action="store_true",
     help="Skip Section 4 (Isaura precalc predictions) and the validation summary — much faster.",
+)
+parser.add_argument(
+    "--skip-ai2050",
+    action="store_true",
+    help="Skip Section 5 (MolPort catalogue IDs). Use when the 'ai2050' AWS profile is not set up.",
+)
+parser.add_argument(
+    "--isaura-models",
+    metavar="CSV",
+    default=None,
+    help="Restrict Section 4 to the model IDs in this CSV's `model_id` column "
+    "(e.g. config/24_literature_models.csv). The physchem and projection models are then "
+    "fetched only if listed. Default: every Ready annotation model.",
 )
 args = parser.parse_args()
 
@@ -377,6 +402,17 @@ SECTION1_SOURCES = [
 # 24 with `NOASSERTION`; do NOT `eosvc upload` data/raw/training_data_annotation to the public bucket
 # (access.json marks data/ as public) before that is cleared.
 
+# NOTE: config/24_literature_compounds.csv (the literature-derived new-class compounds, 46
+# candidates + 6 rejected = 52 rows) has no automated source and never will have a single one:
+# each row is hand-curated from a specific paper, and the structures come one at a time from
+# PubChem CIDs, PDB ligands or SIs. It therefore lives in config/ and is committed to git.
+# 27 of the 52 rows have an empty `smiles` and structure_status=pending — those structures sit in paywalled SIs and must be
+# transcribed by hand; NEVER fill one in by guessing. Provenance for every row is in
+# docs/2026-12-05_literature_new_classes.md.
+# The novelty verdicts in that file are ChEMBL-based PROXIES. Upgrading them to a true
+# training-set check needs data/raw/training_data_annotation/ (see the NOTE above — manual Drive
+# placement, licence-restricted) plus eosquality's trn_match/trn_scaffold, as used by step 16.
+
 # NOTE: the eosquality reference library (~2.2 GB: Morgan FP index, 50-NN self-neighbour
 # arrays, physchem/MACCS matrices, plus the library SMILES CSV) is NOT fetched here. It
 # lands in the ~/.eosquality/ PACKAGE CACHE, not in this repo's data/ tree — the same
@@ -508,6 +544,53 @@ print(f"  Metadata {AIRTABLE_METADATA_FILE} (Airtable pull {AIRTABLE_SNAPSHOT_DA
       f"{len(df_meta)} models, {(df_meta['Status'] == 'Ready').sum()} Ready after remap")
 
 # =============================================================================
+# Section 5 — AI2050 MolPort precalculations (private S3)
+# =============================================================================
+# Placed BEFORE Section 4 on purpose: Section 4 ends with sys.exit(0) under --skip-isaura, so
+# anything after it would never run in the common fast path.
+#
+# This is the only source in this script that needs AWS credentials. Everything else is anonymous
+# HTTPS (Section 1, eosvc-public) or baked into the isaura package (Section 4). The MolPort screen
+# lives in a different AWS account (240359167062) reached through the named `ai2050` profile.
+#
+# Only the SMILES -> catalogue-ID map is staged here. The 694 GB of predictions are NOT staged:
+# step 22 streams the endpoint models it needs chunk by chunk and never touches the featurizers,
+# which are 626 GB of the total.
+#
+# Staged to tmp/, not data/raw/, because `data/` is eosvc-tracked against the PUBLIC bucket
+# (access.json) and the MolPort catalogue is commercial third-party data. Republishing it is a
+# licensing decision, not an implementation detail — see scripts/README.md.
+
+if not args.skip_ai2050:
+    print(f"\nStaging MolPort catalogue IDs from s3://{AI2050_BUCKET} (profile {AI2050_PROFILE})...")
+    molport_dir = os.path.join(repo_root, "tmp", "molport")
+    os.makedirs(molport_dir, exist_ok=True)
+    ids_path = os.path.join(molport_dir, MOLPORT_SMILES_IDS_FILE)
+
+    if os.path.exists(ids_path):
+        print(f"  Already exists: {MOLPORT_SMILES_IDS_FILE}")
+    else:
+        try:
+            import boto3
+
+            session = boto3.Session(profile_name=AI2050_PROFILE)
+            s3_ai2050 = session.client("s3", region_name=AI2050_REGION)
+            key = f"{MOLPORT_RAW_PREFIX}{MOLPORT_SMILES_IDS_FILE}"
+            size_mb = s3_ai2050.head_object(Bucket=AI2050_BUCKET, Key=key)["ContentLength"] / 1e6
+            print(f"  Downloading {key} ({size_mb:.0f} MB)...")
+            part = ids_path + ".part"
+            s3_ai2050.download_file(AI2050_BUCKET, key, part)
+            os.replace(part, ids_path)
+            print(f"  -> {ids_path}")
+        except Exception as e:
+            print(f"  WARNING: could not stage MolPort catalogue IDs: {e}")
+            print(f"  Steps 22-23 need the '{AI2050_PROFILE}' AWS profile. Configure it with:")
+            print(f"    aws configure --profile {AI2050_PROFILE}")
+else:
+    print("\n[--skip-ai2050] Skipping Section 5 (MolPort catalogue IDs).")
+
+
+# =============================================================================
 # Section 4 — Isaura
 # =============================================================================
 # Pre-computed model predictions fetched from the Isaura cache.
@@ -521,6 +604,20 @@ print("\nDownloading annotation model predictions for reference library...")
 annotation_models = df_meta[
     (df_meta["Task"] == "Annotation") & (df_meta["Status"] == "Ready")
 ][["Identifier", "Release"]].reset_index(drop=True)
+
+# Optional restriction (--isaura-models): fetch only the listed models instead of every Ready
+# annotation model. Added for step 24, which needs reference-library backgrounds for 37 models only.
+isaura_filter = None
+if args.isaura_models:
+    isaura_filter = set(pd.read_csv(args.isaura_models)["model_id"].astype(str).str.strip())
+    not_annotation = sorted(isaura_filter - set(annotation_models["Identifier"]))
+    annotation_models = annotation_models[
+        annotation_models["Identifier"].isin(isaura_filter)
+    ].reset_index(drop=True)
+    print(f"  --isaura-models: {len(annotation_models)} of {len(isaura_filter)} listed models are "
+          f"Ready annotation models.")
+    if not_annotation:
+        print(f"  Not Ready annotation models in the snapshot (not fetched): {not_annotation}")
 
 skipped = []
 for _, row in annotation_models.iterrows():
@@ -559,7 +656,9 @@ print(f"  Done. Annotation predictions in {annotation_dir}")
 # one folder; its Task is recorded in src/default.py, not in the path.
 print(f"\nDownloading {PHYSCHEM_MODEL_ID} (basic physicochemical descriptors, reference library)...")
 physchem_output_csv = os.path.join(annotation_dir, f"{PHYSCHEM_MODEL_ID}_v1.csv")
-if os.path.exists(physchem_output_csv):
+if isaura_filter is not None and PHYSCHEM_MODEL_ID not in isaura_filter:
+    print("  Not in --isaura-models; skipped.")
+elif os.path.exists(physchem_output_csv):
     print(f"  Already exists: {PHYSCHEM_MODEL_ID} v1")
 else:
     try:
@@ -578,7 +677,9 @@ else:
 # following the same major-version-only convention as the annotation loop.
 print(f"\nDownloading {PROJECTION_MODEL_ID} (2D projector, reference library)...")
 projection_output_csv = os.path.join(projection_dir, f"{PROJECTION_MODEL_ID}_v1.csv")
-if os.path.exists(projection_output_csv):
+if isaura_filter is not None and PROJECTION_MODEL_ID not in isaura_filter:
+    print("  Not in --isaura-models; skipped.")
+elif os.path.exists(projection_output_csv):
     print(f"  Already exists: {PROJECTION_MODEL_ID} v1")
 else:
     try:

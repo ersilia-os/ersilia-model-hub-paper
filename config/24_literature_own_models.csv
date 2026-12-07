@@ -1,0 +1,31 @@
+compound_id,model_id,column,note
+REJ000,eos43d6,consensus_score,M. tuberculosis
+REJ001,eos43d6,consensus_score,M. tuberculosis
+REJ002,eos4an7,consensus_score,P. falciparum
+REJ003,eos4an7,consensus_score,P. falciparum
+LIT047,eos8lcw,consensus_score,S. aureus
+LIT047,eos81zy,consensus_score,E. faecium
+LIT047,eos5q52,consensus_score,S. pneumoniae
+LIT002,eos43d6,consensus_score,M. tuberculosis
+LIT003,eos43d6,consensus_score,M. tuberculosis
+LIT010,eos5eya,consensus_score,E. coli
+LIT010,eos6wb7,consensus_score,K. pneumoniae
+LIT010,eos9bpi,consensus_score,Enterobacter
+LIT012,eos21dr,consensus_score,A. baumannii
+LIT013,eos5eya,consensus_score,E. coli (AIEC)
+LIT014,eos5qya,chembl_dose_response_0,N. gonorrhoeae (single sub-model; no consensus column)
+LIT017,eos5eya,consensus_score,E. coli
+LIT021,eos5eya,consensus_score,E. coli
+LIT021,eos43d6,consensus_score,mycobacteria (M. tuberculosis model)
+LIT023,eos8jx6,consensus_score,C. albicans as a proxy: the paper tested C. neoformans and C. auris
+LIT024,eos4an7,consensus_score,P. falciparum
+LIT026,eos4an7,consensus_score,P. falciparum
+LIT028,eos4an7,consensus_score,P. falciparum
+LIT036,eos8lcw,consensus_score,S. aureus
+LIT037,eos8lcw,consensus_score,S. aureus
+LIT037,eos81zy,consensus_score,E. faecium (VRE)
+LIT038,eos8lcw,consensus_score,S. aureus
+LIT038,eos81zy,consensus_score,E. faecium (VRE)
+LIT039,eos8jx6,consensus_score,C. albicans
+LIT040,eos8jx6,consensus_score,C. albicans
+LIT015,eos5qya,chembl_dose_response_0,N. gonorrhoeae (single sub-model; no consensus column)
