@@ -1,0 +1,687 @@
+endpoint,factor,reasons
+eos11sm:abx_score,1.875,curated; named in scripts
+eos12x7:nsps_score,1.0,
+eos12x7:sps_score,1.0,
+eos157v:freesolv,1.0,
+eos18ie:saureus_inhibition_probability,1.5,curated
+eos19mt:amino_acid_der,1.5,curated
+eos19mt:aminocoumarins,1.5,curated
+eos19mt:aminoglycosides_aminocyclitols,1.5,curated
+eos19mt:aminopyrimidines_trimethoprim_der,1.5,curated
+eos19mt:ansamycins_rifamycins_macrolides,1.5,curated
+eos19mt:anthracyclines,1.5,curated
+eos19mt:antifungal,1.5,curated
+eos19mt:arsenic_cpds,1.5,curated
+eos19mt:b_lactamase_inhibitors,1.5,curated
+eos19mt:b_lactams_all,1.5,curated
+eos19mt:b_lactams_carbapenems,1.5,curated
+eos19mt:b_lactams_cephalosporins_cephems,1.5,curated
+eos19mt:b_lactams_monobactams,1.5,curated
+eos19mt:b_lactams_penicillins,1.5,curated
+eos19mt:biguanides,1.5,curated
+eos19mt:depsipeptides,1.5,curated
+eos19mt:fluoroquinolones,1.5,curated
+eos19mt:glycopeptides,1.5,curated
+eos19mt:hydrazides,1.5,curated
+eos19mt:lc_fatty_acids,1.5,curated
+eos19mt:lipopeptides,1.5,curated
+eos19mt:mc_fatty_acids,1.5,curated
+eos19mt:nitrofurans,1.5,curated
+eos19mt:nucleosides,1.5,curated
+eos19mt:oxazolidinones,1.5,curated
+eos19mt:penams,1.5,curated
+eos19mt:peroxides,1.5,curated
+eos19mt:phenols,1.5,curated
+eos19mt:phosphonic_acid_der,1.5,curated
+eos19mt:polyketides_type_1,1.0,
+eos19mt:polyketides_type_2,1.0,
+eos19mt:polypeptides,1.5,curated
+eos19mt:pyrazines,1.5,curated
+eos19mt:pyridinium,1.5,curated
+eos19mt:quat_ammonium_cpds,1.5,curated
+eos19mt:quinolines,1.5,curated
+eos19mt:quinolones,1.5,curated
+eos19mt:sulfonamides,1.5,curated
+eos1af5:log10_passive_permeability,1.0,
+eos1amr:p_np,1.0,
+eos1lb5:diff_rank,1.0,
+eos1lb5:epr_rank,1.0,
+eos1lb5:perm_rank_janardhan,1.0,
+eos1lb5:perm_rank_lepori_msm,1.0,
+eos1lb5:perm_rank_lepori_mtb,1.0,
+eos1lb5:perm_rank_mtbpen,1.0,
+eos1pu1:cardiotoxicity_risk,1.0,
+eos1soi:nongrowing_antimicrobial_rank,1.0,
+eos21dr:chembl_dose_response_0,1.5,curated
+eos21dr:chembl_dose_response_1,1.5,curated
+eos21dr:chembl_dose_response_2,1.5,curated
+eos21dr:chembl_dose_response_3,1.125,curated; fewer training rows
+eos21dr:chembl_dose_response_4,1.125,curated; fewer training rows
+eos21dr:chembl_dose_response_5,1.125,curated; fewer training rows
+eos21dr:chembl_dose_response_6,0.375,curated; few training rows; disagrees with same-organism peers
+eos21dr:chembl_dose_response_7,0.562,curated; few training rows; weak agreement with peers
+eos21dr:chembl_single_point_0,1.125,curated; fewer training rows
+eos21dr:consensus_score,2.5,consensus; curated
+eos21q7:dili_rank,1.0,
+eos22io:ppb_fraction,1.0,
+eos24jm:class,0.7,left out of curated list
+eos2b6f:pka_stddev,1.0,
+eos2b6f:pka_value,1.0,
+eos2e3s:chembl_dose_response_0,1.5,curated
+eos2e3s:chembl_dose_response_1,1.5,curated
+eos2e3s:chembl_dose_response_2,1.5,curated
+eos2e3s:chembl_dose_response_3,1.5,curated
+eos2e3s:chembl_dose_response_4,1.5,curated
+eos2e3s:chembl_dose_response_5,1.125,curated; weak agreement with peers
+eos2e3s:chembl_dose_response_6,1.125,curated; fewer training rows
+eos2e3s:chembl_dose_response_7,0.562,curated; few training rows; weak agreement with peers
+eos2e3s:chembl_single_point_0,1.5,curated
+eos2e3s:chembl_single_point_1,1.5,curated
+eos2e3s:chembl_single_point_2,1.5,curated
+eos2e3s:chembl_single_point_3,1.5,curated
+eos2e3s:chembl_single_point_4,1.5,curated
+eos2e3s:chembl_single_point_5,1.125,curated; fewer training rows
+eos2e3s:consensus_score,2.5,consensus; curated
+eos2fy6:hepg2_proba1,1.0,
+eos2hbd:log10_permcoeff,1.0,
+eos2l0q:adult_ic50_rank,1.0,
+eos2l0q:adult_perc_33_rank,1.0,
+eos2l0q:adult_perc_rank,1.0,
+eos2l0q:nts_ic50_rank,1.0,
+eos2l0q:nts_perc_10_rank,1.0,
+eos2l0q:nts_perc_rank,1.0,
+eos2lqb:applicability_20perc,1.0,
+eos2lqb:applicability_50perc,1.0,
+eos2lqb:hob_20perc,1.0,
+eos2lqb:hob_50perc,1.0,
+eos2r5a:ra_score,1.0,
+eos2ta5:herg_inhibition,1.0,
+eos2xeq:betalactam_motif,1.5,curated
+eos2xeq:carbepenem_motif,1.5,curated
+eos2xeq:fluoroquinolone_motif,1.5,curated
+eos2xeq:has_brenk,0.7,left out of curated list
+eos2xeq:has_pains,0.7,left out of curated list
+eos2xeq:is_sim_known_ab,1.5,curated
+eos2xeq:nitrofuran_motif,1.5,curated
+eos30f3:herg_inhibition_probability,1.0,
+eos30gr:activity_80,1.0,
+eos31ve:hlm_proba1,1.0,
+eos3804:abaumannii_inhibition_probability,1.5,curated
+eos39dp:bbb_permeability,1.0,
+eos39dp:caco2_permeability,1.0,
+eos39dp:cns_activity,1.0,
+eos39dp:hs_15min,1.0,
+eos39dp:hs_30min,1.0,
+eos39dp:hs_60min,1.0,
+eos39dp:mhl_subcellular,1.0,
+eos39dp:mhl_tissue,1.0,
+eos39dp:miclearence,1.0,
+eos39dp:ob_05,1.0,
+eos39dp:ob_08,1.0,
+eos39dp:phl_1,1.0,
+eos39dp:phl_12,1.0,
+eos39dp:phl_6,1.0,
+eos39dp:ppb,1.0,
+eos39dp:rc_01,1.0,
+eos39dp:rc_05,1.0,
+eos39dp:rc_1,1.0,
+eos3b5e:mol_weight,1.0,
+eos3dys:abaumannii_atcc19606_inhib_50,1.5,curated
+eos3dys:abaumannii_atcc19606_mic_25,1.5,curated
+eos3dys:calbicans_atcc90028_inhib_50,1.5,curated
+eos3dys:calbicans_atcc90028_mic_25,1.5,curated
+eos3dys:cdeuterogattii_cbs7750_mic_25,1.5,curated
+eos3dys:cglabrata_atcc90030_mic_25,1.5,curated
+eos3dys:cneoformans_h99_inhib_50,1.5,curated
+eos3dys:cneoformans_h99_mic_25,1.5,curated
+eos3dys:cytotoxicity_ic50,1.5,curated
+eos3dys:ecoli_atcc25922_inhib_50,1.5,curated
+eos3dys:ecoli_atcc25922_mic_25,1.5,curated
+eos3dys:ecoli_lpxc_inhib_50,1.5,curated
+eos3dys:ecoli_tolc_inhib_50,1.5,curated
+eos3dys:hemolitic_activity,1.5,curated
+eos3dys:kpneumoniae_atcc700603_inhib_50,1.5,curated
+eos3dys:kpneumoniae_atcc700603_mic_25,1.5,curated
+eos3dys:paeruginosa_atcc27853_inhib_50,1.5,curated
+eos3dys:paeruginosa_atcc27853_mic_25,1.5,curated
+eos3dys:paeruginosa_pao397_inhib_50,1.5,curated
+eos3dys:paeruginosa_pao397_mic_25,1.125,curated; fewer training rows
+eos3dys:saureus_atcc43300_inhib_50,1.5,curated
+eos3dys:saureus_atcc43300_mic_25,1.5,curated
+eos3ev6:cyp3a4_inhib,1.0,
+eos3ev6:cyp3a4_subs,1.0,
+eos3f8h:abaumannii,1.5,curated
+eos3f8h:calbicans,1.875,curated; named in scripts
+eos3f8h:ecoli,1.5,curated
+eos3f8h:efaecalis,1.5,curated
+eos3f8h:kpneumoniae,1.5,curated
+eos3f8h:paeruginosa,1.5,curated
+eos3f8h:saureus,1.875,curated; named in scripts
+eos3le9:ic50_hepg2_72h_10um_rank,1.0,
+eos3le9:ic50_hepg2_72h_5um_rank,1.0,
+eos3lyd:efflux_evader_rank,1.0,
+eos3ujl:permeability_probability,0.7,left out of curated list
+eos3xip:e1_cam,1.0,
+eos3xip:e1_cc2,1.0,
+eos3xip:e1_pbe0,1.0,
+eos3xip:e2_cam,1.0,
+eos3xip:e2_cc2,1.0,
+eos3xip:e2_pbe0,1.0,
+eos3xip:f1_cam,1.0,
+eos3xip:f1_cc2,1.0,
+eos3xip:f1_pbe0,1.0,
+eos3xip:f2_cam,1.0,
+eos3xip:f2_cc2,1.0,
+eos3xip:f2_pbe0,1.0,
+eos42ez:cytotoxicity_hepg2,1.5,curated
+eos42ez:cytotoxicity_hskmc,1.5,curated
+eos42ez:cytotoxicity_imr90,1.5,curated
+eos43at:pic50,1.0,
+eos43d6:chembl_dose_response_00,1.5,curated
+eos43d6:chembl_dose_response_01,1.5,curated
+eos43d6:chembl_dose_response_02,1.5,curated
+eos43d6:chembl_dose_response_03,1.5,curated
+eos43d6:chembl_dose_response_04,1.5,curated
+eos43d6:chembl_dose_response_05,1.5,curated
+eos43d6:chembl_dose_response_06,1.5,curated
+eos43d6:chembl_dose_response_07,1.125,curated; weak agreement with peers
+eos43d6:chembl_dose_response_08,1.5,curated
+eos43d6:chembl_dose_response_09,0.844,curated; fewer training rows; weak agreement with peers
+eos43d6:chembl_dose_response_10,0.844,curated; fewer training rows; weak agreement with peers
+eos43d6:chembl_dose_response_11,0.844,curated; fewer training rows; weak agreement with peers
+eos43d6:chembl_dose_response_12,0.844,curated; fewer training rows; weak agreement with peers
+eos43d6:chembl_dose_response_13,0.75,curated; few training rows
+eos43d6:chembl_dose_response_14,0.562,curated; few training rows; weak agreement with peers
+eos43d6:chembl_single_point_0,1.5,curated
+eos43d6:chembl_single_point_1,1.5,curated
+eos43d6:chembl_single_point_2,1.5,curated
+eos43d6:chembl_single_point_3,1.5,curated
+eos43d6:chembl_single_point_4,1.125,curated; fewer training rows
+eos43d6:chembl_single_point_5,0.844,curated; fewer training rows; weak agreement with peers
+eos43d6:chembl_single_point_6,0.562,curated; fewer training rows; disagrees with same-organism peers
+eos43d6:chembl_single_point_7,0.375,curated; few training rows; disagrees with same-organism peers
+eos43d6:chembl_single_point_8,0.562,curated; few training rows; weak agreement with peers
+eos43d6:chembl_single_point_9,0.562,curated; few training rows; weak agreement with peers
+eos43d6:consensus_score,2.5,consensus; curated
+eos43d6:pubchem_0,1.5,curated
+eos43d6:pubchem_1,0.75,curated; few training rows
+eos43d6:pubchem_aid1259417,1.5,curated
+eos43d6:pubchem_aid1332,1.5,curated
+eos43d6:pubchem_aid1949,1.5,curated
+eos43d6:pubchem_aid2842,1.5,curated
+eos43d6:pubchem_aid449764,1.5,curated
+eos43d6:pubchem_aid492952,1.5,curated
+eos43d6:pubchem_aid743175,0.562,curated; few training rows; weak agreement with peers
+eos46ev:proba_chemtb,1.5,curated
+eos4an7:chembl_dose_response_00,1.5,curated
+eos4an7:chembl_dose_response_01,1.5,curated
+eos4an7:chembl_dose_response_02,1.5,curated
+eos4an7:chembl_dose_response_03,1.5,curated
+eos4an7:chembl_dose_response_04,1.5,curated
+eos4an7:chembl_dose_response_05,1.5,curated
+eos4an7:chembl_dose_response_06,1.5,curated
+eos4an7:chembl_dose_response_07,1.5,curated
+eos4an7:chembl_dose_response_08,1.5,curated
+eos4an7:chembl_dose_response_09,1.5,curated
+eos4an7:chembl_dose_response_10,1.5,curated
+eos4an7:chembl_dose_response_11,1.5,curated
+eos4an7:chembl_dose_response_12,1.5,curated
+eos4an7:chembl_dose_response_13,1.5,curated
+eos4an7:chembl_dose_response_14,1.5,curated
+eos4an7:chembl_dose_response_15,1.5,curated
+eos4an7:chembl_dose_response_16,1.5,curated
+eos4an7:chembl_dose_response_17,1.5,curated
+eos4an7:chembl_dose_response_18,1.125,curated; fewer training rows
+eos4an7:chembl_dose_response_19,1.125,curated; fewer training rows
+eos4an7:chembl_dose_response_20,1.125,curated; fewer training rows
+eos4an7:chembl_dose_response_21,0.844,curated; fewer training rows; weak agreement with peers
+eos4an7:chembl_dose_response_22,1.125,curated; fewer training rows
+eos4an7:chembl_dose_response_chembl3137666,0.75,curated; few training rows
+eos4an7:chembl_single_point_0,1.5,curated
+eos4an7:chembl_single_point_1,1.5,curated
+eos4an7:chembl_single_point_2,1.5,curated
+eos4an7:chembl_single_point_3,1.5,curated
+eos4an7:chembl_single_point_4,1.5,curated
+eos4an7:chembl_single_point_5,0.844,curated; fewer training rows; weak agreement with peers
+eos4an7:chembl_single_point_6,0.75,curated; few training rows
+eos4an7:consensus_score,2.5,consensus; curated
+eos4an7:pubchem_0,1.5,curated
+eos4an7:pubchem_1,1.5,curated
+eos4an7:pubchem_2,1.5,curated
+eos4an7:pubchem_3,1.5,curated
+eos4an7:pubchem_4,1.5,curated
+eos4an7:pubchem_5,1.125,curated; fewer training rows
+eos4an7:pubchem_aid1159568,0.75,curated; few training rows
+eos4an7:pubchem_aid1347380,0.75,curated; few training rows
+eos4an7:pubchem_aid1347416,1.5,curated
+eos4an7:pubchem_aid1347417,1.5,curated
+eos4an7:pubchem_aid1815,1.5,curated
+eos4an7:pubchem_aid1876,1.5,curated
+eos4an7:pubchem_aid1877,1.5,curated
+eos4an7:pubchem_aid1882,1.5,curated
+eos4an7:pubchem_aid1883,1.5,curated
+eos4an7:pubchem_aid504315,1.5,curated
+eos4an7:pubchem_aid504832,1.5,curated
+eos4an7:pubchem_aid504834,1.5,curated
+eos4an7:pubchem_aid504848,1.5,curated
+eos4an7:pubchem_aid504850,1.5,curated
+eos4e40:inhibition_50um,1.5,curated
+eos4f95:mycetoma_inhibition_rank,1.0,
+eos4n4d:weighted_accumulation,0.7,left out of curated list
+eos4r1g:entry_rank,1.0,
+eos4rta:ic50_nf54_ldh_72h_1um_rank,1.0,
+eos4rta:ic50_nf54_lum_72h_1um_rank,1.0,
+eos4rta:perc_nf54_ldh_72h_50_rank,1.0,
+eos4rta:perc_nf54_lum_72h_50_rank,1.0,
+eos4zfy:maip_score,1.5,curated
+eos526j:number_of_precursors,1.0,
+eos526j:number_of_precursors_in_stock,1.0,
+eos526j:number_of_steps,1.0,
+eos526j:top_score,1.0,
+eos531m:pred_half_life_min,1.0,
+eos531m:pred_log10_half_life,1.0,
+eos531m:pred_std,1.0,
+eos531m:sdc,1.0,
+eos5505:rlm_proba1,1.0,
+eos5bsw:retention_rank,1.0,
+eos5cl7:ngonorrhoeae_inhibition_rank,1.0,
+eos5eya:chembl_dose_response_0,1.5,curated
+eos5eya:chembl_dose_response_1,1.5,curated
+eos5eya:chembl_dose_response_2,1.5,curated
+eos5eya:chembl_dose_response_3,1.5,curated
+eos5eya:chembl_dose_response_4,1.5,curated
+eos5eya:chembl_single_point_0,1.5,curated
+eos5eya:chembl_single_point_1,1.5,curated
+eos5eya:chembl_single_point_2,1.5,curated
+eos5eya:chembl_single_point_3,1.5,curated
+eos5eya:chembl_single_point_4,1.5,curated
+eos5eya:chembl_single_point_5,1.125,curated; weak agreement with peers
+eos5eya:consensus_score,2.5,consensus; curated
+eos5eya:pubchem_aid1053175,1.5,curated
+eos5gge:animal_hepatotoxicity_a,1.0,
+eos5gge:animal_hepatotoxicity_b,1.0,
+eos5gge:besp,1.0,
+eos5gge:dili,1.0,
+eos5gge:diverse_dili_a,1.0,
+eos5gge:diverse_dili_c,1.0,
+eos5gge:human_hepatotoxicity,1.0,
+eos5gge:mitotox,1.0,
+eos5gge:preclinical_hepatotoxicity,1.0,
+eos5gge:reactive_metabolite,1.0,
+eos5jv3:mycomembrane_permeation,0.7,left out of curated list
+eos5jz9:cyp2c9_inhib,1.0,
+eos5jz9:cyp2c9_subs,1.0,
+eos5nqn:hts_activity,1.5,curated
+eos5nqn:tolc_activity,1.125,curated; weak agreement with peers
+eos5pt8:drug_likeness,1.0,
+eos5q52:chembl_dose_response_0,1.5,curated
+eos5q52:chembl_dose_response_1,1.5,curated
+eos5q52:chembl_dose_response_2,1.5,curated
+eos5q52:chembl_dose_response_3,1.5,curated
+eos5q52:chembl_dose_response_4,1.5,curated
+eos5q52:chembl_dose_response_5,1.5,curated
+eos5q52:chembl_dose_response_6,0.844,curated; fewer training rows; weak agreement with peers
+eos5q52:chembl_single_point_0,0.75,curated; few training rows
+eos5q52:consensus_score,2.5,consensus; curated
+eos5qya:chembl_dose_response_0,1.125,curated; fewer training rows
+eos5smc:nr_ahr,1.0,
+eos5smc:nr_ar,1.0,
+eos5smc:nr_ar_lbd,1.0,
+eos5smc:nr_aromatase,1.0,
+eos5smc:nr_er,1.0,
+eos5smc:nr_er_lbd,1.0,
+eos5smc:nr_ppar_gamma,1.0,
+eos5smc:sr_are,1.0,
+eos5smc:sr_atad5,1.0,
+eos5smc:sr_hse,1.0,
+eos5smc:sr_mmp,1.0,
+eos5smc:sr_p53,1.0,
+eos5xng:bcenocepacia_inhibition,0.7,left out of curated list
+eos60mw:leishmania_chemberta,1.5,curated
+eos60mw:leishmania_mlp,1.5,curated
+eos60mw:leishmania_rf,1.5,curated
+eos65rt:clogp,1.0,
+eos69jj:activity_score,1.5,curated
+eos69p9:nr_ahr,1.0,
+eos69p9:nr_ar,1.0,
+eos69p9:nr_ar_lbd,1.0,
+eos69p9:nr_aromatase,1.0,
+eos69p9:nr_er,1.0,
+eos69p9:nr_er_lbd,1.0,
+eos69p9:nr_ppar_gamma,1.0,
+eos69p9:sr_are,1.0,
+eos69p9:sr_atad5,1.0,
+eos69p9:sr_hse,1.0,
+eos69p9:sr_mmp,1.0,
+eos69p9:sr_p53,1.0,
+eos6ao8:fraction_bound,1.0,
+eos6fza:ct_tox,1.0,
+eos6fza:fda_approved,1.0,
+eos6m2k:akkermansia_muciniphila_nt5021,1.5,curated
+eos6m2k:apscore_gnegative,0.7,left out of curated list
+eos6m2k:apscore_gpositive,0.7,left out of curated list
+eos6m2k:apscore_total,0.7,left out of curated list
+eos6m2k:bacteroides_caccae_nt5050,1.5,curated
+eos6m2k:bacteroides_fragilis_et_nt5033,1.5,curated
+eos6m2k:bacteroides_fragilis_nt_nt5003,1.5,curated
+eos6m2k:bacteroides_ovatus_nt5054,1.5,curated
+eos6m2k:bacteroides_thetaiotaomicron_nt5004,1.5,curated
+eos6m2k:bacteroides_uniformis_nt5002,1.5,curated
+eos6m2k:bacteroides_vulgatus_nt5001,1.5,curated
+eos6m2k:bacteroides_xylanisolvens_nt5064,1.5,curated
+eos6m2k:bifidobacterium_adolescentis_nt5022,1.5,curated
+eos6m2k:bifidobacterium_longum_nt5028,1.5,curated
+eos6m2k:bilophila_wadsworthia_nt5036,1.5,curated
+eos6m2k:blautia_obeum_nt5069,1.5,curated
+eos6m2k:clostridium_bolteae_nt5026,1.5,curated
+eos6m2k:clostridium_difficile_nt5083,1.5,curated
+eos6m2k:clostridium_perfringens_nt5032,1.5,curated
+eos6m2k:clostridium_ramosum_nt5006,1.5,curated
+eos6m2k:clostridium_saccharolyticum_nt5037,1.5,curated
+eos6m2k:collinsella_aerofaciens_nt5073,1.5,curated
+eos6m2k:coprococcus_comes_nt5048,1.5,curated
+eos6m2k:dorea_formicigenerans_nt5076,1.5,curated
+eos6m2k:eggerthella_lenta_nt5024,1.5,curated
+eos6m2k:escherichia_coli_ed1a_nt5078,1.5,curated
+eos6m2k:escherichia_coli_iai1_nt5077,1.5,curated
+eos6m2k:eubacterium_eligens_nt5075,1.5,curated
+eos6m2k:eubacterium_rectale_nt5009,1.5,curated
+eos6m2k:fusobacterium_nucleatum_nt5025,1.5,curated
+eos6m2k:lactobacillus_paracasei_nt5042,1.5,curated
+eos6m2k:odoribacter_splanchnicus_nt5081,1.5,curated
+eos6m2k:parabacteroides_distasonis_nt5074,1.5,curated
+eos6m2k:parabacteroides_merdae_nt5071,1.5,curated
+eos6m2k:prevotella_copri_nt5019,1.5,curated
+eos6m2k:roseburia_hominis_nt5079,1.5,curated
+eos6m2k:roseburia_intestinalis_nt5011,1.5,curated
+eos6m2k:ruminococcus_bromii_nt5045,1.5,curated
+eos6m2k:ruminococcus_gnavus_nt5046,1.5,curated
+eos6m2k:ruminococcus_torques_nt5047,1.5,curated
+eos6m2k:streptococcus_parasanguinis_nt5072,1.5,curated
+eos6m2k:streptococcus_salivarius_nt5038,1.5,curated
+eos6m2k:veillonella_parvula_nt5017,1.5,curated
+eos6o0z:u0_atom,1.0,
+eos6ojg:num_sim_0_3_all,1.5,curated
+eos6ojg:num_sim_0_3_subset,1.5,curated
+eos6ojg:num_sim_0_5_all,1.5,curated
+eos6ojg:num_sim_0_5_subset,1.5,curated
+eos6ojg:num_sim_0_7_all,1.5,curated
+eos6ojg:num_sim_0_7_subset,1.5,curated
+eos6ojg:num_sim_0_9_all,1.5,curated
+eos6ojg:num_sim_0_9_subset,1.5,curated
+eos6ojg:num_sim_1_0_all,1.5,curated
+eos6ojg:num_sim_1_0_subset,1.5,curated
+eos6ojg:scaff_class,1.5,curated
+eos6oli:solubility,1.0,
+eos6wb7:chembl_dose_response_0,1.5,curated
+eos6wb7:chembl_dose_response_1,1.5,curated
+eos6wb7:chembl_dose_response_2,1.5,curated
+eos6wb7:chembl_dose_response_3,1.5,curated
+eos6wb7:chembl_dose_response_4,1.125,curated; fewer training rows
+eos6wb7:chembl_single_point_0,1.5,curated
+eos6wb7:chembl_single_point_1,1.125,curated; fewer training rows
+eos6wb7:chembl_single_point_2,1.125,curated; fewer training rows
+eos6wb7:chembl_single_point_3,0.75,curated; few training rows
+eos6wb7:chembl_single_point_4,0.375,curated; few training rows; disagrees with same-organism peers
+eos6wb7:consensus_score,2.5,consensus; curated
+eos74bo:sol_proba,1.0,
+eos74km:acid_fast,0.7,left out of curated list
+eos74km:fungi,0.7,left out of curated list
+eos74km:gram_negative,0.7,left out of curated list
+eos74km:gram_positive,0.7,left out of curated list
+eos74km:inactive,0.7,left out of curated list
+eos77w8:blood_lymphatic_system_disorders,1.0,
+eos77w8:cardiac_disorders,1.0,
+eos77w8:congenital_familial_genetic_disorders,1.0,
+eos77w8:ear_labyrinth_disorders,1.0,
+eos77w8:endocrine_disorders,1.0,
+eos77w8:eye_disorders,1.0,
+eos77w8:gastrointestinal_disorders,1.0,
+eos77w8:general_disorders_administration_site_conditions,1.0,
+eos77w8:hepatobiliary_disorders,1.0,
+eos77w8:immune_system_disorders,1.0,
+eos77w8:infections_infestations,1.0,
+eos77w8:injury_poisoning_procedural_complications,1.0,
+eos77w8:investigations,1.0,
+eos77w8:metabolism_nutrition_disorders,1.0,
+eos77w8:musculoskeletal_connective_tissue_disorders,1.0,
+eos77w8:neoplasms_benign_malignant_unspecified_incl_cysts_polyps,1.0,
+eos77w8:nervous_system_disorders,1.0,
+eos77w8:pregnancy_puerperium_perinatal_conditions,1.0,
+eos77w8:product_issues,1.0,
+eos77w8:psychiatric_disorders,1.0,
+eos77w8:renal_urinary_disorders,1.0,
+eos77w8:reproductive_system_breast_disorders,1.0,
+eos77w8:respiratory_thoracic_mediastinal_disorders,1.0,
+eos77w8:skin_subcutaneous_tissue_disorders,1.0,
+eos77w8:social_circumstances,1.0,
+eos77w8:surgical_medical_procedures,1.0,
+eos77w8:vascular_disorders,1.0,
+eos7a45:coprinet,1.0,
+eos7eos:synfrag,1.0,
+eos7iak:chembl_dose_response_0,0.75,curated; few training rows
+eos7ike:glob,0.7,left out of curated list
+eos7ike:primary_amine,0.7,left out of curated list
+eos7ike:rb,0.7,left out of curated list
+eos7kpb:aq_sol,0.7,left out of curated list
+eos7kpb:aq_sol_norm,0.7,left out of curated list
+eos7kpb:caco_2,0.7,left out of curated list
+eos7kpb:caco_2_norm,0.7,left out of curated list
+eos7kpb:cho,0.7,left out of curated list
+eos7kpb:cho_norm,0.7,left out of curated list
+eos7kpb:clint_h,0.7,left out of curated list
+eos7kpb:clint_h_norm,0.7,left out of curated list
+eos7kpb:clint_m,0.7,left out of curated list
+eos7kpb:clint_m_norm,0.7,left out of curated list
+eos7kpb:clint_r,0.7,left out of curated list
+eos7kpb:clint_r_norm,0.7,left out of curated list
+eos7kpb:cyp2c19,0.7,left out of curated list
+eos7kpb:cyp2c19_norm,0.7,left out of curated list
+eos7kpb:cyp2c9,0.7,left out of curated list
+eos7kpb:cyp2c9_norm,0.7,left out of curated list
+eos7kpb:cyp2d6,0.7,left out of curated list
+eos7kpb:cyp2d6_norm,0.7,left out of curated list
+eos7kpb:cyp3a4,0.7,left out of curated list
+eos7kpb:cyp3a4_norm,0.7,left out of curated list
+eos7kpb:hepg2,0.7,left out of curated list
+eos7kpb:hepg2_norm,0.7,left out of curated list
+eos7kpb:mtb,0.7,left out of curated list
+eos7kpb:mtb_norm,1.125,curated; weak agreement with peers
+eos7kpb:pf_k1,1.5,curated
+eos7kpb:pf_k1_norm,0.7,left out of curated list
+eos7kpb:pf_nf54,1.5,curated
+eos7kpb:pf_nf54_norm,0.7,left out of curated list
+eos7l5m:effluxed_rank,1.0,
+eos7l5m:pumped_rank,1.0,
+eos7m30:ames,1.5,curated
+eos7m30:bbb_martins,0.7,left out of curated list
+eos7m30:bioavailability_ma,0.7,left out of curated list
+eos7m30:caco2_wang,0.7,left out of curated list
+eos7m30:carcinogens_lagunin,1.5,curated
+eos7m30:clearance_hepatocyte_az,0.7,left out of curated list
+eos7m30:clearance_microsome_az,0.7,left out of curated list
+eos7m30:clintox,1.5,curated
+eos7m30:cyp1a2_veith,0.7,left out of curated list
+eos7m30:cyp2c19_veith,0.7,left out of curated list
+eos7m30:cyp2c9_substrate_carbonmangels,0.7,left out of curated list
+eos7m30:cyp2c9_veith,0.7,left out of curated list
+eos7m30:cyp2d6_substrate_carbonmangels,0.7,left out of curated list
+eos7m30:cyp2d6_veith,0.7,left out of curated list
+eos7m30:cyp3a4_substrate_carbonmangels,0.7,left out of curated list
+eos7m30:cyp3a4_veith,0.7,left out of curated list
+eos7m30:dili,1.5,curated
+eos7m30:half_life_obach,0.7,left out of curated list
+eos7m30:herg,0.7,left out of curated list
+eos7m30:hia_hou,0.7,left out of curated list
+eos7m30:hydrationfreeenergy_freesolv,0.7,left out of curated list
+eos7m30:hydrogen_bond_acceptors,0.7,left out of curated list
+eos7m30:hydrogen_bond_donors,0.7,left out of curated list
+eos7m30:ld50_zhu,1.5,curated
+eos7m30:lipinski,0.7,left out of curated list
+eos7m30:lipophilicity_astrazeneca,0.7,left out of curated list
+eos7m30:logp,0.7,left out of curated list
+eos7m30:molecular_weight,0.7,left out of curated list
+eos7m30:nr_ahr,1.5,curated
+eos7m30:nr_ar,1.5,curated
+eos7m30:nr_ar_lbd,1.5,curated
+eos7m30:nr_aromatase,1.5,curated
+eos7m30:nr_er,1.5,curated
+eos7m30:nr_er_lbd,1.5,curated
+eos7m30:nr_ppar_gamma,1.5,curated
+eos7m30:pampa_ncats,0.7,left out of curated list
+eos7m30:pgp_broccatelli,0.7,left out of curated list
+eos7m30:ppbr_az,0.7,left out of curated list
+eos7m30:qed,0.7,left out of curated list
+eos7m30:skin_reaction,0.7,left out of curated list
+eos7m30:solubility_aqsoldb,0.7,left out of curated list
+eos7m30:sr_are,1.5,curated
+eos7m30:sr_atad5,1.5,curated
+eos7m30:sr_hse,1.5,curated
+eos7m30:sr_mmp,1.5,curated
+eos7m30:sr_p53,1.5,curated
+eos7m30:stereo_centers,0.7,left out of curated list
+eos7m30:tpsa,0.7,left out of curated list
+eos7m30:vdss_lombardo,0.7,left out of curated list
+eos7nno:cyp2d6_inhib,1.0,
+eos7nno:cyp2d6_subs,1.0,
+eos7pw8:syba_score,1.0,
+eos7s53:dr_clf_sim,1.0,
+eos7s53:dr_pmic,1.0,
+eos7s53:dr_pmic90,1.0,
+eos7s53:dr_pmic90_sim,1.0,
+eos7s53:dr_pmic99,1.0,
+eos7s53:dr_pmic99_sim,1.0,
+eos7s53:dr_pmic_sim,1.0,
+eos7s53:dr_prob_active,1.0,
+eos7s53:ds_clf_sim,1.0,
+eos7s53:ds_pmic,1.0,
+eos7s53:ds_pmic90,1.0,
+eos7s53:ds_pmic90_sim,1.0,
+eos7s53:ds_pmic99,1.0,
+eos7s53:ds_pmic99_sim,1.0,
+eos7s53:ds_pmic_sim,1.0,
+eos7s53:ds_prob_active,1.0,
+eos7yti:ic50_1um_rank,1.0,
+eos7yti:ic50_2point5um_rank,1.0,
+eos80ch:asexual_blood_stage,1.5,curated
+eos80ch:sexual_stage,1.5,curated
+eos81ew:pampa5_proba1,1.0,
+eos81zy:chembl_dose_response_0,1.5,curated
+eos81zy:chembl_dose_response_1,1.5,curated
+eos81zy:chembl_dose_response_2,1.5,curated
+eos81zy:chembl_dose_response_3,1.125,curated; fewer training rows
+eos81zy:chembl_dose_response_4,1.125,curated; fewer training rows
+eos81zy:chembl_dose_response_5,1.125,curated; fewer training rows
+eos81zy:chembl_dose_response_6,1.125,curated; fewer training rows
+eos81zy:chembl_single_point_0,0.375,curated; few training rows; disagrees with same-organism peers
+eos81zy:consensus_score,2.5,consensus; curated
+eos8451:log_solubility,1.0,
+eos85a3:lipo,1.0,
+eos8bpb:activity_call,1.0,
+eos8bpb:activity_percentile,1.0,
+eos8bpb:activity_score,1.0,
+eos8bpb:efflux_percentile,1.0,
+eos8bpb:efflux_score,1.0,
+eos8bpb:lipid_cut,1.0,
+eos8bpb:lipid_percentile,1.0,
+eos8bpb:lipid_score,1.0,
+eos8bpb:multiporin_cut,1.0,
+eos8bpb:multiporin_percentile,1.0,
+eos8bpb:multiporin_score,1.0,
+eos8bpb:ompf_cut,1.0,
+eos8bpb:ompf_percentile,1.0,
+eos8bpb:ompf_score,1.0,
+eos8d8a:mycpermcheck_rank,1.0,
+eos8ioa:confidence,1.0,
+eos8ioa:nplikeness,1.0,
+eos8jx6:chembl_dose_response_0,1.5,curated
+eos8jx6:chembl_dose_response_1,1.5,curated
+eos8jx6:chembl_dose_response_2,1.5,curated
+eos8jx6:chembl_dose_response_3,0.75,curated; disagrees with same-organism peers
+eos8jx6:chembl_dose_response_4,0.75,curated; disagrees with same-organism peers
+eos8jx6:chembl_dose_response_5,1.5,curated
+eos8jx6:chembl_dose_response_6,1.125,curated; weak agreement with peers
+eos8jx6:chembl_dose_response_7,1.125,curated; weak agreement with peers
+eos8jx6:chembl_dose_response_8,0.844,curated; fewer training rows; weak agreement with peers
+eos8jx6:chembl_dose_response_9,1.125,curated; fewer training rows
+eos8jx6:chembl_single_point_0,1.5,curated
+eos8jx6:chembl_single_point_1,1.125,curated; weak agreement with peers
+eos8jx6:chembl_single_point_2,1.125,curated; weak agreement with peers
+eos8jx6:chembl_single_point_3,0.844,curated; fewer training rows; weak agreement with peers
+eos8jx6:chembl_single_point_4,0.562,curated; fewer training rows; disagrees with same-organism peers
+eos8jx6:consensus_score,2.5,consensus; curated
+eos8jx6:pubchem_0,1.5,curated
+eos8jx6:pubchem_aid1242,1.5,curated
+eos8lcw:chembl_dose_response_0,1.5,curated
+eos8lcw:chembl_dose_response_1,1.5,curated
+eos8lcw:chembl_dose_response_2,1.5,curated
+eos8lcw:chembl_dose_response_3,1.5,curated
+eos8lcw:chembl_dose_response_4,1.5,curated
+eos8lcw:chembl_dose_response_5,1.125,curated; weak agreement with peers
+eos8lcw:chembl_dose_response_6,1.5,curated
+eos8lcw:chembl_dose_response_7,1.125,curated; weak agreement with peers
+eos8lcw:chembl_single_point_0,1.5,curated
+eos8lcw:chembl_single_point_1,1.5,curated
+eos8lcw:chembl_single_point_2,1.125,curated; weak agreement with peers
+eos8lcw:chembl_single_point_3,1.125,curated; weak agreement with peers
+eos8lcw:chembl_single_point_4,1.125,curated; weak agreement with peers
+eos8lcw:chembl_single_point_5,1.125,curated; weak agreement with peers
+eos8lcw:chembl_single_point_6,0.562,curated; few training rows; weak agreement with peers
+eos8lcw:consensus_score,2.5,consensus; curated
+eos8lcw:pubchem_0,1.5,curated
+eos8lcw:pubchem_aid1014,0.562,curated; few training rows; weak agreement with peers
+eos8lcw:pubchem_aid463173,1.125,curated; weak agreement with peers
+eos8v1a:chembl_dose_response_0,1.125,curated; fewer training rows
+eos8v1a:chembl_single_point_0,1.5,curated
+eos8v1a:chembl_single_point_1,1.125,curated; fewer training rows
+eos8v1a:chembl_single_point_2,0.75,curated; few training rows
+eos8v1a:consensus_score,2.5,consensus; curated
+eos92sw:sa_score,1.0,
+eos92sw:tox_score,1.0,
+eos96f4:molecular_complexity,1.0,
+eos96ia:cyp3a4_proba,1.0,
+eos9bpi:chembl_dose_response_0,1.5,curated
+eos9bpi:chembl_dose_response_1,1.5,curated
+eos9bpi:chembl_dose_response_2,1.125,curated; fewer training rows
+eos9bpi:chembl_dose_response_3,1.125,curated; fewer training rows
+eos9bpi:chembl_single_point_0,0.75,curated; few training rows
+eos9bpi:consensus_score,2.5,consensus; curated
+eos9cvt:caco2_er,1.0,
+eos9cvt:caco2_papp,1.0,
+eos9cvt:mdck_er,1.0,
+eos9cvt:nih_mdck_er,1.0,
+eos9ei3:sa_score,1.0,
+eos9eyo:chembl_dose_response_0,1.5,curated
+eos9f7c:permeability_rank,1.0,
+eos9ivc:mic50_10um_rank,1.0,
+eos9ivc:mic90_10um_rank,1.0,
+eos9ivc:wcs_70percent_rank,1.0,
+eos9n1s:tmm_proba,0.7,left out of curated list
+eos9p4a:druglikeness_score,1.0,
+eos9tyg:pampa74_proba1,1.0,
+eos9x3z:gn_activity,0.7,left out of curated list
+eos9ym3:logp,1.0,
+eos9yui:np_score,1.0,
+eos9yy1:hlcs_proba1,1.0,
+eos7dg4:n_hits,1.0,
+eos7dg4:aliphatic_long_chain,1.0,
+eos7dg4:oxygen_nitrogen_single_bond,1.0,
+eos7dg4:imine_a,1.0,
+eos7dg4:michael_acceptor_a,1.0,
+eos7dg4:nitro_group,1.0,
+eos7dg4:isolated_alkene,1.0,
+eos7dg4:imine_b,1.0,
+eos7dg4:thiocarbonyl_group,1.0,
+eos7dg4:triple_bond,1.0,
+eos7dg4:phthalimide,1.0,
+eos7dg4:aniline,1.0,
+eos7dg4:phosphor,1.0,
+eos7dg4:cumarine,1.0,
+eos7dg4:diketo_group,1.0,
+eos7dg4:hydroxamic_acid,1.0,
+eos7dg4:quaternary_nitrogen_a,1.0,
+eos7dg4:betaketo_anhydride,1.0,
+eos7dg4:thiol_b,1.0,
+eos7dg4:alkyl_halide,1.0,
+eos2egp:n_hits,1.0,
+eos2egp:catechol_ether,1.0,

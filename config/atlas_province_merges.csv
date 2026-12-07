@@ -1,0 +1,7 @@
+country,province,merged_into,reason
+Drug-likeness and synthesis,Basic physchem,Molecular properties,"Natural-product likeness (2 tiles, 5 cells) and Quantum properties (4 tiles, 5 cells) are too small to read; Basic physchem (7 cells) is no more coherent than its siblings"
+Drug-likeness and synthesis,Natural-product likeness,Molecular properties,"Mean tile affinity inside is 0.00; affinity to Basic physchem is 0.12"
+Drug-likeness and synthesis,Quantum properties,Molecular properties,"Too small to read (5 cells); coherent inside (0.18) but no stronger link to any sibling"
+ADMET,Absorption and permeability,"Absorption, solubility and distribution","Affinity to Distribution (0.10) is above its own inside affinity (0.09)"
+ADMET,Distribution and binding,"Absorption, solubility and distribution","Affinity to Solubility (0.20) is above its own inside affinity (0.15); 13 cells"
+ADMET,Solubility and lipophilicity,"Absorption, solubility and distribution","Strongest link of the pair above (0.20); inside affinity 0.21"

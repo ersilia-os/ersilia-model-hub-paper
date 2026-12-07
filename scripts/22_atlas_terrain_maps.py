@@ -18,7 +18,7 @@ are the lattice of a self-organizing map of the 2D projections (step 21, ``src/a
 value per molecule like any tile: the share of the library farther from the cell than the molecule is.
 
     python 20_endpoint_atlas_layout.py && python 21_molecule_atlas_maps.py
-    python 22_atlas_terrain_maps.py [--names Ciprofloxacin ...] [--all] [--mode percentile|relative|both] [--tiles]
+    python 22_atlas_terrain_maps.py [--names Ciprofloxacin ...] [--all] [--mode percentile|relative|both] [--tiles] [--out DIR]
 
 Border noise and tile seeds are seeded with ``RANDOM_SEED``.
 
@@ -41,6 +41,7 @@ sys.path.append(os.path.join(root, "..", "src"))
 
 from atlas_geography import build_geography  # noqa: E402
 from atlas_terrain import (  # noqa: E402
+    TERRAIN_CMAP,
     fit_stretch,
     relief_rgb,
     stretch,
@@ -52,10 +53,15 @@ from default import (  # noqa: E402
     ATLAS_CHEM_LATTICE,
     ATLAS_CHEM_PROVINCES,
     ATLAS_CHEM_SIGMA,
+    ATLAS_GEO_OPEN,
     ATLAS_GEO_RES,
+    ATLAS_GEO_SEED,
+    ATLAS_GEO_SMOOTH,
+    ATLAS_TERRAIN_ADAPT,
+    ATLAS_TERRAIN_CAP,
+    ATLAS_TERRAIN_SMOOTH,
     ATLAS_TERRAIN_SOFT_P,
     ATLAS_TERRAIN_SOFT_SIGMA,
-    RANDOM_SEED,
 )
 from plots_atlas import category_colors  # noqa: E402
 from plots_atlas_terrain import BaseMapPlot, TerrainKeyPlot, TerrainMapPlot  # noqa: E402
@@ -68,6 +74,17 @@ os.makedirs(output_dir, exist_ok=True)
 
 
 REVIEW = ["Ciprofloxacin", "Chloroquine", "Albendazole", "Fluconazole"]
+# Trial casings under the borders of the terrain maps (see BORDER_DEFAULT in src/plots_atlas_terrain.py).
+BORDER_TRIALS = {
+    "thin": {"prov_casing_lw": 0.9, "prov_casing_alpha": 0.8, "cty_casing": 0.15},
+    "soft": {
+        "prov_casing_lw": 1.0,
+        "prov_casing_alpha": 0.45,
+        "cty_casing": 0.16,
+        "cty_casing_alpha": 0.75,
+    },
+    "faint": {"prov_casing_lw": 0.0, "cty_casing": 0.10, "cty_casing_alpha": 0.55},
+}
 FIT_STRIDE = 4  # the global stretch is fitted on every 4th pixel of the raster (4x4 fewer pixels)
 
 parser = argparse.ArgumentParser()
@@ -90,7 +107,47 @@ parser.add_argument(
     action="store_true",
     help="Draw the irregular endpoint tiles as thin outlines over the terrain.",
 )
+parser.add_argument(
+    "--raw",
+    action="store_true",
+    help="Unsmoothed maps: every tile in the colour of its own value, with tile outlines, no hills, relief or contours "
+    "(files 22_tiles_<mode>_<molecule>.png).",
+)
+parser.add_argument(
+    "--surface",
+    choices=["current", "capped", "adaptive"],
+    default="adaptive",
+    help="Surface (2026-12-05; default adaptive): capped = overlapping hills cannot exceed the highest nearby tile; "
+    "adaptive = capped plus a hill width that follows the tile size (smoother over big tiles, sharper over small ones); current = the plain p-norm of 2026-12-01.",
+)
+parser.add_argument(
+    "--border",
+    choices=sorted(BORDER_TRIALS),
+    default=None,
+    help="Trial border casing for the terrain maps (appearance pass, 2026-12-03); default keeps the Dec 1 look.",
+)
+parser.add_argument(
+    "--molecule-dir",
+    default=None,
+    help="Folder with 21_percentiles.csv and 21_molecules.csv instead of output/21_molecule_atlas_maps (trials).",
+)
+parser.add_argument(
+    "--export-arrays",
+    action="store_true",
+    help="Also save the stretched field and lit colours of the selected molecules, every 2nd pixel, to "
+    "22_terrain_arrays_<mode>.npz (input of step 24's compound panel).",
+)
+parser.add_argument(
+    "--out",
+    default=None,
+    help="Write to this folder instead of output/22_atlas_terrain_maps (e.g. tmp/22_trials for trials).",
+)
 args = parser.parse_args()
+if args.out:
+    output_dir = os.path.abspath(args.out)
+    os.makedirs(output_dir, exist_ok=True)
+if args.molecule_dir:
+    molecule_dir = os.path.abspath(args.molecule_dir)
 
 
 NEUTRAL = {"percentile": 0.5, "relative": 0.0}  # value drawn as flat ground, per mode
@@ -105,16 +162,41 @@ def terrain_maps(geo, colors):
     label = geo["label_tile"]
     # Chemical space cells are lattice points of a SOM, smaller than a tile: a narrower hill keeps their structure.
     sigma = np.array(
-        [ATLAS_CHEM_SIGMA if t.startswith("chem:") else ATLAS_TERRAIN_SOFT_SIGMA for t in geo["tile_names"]]
+        [
+            ATLAS_CHEM_SIGMA if t.startswith("chem:") else ATLAS_TERRAIN_SOFT_SIGMA
+            for t in geo["tile_names"]
+        ]
     )
+    if args.surface == "adaptive":
+        # Hill width follows the tile's equivalent diameter: small tiles (dense detail) stay sharp,
+        # large ones roll smoothly; Chemical space keeps its own width.
+        area = (
+            np.bincount(label[label >= 0].ravel(), minlength=len(sigma))
+            / geo["res"] ** 2
+        )
+        diameter = 2.0 * np.sqrt(np.maximum(area, 0.25) / np.pi)
+        adaptive = np.clip(ATLAS_TERRAIN_ADAPT[0] * diameter, *ATLAS_TERRAIN_ADAPT[1:])
+        sigma = np.where(
+            [t.startswith("chem:") for t in geo["tile_names"]], sigma, adaptive
+        )
     kernels = tile_kernels(label, geo["res"], sigma, ATLAS_TERRAIN_SOFT_P)
     coarse = label[::FIT_STRIDE, ::FIT_STRIDE]
-    coarse_kernels = tile_kernels(coarse, geo["res"] / FIT_STRIDE, sigma, ATLAS_TERRAIN_SOFT_P)
+    coarse_kernels = tile_kernels(
+        coarse, geo["res"] / FIT_STRIDE, sigma, ATLAS_TERRAIN_SOFT_P
+    )
 
     def make_field(values, mode, fine=True):
         k, shape = (kernels, label.shape) if fine else (coarse_kernels, coarse.shape)
+        capped = args.surface != "current"
         return terrain_field_tiles(
-            k, values.to_numpy(float), shape, NEUTRAL[mode], ATLAS_TERRAIN_SOFT_P
+            k,
+            values.to_numpy(float),
+            shape,
+            NEUTRAL[mode],
+            ATLAS_TERRAIN_SOFT_P,
+            cap=ATLAS_TERRAIN_CAP if capped else None,
+            smooth_px=ATLAS_TERRAIN_SMOOTH
+            * (geo["res"] if fine else geo["res"] / FIT_STRIDE),
         )
 
     sel = (
@@ -130,27 +212,62 @@ def terrain_maps(geo, colors):
         modes = {args.mode: modes[args.mode]}
     footprints = {}
     stretches = {}
+    arrays = {}
     for mode, vals in modes.items():
         # One stretch for all molecules of a mode, fitted on a coarse raster of every molecule.
-        pooled = np.concatenate(
-            [
-                make_field(vals.loc[k], mode, fine=False).ravel()
-                for k in vals.index
-            ]
-        )
-        centre, scale = fit_stretch(pooled)
-        print(f"{mode}: stretch centre {centre:.3f}, scale {scale:.3f}")
-        stretches[mode] = {"centre": centre, "scale": scale}
+        if not args.raw:
+            pooled = np.concatenate(
+                [make_field(vals.loc[k], mode, fine=False).ravel() for k in vals.index]
+            )
+            centre, scale = fit_stretch(pooled)
+            print(f"{mode}: stretch centre {centre:.3f}, scale {scale:.3f}")
+            stretches[mode] = {"centre": centre, "scale": scale}
+        if args.raw:
+            # Unsmoothed: each pixel takes the value of its tile (neutral where a tile has none), own stretch.
+            def raw_field(values, step=1):
+                v = np.where(
+                    np.isfinite(values.to_numpy(float)),
+                    values.to_numpy(float),
+                    NEUTRAL[mode],
+                )
+                lab = label[::step, ::step]
+                return np.where(lab >= 0, v[np.clip(lab, 0, None)], NEUTRAL[mode])
+
+            pooled = np.concatenate(
+                [raw_field(vals.loc[k], FIT_STRIDE).ravel() for k in vals.index]
+            )
+            centre, scale = fit_stretch(pooled)
+            print(
+                f"{mode} (unsmoothed): stretch centre {centre:.3f}, scale {scale:.3f}"
+            )
         for key, m in sel.iterrows():
+            if args.raw:
+                t = stretch(raw_field(vals.loc[key]), centre, scale)
+                TerrainMapPlot(
+                    geo,
+                    t,
+                    TERRAIN_CMAP(t)[..., :3],
+                    f"22_tiles_{mode}_{m['chembl_id']}",
+                    colors=colors,
+                    tiles=True,
+                    border=BORDER_TRIALS.get(args.border),
+                    flat=True,
+                ).save(output_dir, pdf=False)
+                continue
             field = make_field(vals.loc[key], mode)
             t = stretch(field, centre, scale)
+            rgb = relief_rgb(t, geo["res"])
+            if args.export_arrays:
+                arrays[f"{m['chembl_id']}_t"] = t[::2, ::2].astype(np.float32)
+                arrays[f"{m['chembl_id']}_rgb"] = (rgb[::2, ::2] * 255).astype(np.uint8)
             plot = TerrainMapPlot(
                 geo,
                 t,
-                relief_rgb(t, geo["res"]),
+                rgb,
                 f"22_terrain_{mode}_{m['chembl_id']}",
                 colors=colors,
                 tiles=args.tiles,
+                border=BORDER_TRIALS.get(args.border),
             )
             plot.save(
                 output_dir, pdf=False
@@ -161,6 +278,11 @@ def terrain_maps(geo, colors):
             if mode == "percentile"
             else ("below average", "above average")
         )
+        if arrays:
+            np.savez_compressed(
+                os.path.join(output_dir, f"22_terrain_arrays_{mode}.npz"), **arrays
+            )
+            arrays = {}
         keyplot = TerrainKeyPlot(low, high, f"22_terrain_key_{mode}")
         keyplot.save(output_dir)
         footprints[keyplot.name] = list(keyplot.cells)
@@ -171,6 +293,9 @@ def terrain_maps(geo, colors):
                 "sigma": ATLAS_TERRAIN_SOFT_SIGMA,
                 "sigma_chemical_space": ATLAS_CHEM_SIGMA,
                 "p": ATLAS_TERRAIN_SOFT_P,
+                "surface": args.surface,
+                "cap": ATLAS_TERRAIN_CAP,
+                "smooth": ATLAS_TERRAIN_SMOOTH,
                 "neutral": NEUTRAL,
                 "stretch": stretches,
             },
@@ -195,7 +320,15 @@ def main():
     shape = (grid, grid)
     colors = category_colors(layout)
     geo = build_geography(
-        layout, shape, weights=weights, lattices=lattices, res=ATLAS_GEO_RES, seed=RANDOM_SEED
+        layout,
+        shape,
+        weights=weights,
+        lattices=lattices,
+        res=ATLAS_GEO_RES,
+        seed=ATLAS_GEO_SEED,
+        smooth=ATLAS_GEO_SMOOTH,
+        open_radius=ATLAS_GEO_OPEN,
+        style="smooth",
     )
     n_paths = sum(len(b["paths"]) for b in geo["borders"])
     print(
@@ -204,9 +337,20 @@ def main():
     )
 
     keep = {
-        k: geo[k] for k in ("countries", "provinces", "borders", "names", "res", "shape", "sea")
+        k: geo[k]
+        for k in ("countries", "provinces", "borders", "names", "res", "shape", "sea")
     }
-    keep["tiles"] = {k: geo["tiles"][k] for k in ("centres", "owner", "province", "polys")}
+    keep["tiles"] = {
+        k: geo["tiles"][k]
+        for k in (
+            "centres",
+            "owner",
+            "province",
+            "polys",
+            "lattice_polys",
+            "lattice_province",
+        )
+    }
     # For the interactive page: empty cells, and the province raster at 10 px per cell as one
     # base-36 character per pixel (index into ``provinces``), row by row.
     keep["empty"] = [[int(r), int(c)] for r, c in zip(*np.nonzero(geo["empty"]))]

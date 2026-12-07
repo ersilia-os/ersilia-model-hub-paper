@@ -508,7 +508,7 @@ ECOLI_MAP_FILL_STOPS = (_AC.cobalt, _AC.amber, _AC.crimson)
 # src/plots_atlas_terrain.py and src/plots_atlas_molecules.py.
 # ---------------------------------------------------------------------------
 #: Terrain ramp, as (position, colour) stops on the stretched 0-1 scale: violet -> blue -> teal -> lime ->
-#: yellow -> orange -> red -> magenta -> white. White is reached at 0.975, just where the highest values
+#: yellow -> orange -> red -> magenta -> white. White is reached at 0.95, just below where the highest values
 #: peak (a 100th-percentile endpoint sits at about 0.96-0.97), so only the true summits glow pale while
 #: high ground stays vivid magenta (user decision, 2026-11-30: a magenta-only top lost the summit landmark
 #: that the white gave).
@@ -521,13 +521,13 @@ ATLAS_TERRAIN_STOPS = [
     (0.66, "#F5E050"),
     (0.78, "#F59E2E"),
     (0.88, "#E8472E"),
-    (0.95, "#D6249F"),
-    (0.975, "#FFFFFF"),
+    (0.92, "#D6249F"),
+    (0.95, "#FFFFFF"),
     (1.00, "#FFFFFF"),
 ]
 ATLAS_PAPER = "#F7F4EE"  # sheet background
 ATLAS_HATCH = "#D8CFBE"  # hatched out-of-bounds cells
-ATLAS_INK = "#50285A"  # Ersilia plum: borders, names, frame
+ATLAS_INK = INK  # stylia black: borders, names, frame (the paper's text colour)
 ATLAS_CONTOUR = "#5A3A2E"  # thin and index contour lines
 ATLAS_CONTOUR_MID = "#3E2418"  # the 0.5 contour
 ATLAS_NO_VALUE = "#E9E9EE"  # molecule x tile matrix: no value

@@ -3,8 +3,10 @@
 Each endpoint column (a Model Hub output) with a tier in ``config/atlas_tiers.csv`` is a candidate tile.
 Columns that agree across the reference library are clustered into one tile (``src/atlas_tiles.py``:
 average linkage on the top-tail affinity, mean affinity inside a tile at least
-``ATLAS_REDUNDANCY_AFFINITY``), and a tile's weight is the sum of its columns' tier weights, each
-divided by the size of its cluster, so near-duplicates count as one. Tiles of the same category (the atlas
+``ATLAS_REDUNDANCY_AFFINITY``), and a tile's weight is the sum of its columns' weights: tier weight, times
+a model-aware factor (``ATLAS_MODEL_DAMPING``, ``ATLAS_FOOTPRINT_GAIN``; a model with many columns no longer takes
+one share per column, and one the paper names in more analysis steps takes more), divided by the size of its
+cluster, so near-duplicates count as one; no tile may exceed ``ATLAS_TILE_CAP`` of the total. Tiles of the same category (the atlas
 'countries', with provinces inside them) are grouped into contiguous territories, and tiles whose
 columns agree more are placed closer together.
 
@@ -59,11 +61,21 @@ from atlas_tiles import (  # noqa: E402
 from default import (  # noqa: E402
     ATLAS_CATEGORIES_FILE,
     ATLAS_CHEM_ANCHOR,
+    ATLAS_CELL_SWAPS,
+    ATLAS_COMPACT_ITERS,
+    ATLAS_COMPACT_PULL,
+    ATLAS_SWAP_COUNTRIES,
     ATLAS_CHEM_AREA_CELLS,
     ATLAS_CHEM_COUNTRY,
     ATLAS_CHEM_PROVINCES,
     ATLAS_CORRELATIONS_FILE,
     ATLAS_REDUNDANCY_AFFINITY,
+    ATLAS_ENDPOINT_FACTORS_FILE,
+    ATLAS_PROVINCE_MERGES_FILE,
+    ATLAS_FOOTPRINT_FILE,
+    ATLAS_FOOTPRINT_GAIN,
+    ATLAS_MODEL_DAMPING,
+    ATLAS_TILE_CAP,
     ATLAS_TIER_WEIGHTS,
     ATLAS_TIERS_FILE,
 )
@@ -112,7 +124,9 @@ def atlas_layout(tiles, tile_aff):
     n_prov = len(ATLAS_CHEM_PROVINCES)
     per = ATLAS_CHEM_AREA_CELLS // n_prov
     if per * n_prov != ATLAS_CHEM_AREA_CELLS:
-        raise ValueError("ATLAS_CHEM_AREA_CELLS must be divisible by the number of provinces")
+        raise ValueError(
+            "ATLAS_CHEM_AREA_CELLS must be divisible by the number of provinces"
+        )
     grid = math.ceil(math.sqrt(tiles["weight"].sum() + ATLAS_CHEM_AREA_CELLS))
     cells = allocate_cells(tiles, grid * grid - ATLAS_CHEM_AREA_CELLS)
     scaffold = expand_tiles(tiles, cells)
@@ -122,16 +136,47 @@ def atlas_layout(tiles, tile_aff):
     for name, model in ATLAS_CHEM_PROVINCES:
         chem += [f"chem:{model}:area{i}" for i in range(per)]
         chem_prov += [name] * per
-    xy = np.vstack([np.stack([xy_by_tile[t] for t in scaffold["tile"]]), np.zeros((len(chem), 2))])
+    xy = np.vstack(
+        [np.stack([xy_by_tile[t] for t in scaffold["tile"]]), np.zeros((len(chem), 2))]
+    )
+    # Exchange the places of paired countries: each is translated onto the other's centroid, so tiles
+    # keep their positions relative to their own country and the layout machinery does the rest.
+    scaffold_country = scaffold["country"].to_numpy()
+    for a, b in ATLAS_SWAP_COUNTRIES:
+        ia, ib = scaffold_country == a, scaffold_country == b
+        if ia.any() and ib.any():
+            ca, cb = xy[:n_tile][ia].mean(axis=0), xy[:n_tile][ib].mean(axis=0)
+            xy[:n_tile][ia] += cb - ca
+            xy[:n_tile][ib] += ca - cb
     fixed = np.full((len(xy), 2), np.nan)
     anchor = np.array(ATLAS_CHEM_ANCHOR) * (grid - 1)
     off = math.sqrt(per) / 2.0  # a province's quadrant centre, in cells from the anchor
     for q in range(n_prov):
         rows = n_tile + q * per + np.arange(per)
         fixed[rows] = anchor + np.array([(-off, off)[q // 2], (-off, off)[q % 2]])
-    countries = np.concatenate([scaffold["country"].to_numpy(), [ATLAS_CHEM_COUNTRY] * len(chem)])
+    countries = np.concatenate(
+        [scaffold["country"].to_numpy(), [ATLAS_CHEM_COUNTRY] * len(chem)]
+    )
     provinces = np.concatenate([scaffold["province"].fillna("").to_numpy(), chem_prov])
-    pos = territory_layout(xy, countries, provinces, grid, fixed=fixed)
+    pos = territory_layout(
+        xy,
+        countries,
+        provinces,
+        grid,
+        fixed=fixed,
+        pull=ATLAS_COMPACT_PULL,
+        iters=ATLAS_COMPACT_ITERS,
+    )
+    for a, b in ATLAS_CELL_SWAPS:
+        ia = np.flatnonzero((pos == a).all(axis=1))
+        ib = np.flatnonzero((pos == b).all(axis=1))
+        # Swaps are picked by eye on one layout; when the tiles change (e.g. the v1 re-release), a picked
+        # cell can be empty, so the swap is skipped with a warning instead of stopping the step.
+        if len(ia) != 1 or len(ib) != 1:
+            print(f"WARNING cell swap {a} <-> {b} skipped: cell not in this layout")
+            continue
+        print(f"cell swap {a} <-> {b} applied")
+        pos[ia[0]], pos[ib[0]] = b, a
     layout = pd.DataFrame(
         {
             "tile": list(scaffold["tile"]) + chem,
@@ -145,9 +190,16 @@ def atlas_layout(tiles, tile_aff):
 
 
 def main():
-    aff, info = load_tail_affinity(os.path.join(pairs_dir, ATLAS_CORRELATIONS_FILE), TAIL_K)
+    aff, info = load_tail_affinity(
+        os.path.join(pairs_dir, ATLAS_CORRELATIONS_FILE), TAIL_K
+    )
     mapping = pd.read_csv(os.path.join(config_dir, ATLAS_CATEGORIES_FILE))
     cats = assign_categories(info, mapping)
+    merges = pd.read_csv(os.path.join(config_dir, ATLAS_PROVINCE_MERGES_FILE))
+    renamed = {(r.country, r.province): r.merged_into for r in merges.itertuples()}
+    cats["province"] = [
+        renamed.get((c, p), p) for c, p in zip(cats["country"], cats["province"])
+    ]
     info.join(cats).to_csv(os.path.join(output_dir, "20_endpoint_categories.csv"))
     tiers = pd.read_csv(os.path.join(config_dir, ATLAS_TIERS_FILE))
     print(
@@ -155,13 +207,34 @@ def main():
         f"(tier counts {tiers['tier'].value_counts().sort_index().to_dict()})"
     )
 
+    endpoint_factor = (
+        pd.read_csv(os.path.join(config_dir, ATLAS_ENDPOINT_FACTORS_FILE))
+        .set_index("endpoint")["factor"]
+        .to_dict()
+    )
+    footprint = (
+        pd.read_csv(os.path.join(config_dir, ATLAS_FOOTPRINT_FILE))
+        .set_index("model_id")["steps"]
+        .to_dict()
+    )
     tiles, members, tile_aff = build_tiles(
-        aff, tiers, cats, ATLAS_REDUNDANCY_AFFINITY, ATLAS_TIER_WEIGHTS
+        aff,
+        tiers,
+        cats,
+        ATLAS_REDUNDANCY_AFFINITY,
+        ATLAS_TIER_WEIGHTS,
+        footprint=footprint,
+        endpoint_factor=endpoint_factor,
+        damping=ATLAS_MODEL_DAMPING,
+        gain=ATLAS_FOOTPRINT_GAIN,
+        tile_cap=ATLAS_TILE_CAP,
     )
     layout, grid, cells = atlas_layout(tiles, tile_aff)
     tiles["cells"] = cells
     tiles.round(4).to_csv(os.path.join(output_dir, "20_tiles.csv"), index=False)
-    members.round(4).to_csv(os.path.join(output_dir, "20_tile_members.csv"), index=False)
+    members.round(4).to_csv(
+        os.path.join(output_dir, "20_tile_members.csv"), index=False
+    )
     mixed = tiles[tiles["mixed"]]
     print(
         f"{len(members)} columns -> {len(tiles)} tiles, weight {tiles['weight'].sum():.1f}, "
@@ -169,11 +242,23 @@ def main():
     )
     for t in mixed["tile"]:
         g = members[members["tile"] == t]
-        print("  ", t, mixed.set_index("tile").loc[t, ["country", "province"]].tolist(), "<-", sorted(set(zip(g["country"], g["province"]))))
-    print(tiles.groupby(["country", "province"]).agg(tiles=("tile", "size"), cells=("cells", "sum")).to_string())
+        print(
+            "  ",
+            t,
+            mixed.set_index("tile").loc[t, ["country", "province"]].tolist(),
+            "<-",
+            sorted(set(zip(g["country"], g["province"]))),
+        )
+    print(
+        tiles.groupby(["country", "province"])
+        .agg(tiles=("tile", "size"), cells=("cells", "sum"))
+        .to_string()
+    )
 
     layout.to_csv(os.path.join(output_dir, "20_atlas_layout.csv"), index=False)
-    print(f"atlas layout: grid {grid}x{grid}, {len(layout)} cells used of {grid * grid}")
+    print(
+        f"atlas layout: grid {grid}x{grid}, {len(layout)} cells used of {grid * grid}"
+    )
 
     real = ~layout["tile"].str.startswith("chem:")
     diag = {
@@ -182,7 +267,9 @@ def main():
             layout[["row", "col"]].to_numpy(), layout["country"], layout["province"]
         ),
     }
-    pd.DataFrame([diag]).to_csv(os.path.join(output_dir, "20_layout_diagnostics.csv"), index=False)
+    pd.DataFrame([diag]).to_csv(
+        os.path.join(output_dir, "20_layout_diagnostics.csv"), index=False
+    )
     print(
         f"neighbouring tiles: mean affinity {diag['neighbours']:.3f} over {diag['n_pairs']} pairs "
         f"(all pairs: {diag['baseline']:.3f}); contiguity country {diag['contig_country']:.3f}, "

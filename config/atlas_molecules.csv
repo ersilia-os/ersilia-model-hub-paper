@@ -214,3 +214,6 @@ dc7f862db37f94eff987feccec654606,CHEMBL386630,TESTOSTERONE,withdrawn-or-black-bo
 b66cac2414d50340e05212932c249e4e,CHEMBL1324,TOLCAPONE,withdrawn-or-black-box,,N04BX01,True,True,Cc1ccc(C(=O)c2cc(O)c(O)c([N+](=O)[O-])c2)cc1
 5a4f2b4bbce108462433da19d63ce0a4,CHEMBL3948730,UMBRALISIB,withdrawn-or-black-box,,L01EX25,True,False,CC(C)Oc1ccc(-c2nn(C(C)c3oc4ccc(F)cc4c(=O)c3-c3cccc(F)c3)c3ncnc(N)c23)cc1F
 09a4728ea7eb6f64a89a5c792f9597ff,CHEMBL3622821,UPADACITINIB,withdrawn-or-black-box,,L04AF03,False,True,CCC1CN(C(=O)NCC(F)(F)F)CC1c1cnc2cnc3[nH]ccc3n12
+1956c1151d914d8084c7bdf8256216f6,CHEMBL17157,TERFENADINE,withdrawn-or-black-box,,R06AX12,True,False,CC(C)(C)c1ccc(C(O)CCCN2CCC(C(O)(c3ccccc3)c3ccccc3)CC2)cc1
+0487b218f50b601d0d90bd58dfa41412,CHEMBL914,FEXOFENADINE,other-approved,,R06AX26,False,False,CC(C)(C(=O)O)c1ccc(C(O)CCCN2CCC(C(O)(c3ccccc3)c3ccccc3)CC2)cc1
+f0491888005aad28746b945b5d5300a8,CHEMBL255863,NILOTINIB,withdrawn-or-black-box,,L01EA03,False,True,Cc1cn(-c2cc(NC(=O)c3ccc(C)c(Nc4nccc(-c5cccnc5)n4)c3)cc(C(F)(F)F)c2)cn1

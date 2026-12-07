@@ -1,0 +1,38 @@
+model_id,slug,group,reason
+eos21dr,antimicrobial-activity-abaumannii,chembl_pathogen,ChEMBL pathogen panel (spectrum)
+eos8jx6,antimicrobial-activity-calbicans,chembl_pathogen,ChEMBL pathogen panel (spectrum); closest model for butyrolactol A
+eos7iak,antimicrobial-activity-campylobacter,chembl_pathogen,ChEMBL pathogen panel (spectrum)
+eos5eya,antimicrobial-activity-ecoli,chembl_pathogen,ChEMBL pathogen panel; matched for lolamicin and LEI-800
+eos81zy,antimicrobial-activity-efaecium,chembl_pathogen,ChEMBL pathogen panel (spectrum)
+eos9bpi,antimicrobial-activity-enterobacter,chembl_pathogen,ChEMBL pathogen panel; matched for lolamicin
+eos9eyo,antimicrobial-activity-hpylori,chembl_pathogen,ChEMBL pathogen panel (spectrum)
+eos6wb7,antimicrobial-activity-kpneumoniae,chembl_pathogen,ChEMBL pathogen panel; matched for lolamicin
+eos43d6,antimicrobial-activity-mtuberculosis,chembl_pathogen,ChEMBL pathogen panel; matched for JNJ-6640 (In maintenance in Airtable - flag result)
+eos5qya,antimicrobial-activity-ngonorrhoeae,chembl_pathogen,ChEMBL pathogen panel; matched for NG1
+eos2e3s,antimicrobial-activity-paeruginosa,chembl_pathogen,ChEMBL pathogen panel (spectrum)
+eos4an7,antimicrobial-activity-pfalciparum,chembl_pathogen,ChEMBL pathogen panel; matched for MMV367
+eos8lcw,antimicrobial-activity-saureus,chembl_pathogen,ChEMBL pathogen panel; matched for DN1
+eos8v1a,antimicrobial-activity-smansoni,chembl_pathogen,ChEMBL pathogen panel (spectrum)
+eos5q52,antimicrobial-activity-spneumoniae,chembl_pathogen,ChEMBL pathogen panel (spectrum)
+eos3dys,coadd-antimicrobial-activity,screening,CO-ADD panel incl. S. aureus and Cryptococcus (DN1; butyrolactol A)
+eos3f8h,eu-openscreen-hts,screening,EU-OPENSCREEN primary screens incl. S. aureus and E. coli
+eos42ez,antibiotics-ai-cytotox,toxicity,Human cell cytotoxicity (HepG2 / HSkMC / IMR-90)
+eos46ev,chemtb,matched,M. tuberculosis - JNJ-6640
+eos9ivc,anti-mtb-seattle,matched,M. tuberculosis - JNJ-6640
+eos24jm,qcrb-tb,matched,M. tuberculosis QcrB - JNJ-6640 (off-target control: different target)
+eos7kpb,h3d-virtual-screening-cascade-light,matched,Mtb + P. falciparum + mammalian cytotox - JNJ-6640 and MMV367
+eos5cl7,ngonorrhoeae-inhibition,matched,N. gonorrhoeae - NG1
+eos69jj,neisseria-gonorrhoeae-activity,matched,N. gonorrhoeae - NG1
+eos18ie,antibiotics-ai-saureus,matched,S. aureus - DN1
+eos4e40,chemprop-antibiotic,matched,E. coli growth inhibition - lolamicin and LEI-800
+eos5nqn,gneprop-ecoli,matched,E. coli - lolamicin and LEI-800
+eos1soi,non-growing-antimicrobial,matched,E. coli non-growing - lolamicin and LEI-800
+eos6m2k,mole-antimicrobial,matched,~40 gut commensals - tests lolamicin's microbiome-sparing claim
+eos4r1g,entry-classifier,matched,Gram-negative entry - lolamicin and LEI-800
+eos7ike,entry-rules,matched,Gram-negative eNTRy rules - lolamicin and LEI-800
+eos4n4d,gram-negative-accumulation,matched,Gram-negative accumulation - lolamicin and LEI-800
+eos3lyd,efflux-pump-avoidance-gram-negative,matched,Gram-negative efflux avoidance - lolamicin and LEI-800
+eos7l5m,efflux-gram-negative,matched,Gram-negative efflux - lolamicin and LEI-800
+eos4rta,malaria-mmv,matched,P. falciparum - MMV367
+eos4zfy,maip-malaria,matched,P. falciparum - MMV367
+eos80ch,malaria-mam,matched,P. falciparum - MMV367
