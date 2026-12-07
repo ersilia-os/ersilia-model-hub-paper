@@ -1,6 +1,6 @@
-"""Step 13 analysis engine — reference-library projection coloured by predicted toxicity.
+"""Step 16 analysis engine — reference-library projection coloured by predicted toxicity.
 
-Same layout and same background as :mod:`eval_projection` (step 11), but the highlighted overlay
+Same layout and same background as :mod:`eval_projection` (step 13), but the highlighted overlay
 is per *toxicity endpoint* rather than per pathogen: for each endpoint selected in
 ``config/cytotoxicity_models.csv`` this finds the ``PROJECTION_TOP_N`` most toxic compounds in the
 step-08 cytotox matrix — a rank cutoff, never a score threshold — and attaches their
@@ -75,14 +75,14 @@ def attach_coordinates(tops, proj, method=TOX_PROJECTION_METHOD):
 def run_all(projection_file, properties_csv, config_csv, output_dir, background_path,
             method=TOX_PROJECTION_METHOD, top_n=PROJECTION_TOP_N,
             chunk_size=CORR_CHUNK_SIZE):
-    """Step 13's toxicity projection: each endpoint's top-``top_n`` on the shared background grid.
+    """Step 16's toxicity projection: each endpoint's top-``top_n`` on the shared background grid.
 
-    Writes ``13_top{top_n}_per_endpoint.csv`` (one row per (endpoint, compound)).
+    Writes ``16_top{top_n}_per_endpoint.csv`` (one row per (endpoint, compound)).
 
-    **The background grid is REUSED, not recomputed.** ``background_path`` points at step 11's
-    ``11_{method}_background.csv`` — the same full-library density over the same ``eos1klk`` layout,
-    so the toxicity panels sit on a background identical to the pathogen ones (step 11) and the abx
-    ones (step 12, which already reused it). Recomputing it here produced a byte-identical file, so
+    **The background grid is REUSED, not recomputed.** ``background_path`` points at step 13's
+    ``13_{method}_background.csv`` — the same full-library density over the same ``eos1klk`` layout,
+    so the toxicity panels sit on a background identical to the pathogen ones (step 13) and the abx
+    ones (step 14, which already reused it). Recomputing it here produced a byte-identical file, so
     the only thing the duplicate bought was a second chance to drift.
     """
     endpoints_df = selected_endpoints(config_csv)
@@ -95,8 +95,8 @@ def run_all(projection_file, properties_csv, config_csv, output_dir, background_
 
     if not os.path.exists(background_path):
         raise FileNotFoundError(
-            f"Missing {background_path}. Run `python 11_reference_library_projection.py` first — "
-            "step 13 reuses its background grid rather than recomputing it.")
+            f"Missing {background_path}. Run `python 13_reference_library_projection.py` first — "
+            "step 16 reuses its background grid rather than recomputing it.")
     print(f"  [{method}] reusing background grid {os.path.basename(background_path)}")
 
     tops = endpoint_top_n(properties_csv, endpoints, n=top_n, chunk_size=chunk_size)
@@ -112,7 +112,7 @@ def run_all(projection_file, properties_csv, config_csv, output_dir, background_
         print(f"  {r.model_id}/{r.column_name}: top {len(g)}/{top_n} "
               f"(score {g['score'].min():.3f}-{g['score'].max():.3f}){note}")
 
-    out_path = os.path.join(output_dir, f"13_top{top_n}_per_endpoint.csv")
+    out_path = os.path.join(output_dir, f"16_top{top_n}_per_endpoint.csv")
     table.to_csv(out_path, index=False)
     print(f"  -> {os.path.basename(out_path)} ({len(table)} rows)")
     return endpoints_df

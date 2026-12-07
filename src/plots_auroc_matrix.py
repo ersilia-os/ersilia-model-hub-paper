@@ -7,8 +7,6 @@ with colour bands outside the grid carrying the groupings a reader needs to navi
 Reads only the matrix assembled by :mod:`eval_auroc_matrix`.
 """
 
-import os
-
 import matplotlib.colors as mcolors
 import numpy as np
 import stylia as st
@@ -26,6 +24,10 @@ from plotting_utils import abbrev, heatmap, merge_figure_cells, spectrum_cmap
 #: Track band thickness, as a fraction of the main axes, and the gap between bands.
 TRACK_SIZE = "2.2%"
 TRACK_PAD = 0.035
+#: Vertical alignment of the numbers in the cells and the mean row (2026-12-07, user-directed): centred
+#: on the digits ("center_baseline"), not on a text box that leaves room for descenders, which put
+#: them slightly high.
+CELL_TEXT_VA = "center_baseline"
 
 #: A track cell for a category that does not apply to that row/column (e.g. organism class over the
 #: physchem columns) is drawn in the neutral colour — never left to imply membership.
@@ -54,8 +56,8 @@ def discrete_auroc_cmap(bins=AUROC_MATRIX_BINS, name=AUROC_MATRIX_CMAP,
     """``(ListedColormap, BoundaryNorm)`` for the discrete AUROC scale.
 
     A DIVERGING ramp pinned to chance: cool below 0.5, near-white at it, warm above. This is the
-    right family here because 0.5 is a real neutral with data on both sides — 44 cells rank actives
-    below inactives — not merely because it is easy to read.
+    right family here because 0.5 is a real neutral with data on both sides — 15 of the 255 cells
+    rank actives below inactives — not merely because it is easy to read.
 
     The two arms are unequal (0.2-0.5 below, 0.5-1.0 above), so bin midpoints are mapped through a
     TWO-SLOPE normalisation into colormap space: each arm is stretched to its own half. Sampling the
@@ -82,7 +84,7 @@ def discrete_auroc_cmap(bins=AUROC_MATRIX_BINS, name=AUROC_MATRIX_CMAP,
 def overlap_bins(top_n, base=OVERLAP_MATRIX_BINS, base_n=ACTIVITY_BINARIZE_TOP_N):
     """:data:`default.OVERLAP_MATRIX_BINS` rescaled from ``base_n`` to ``top_n``.
 
-    The published bins are hand-tuned to top-1000 (counts 0-724, median 3), so reusing them at
+    The published bins are hand-tuned to top-1000 (off-diagonal counts 0-749, median 7), so reusing them at
     another cutoff would waste the scale: ``BoundaryNorm(clip=True)`` would collapse a top-100 matrix
     into the lowest two bins and saturate a top-10000 one in the highest. Scaling by ``top_n /
     base_n`` keeps each bin at the same FRACTION of the cutoff, which is what makes the three panels
@@ -120,8 +122,9 @@ def discrete_overlap_cmap(bins=OVERLAP_MATRIX_BINS, hues=OVERLAP_MATRIX_SPECTRUM
     of an 8-bin scale hard to tell apart. Sampled from **0.0**, not the usual legibility-margin offset
     other sequential scales in this repo use (see :func:`plotting_colors.count_shades`'s
     ``headroom``): the 0-shared-actives bin is meant to read as true, blank white here, not a pale
-    tint — 0 is a common, meaningful value for this matrix (76.2% of bioactivity off-diagonal cells
-    at top-100, 26.7% at top-1000, 0% at top-10000), not an edge case to keep visible.
+    tint — 0 is a common, meaningful value for this matrix (23.8% of bioactivity off-diagonal cells
+    at top-1000; 76.2% at top-100 and 0% at top-10000 when those cutoffs were last drawn), not an
+    edge case to keep visible.
     """
     n = len(bins) - 1
     ramp = spectrum_cmap(hues)
@@ -172,6 +175,28 @@ def _mark_diagonal(ax, n, color=None):
                                linestyle=(0, (1.5, 1.5)), linewidth=0.5, zorder=5))
 
 
+#: Three-letter organism codes for the overlap matrix's column labels (2026-12-06, user-chosen), so
+#: the rotated labels take far less height than the full names. The row labels keep the names.
+ORGANISM_CODES = {
+    "Acinetobacter baumannii": "Aba", "Campylobacter": "Cam", "Enterobacter": "Ent",
+    "Escherichia coli": "Eco", "Helicobacter pylori": "Hpy", "Klebsiella pneumoniae": "Kpn",
+    "Neisseria gonorrhoeae": "Ngo", "Pseudomonas aeruginosa": "Pae", "Enterococcus faecium": "Efm",
+    "Staphylococcus aureus": "Sau", "Streptococcus pneumoniae": "Spn",
+    "Mycobacterium tuberculosis": "Mtb", "Candida albicans": "Cal", "Plasmodium falciparum": "Pfa",
+    "Schistosoma mansoni": "Sma",
+}
+
+
+def _hatch_diagonal(ax, n, color=None):
+    """Grey diagonal stripes on white over each blanked diagonal cell (2026-12-06, user-directed),
+    under :func:`_mark_diagonal`'s dashed outline, so a self-comparison reads as "not shown" rather
+    than as a grey value."""
+    color = TRACK_NA if color is None else color
+    for i in range(n):
+        ax.add_patch(Rectangle((i - 0.5, i - 0.5), 1, 1, facecolor="white", edgecolor=color,
+                               hatch="//////", linewidth=0, zorder=4))
+
+
 def _organism_label(name):
     """Axis label for an organism.
 
@@ -198,6 +223,10 @@ class _MatrixPlotBase(BasePlot):
     the cells, so the tracks live here rather than being duplicated per metric.
     """
 
+    #: Font size of the chrome text (track, summary-row and colourbar labels). A subclass raises it
+    #: where its figure is held to the 6 pt rule.
+    chrome_fontsize = st.FONTSIZE_SMALL
+
     def _track(self, divider, side, values, colors, name, *, vertical=False):
         """One annotation band pinned to the grid edge, plus in-place labels for wide spans.
 
@@ -211,12 +240,18 @@ class _MatrixPlotBase(BasePlot):
                                                                    and np.isnan(v))
                                          else colors.get(v, TRACK_NA)) for v in values])
         n = len(values)
+        # One vector rectangle per cell rather than an imshow raster (2026-12-02): a 1 x n image is
+        # upscaled — and smoothed — by PDF viewers and Illustrator, so neighbouring classes bled
+        # into each other. Rectangles keep every band edge sharp at any zoom.
+        for k, color in enumerate(rgba):
+            xy = (-0.5, k - 0.5) if vertical else (k - 0.5, -0.5)
+            ax.add_patch(Rectangle(xy, 1, 1, facecolor=color, edgecolor="none", linewidth=0))
         if vertical:
-            ax.imshow(rgba.reshape(-1, 1, 4), aspect="auto", interpolation="none",
-                      extent=(-0.5, 0.5, n - 0.5, -0.5))
+            ax.set_xlim(-0.5, 0.5)
+            ax.set_ylim(n - 0.5, -0.5)
         else:
-            ax.imshow(rgba.reshape(1, -1, 4), aspect="auto", interpolation="none",
-                      extent=(-0.5, n - 0.5, 0.5, -0.5))
+            ax.set_xlim(-0.5, n - 0.5)
+            ax.set_ylim(0.5, -0.5)
         # NOT set_xticks([]): these axes SHARE their x (or y) with the main grid, and a shared axis
         # shares its locator — clearing ticks here would strip the matrix's own row/column labels.
         # Hiding the axis is per-Axes and leaves the parent's labels intact.
@@ -234,11 +269,11 @@ class _MatrixPlotBase(BasePlot):
                     continue
                 text = abbrev(label) if name == "organism" else str(label)
                 ax.text((start + stop - 1) / 2, 0, text, ha="center", va="center",
-                        fontsize=st.FONTSIZE_SMALL, color=INK, clip_on=True)
+                        fontsize=self.chrome_fontsize, color=INK, clip_on=True)
         return ax
 
     def _summary_row(self, divider, values, cmap, norm, *, value_fmt, text_light_when,
-                     col_labels, label="mean"):
+                     col_labels, label="mean", fontsize=None):
         """A separate one-row band under the grid: the column-wise mean of the matrix.
 
         Kept OUTSIDE the main axes rather than appended as a 16th row, so it is never mistaken for
@@ -258,14 +293,14 @@ class _MatrixPlotBase(BasePlot):
         for i, v in enumerate(arr):
             if not np.isfinite(v):
                 continue
-            ax.text(i, 0, value_fmt.format(v), ha="center", va="center",
-                    fontsize=st.FONTSIZE_SMALL,
+            ax.text(i, 0, value_fmt.format(v), ha="center", va=CELL_TEXT_VA,
+                    fontsize=fontsize or st.FONTSIZE_SMALL,
                     color="white" if text_light_when(v) else INK)
         ax.set_yticks([0])
-        ax.set_yticklabels([label], fontsize=st.FONTSIZE_SMALL)
+        ax.set_yticklabels([label], fontsize=self.chrome_fontsize)
         ax.tick_params(axis="y", length=0, pad=Y_LABEL_PAD)
         ax.set_xticks(range(len(arr)))
-        ax.set_xticklabels(col_labels, rotation=90, ha="center", fontsize=st.FONTSIZE_SMALL)
+        ax.set_xticklabels(col_labels, rotation=90, ha="center", fontsize=self.chrome_fontsize)
         ax.tick_params(axis="x", length=0)
         # stylia's style puts a grid on every new axes; here it strikes through the printed means.
         ax.grid(False)
@@ -274,7 +309,7 @@ class _MatrixPlotBase(BasePlot):
         self.ax.tick_params(labelbottom=False)
         return ax
 
-    def _colorbar(self, cmap, norm, divider, bins=None, label="AUROC", continuous=False):
+    def _colorbar(self, cmap, norm, divider, bins=None, label="AUROC", continuous=False, pad=0.12):
         """Discrete key: one swatch per 0.1 bin, labelled at the boundaries.
 
         Appended to the grid's RIGHT edge through the same divider as the tracks, so it is pinned
@@ -288,12 +323,16 @@ class _MatrixPlotBase(BasePlot):
         (``False``) keeps the original discrete, evenly-spaced-per-bin key used by the AUROC matrix
         and by every OTHER caller of this method \u2014 unchanged.
         """
-        cax = divider.append_axes("right", size="1.2%", pad=0.12)
+        cax = divider.append_axes("right", size="1.2%", pad=pad)
+        # Ticks and outline as thin as the frame (2026-12-07, user-directed: the default 0.8 pt ticks
+        # looked heavier than the 0.5 pt frame).
+        frame_lw = self.ax.spines["left"].get_linewidth()
         if continuous:
             cb = self.fig.colorbar(ScalarMappable(cmap=cmap, norm=norm), cax=cax,
                                    orientation="vertical")
-            cb.set_label(label, fontsize=st.FONTSIZE_SMALL)
-            cb.ax.tick_params(labelsize=st.FONTSIZE_SMALL)
+            cb.set_label(label, fontsize=self.chrome_fontsize)
+            cb.ax.tick_params(labelsize=self.chrome_fontsize, width=frame_lw)
+            cb.outline.set_linewidth(frame_lw)
             return
 
         bins = AUROC_MATRIX_BINS if bins is None else bins
@@ -301,8 +340,9 @@ class _MatrixPlotBase(BasePlot):
         # proportional spacing would squeeze its four low bins into an unreadable sliver.
         cb = self.fig.colorbar(ScalarMappable(cmap=cmap, norm=norm), cax=cax,
                                orientation="vertical", ticks=bins, spacing="uniform")
-        cb.set_label(label, fontsize=st.FONTSIZE_SMALL)
-        cb.ax.tick_params(labelsize=st.FONTSIZE_SMALL)
+        cb.set_label(label, fontsize=self.chrome_fontsize)
+        cb.ax.tick_params(labelsize=self.chrome_fontsize, width=frame_lw)
+        cb.outline.set_linewidth(frame_lw)
         # The scale is clipped below its first boundary, so that tick is an inequality: everything
         # from the matrix minimum up to 0.5 sits in this bin.
         fmt = "{:.2f}" if max(bins) <= 1.0 and min(np.diff(bins)) < 0.05 else "{:.1f}"
@@ -342,10 +382,11 @@ class AurocMatrixPlot(_MatrixPlotBase):
         # — the family's own display label is what actually distinguishes the two on the axis.
         col_labels = labels + [PREDICTOR_FAMILY_LABELS.get(f, f) for f in cols["family"]]
 
-        # Values are printed: at 15 x 27 each cell is ~6 mm and carries its AUROC. On a DIVERGING
+        # Values are printed: at 15 x 17 each cell carries its AUROC. On a DIVERGING
         # scale the saturated cells are at BOTH ends, so light text is keyed to distance from chance
         # rather than to magnitude — white in the middle of the scale would be invisible.
         heatmap(self.ax, shown, cmap=cmap, norm=norm, annotate=True, value_fmt="{:.2f}",
+                annot_va=CELL_TEXT_VA,
                 text_light_when=lambda v: abs(v - AUROC_MATRIX_CENTER) >= 0.35,
                 nan_color=TRACK_NA,
                 x_rotation=90, row_labels=labels, col_labels=col_labels,
@@ -391,7 +432,7 @@ def save_auroc_matrix_figure(output_dir, matrix, rows, cols, name=None):
     directly: step 10 now draws more than one AUROC-matrix figure into the same output dir (the
     baseline order plus row-order comparison variants), and writing with ``"w"`` here would let
     whichever call ran last truncate the manifest to its own single entry — the exact bug already
-    fixed for step 12's abx grid.
+    fixed for step 14's abx grid.
     """
     plot = AurocMatrixPlot(matrix, rows, cols, name=name)
     footprints = {}
@@ -402,6 +443,20 @@ def save_auroc_matrix_figure(output_dir, matrix, rows, cols, name=None):
     else:
         print(f"  [skip figure] {plot.name}: empty matrix")
     return merge_figure_cells(output_dir, footprints)
+
+
+#: In-cell count font for the overlap matrix (2026-12-06, user-directed): 5 pt, the one exception to
+#: the 6 pt rule; every other text on the panel is 6 pt.
+OVERLAP_ANNOT_FONTSIZE = 5
+
+#: Heatmap frame of the overlap matrix (2026-12-06, user-directed): 46.24 mm tall makes the page 64.9 mm
+#: (2026-12-07, user-directed: 2.5 mm taller than the 62.4 mm page that 43.9 mm gave; it was 38 mm
+#: with the full x names). 62 mm wide (56 until 2026-12-07, user-directed: the 3-digit counts were
+#: cramped in their cells). The grid itself, without the class band, mean row or colourbar.
+OVERLAP_FRAME_MM = (62.0, 46.24)
+#: Gap between the overlap grid and its colour bar, inches (0.12 until 2026-12-07, user-directed:
+#: closer, so the wider cells add less to the page width).
+OVERLAP_CBAR_PAD_IN = 0.05
 
 
 class OverlapMatrixPlot(_MatrixPlotBase):
@@ -424,15 +479,20 @@ class OverlapMatrixPlot(_MatrixPlotBase):
     chance there and as meaningful at top-100.
     """
 
-    #: Near-square footprint (see AurocMatrixPlot's, same rationale — narrowed 2026-09-02 from the
-    #: 27-column-era (3, 6) once the property blocks collapsed to cytotox+abx sim).
-    def __init__(self, matrix, rows, cols, ax=None, cells=(3, 3.6),
+    #: The heatmap frame is fixed at :data:`OVERLAP_FRAME_MM` and the page grows around it; the
+    #: cells are only the starting canvas. Cells are NOT square (user-directed): the aspect is free.
+    #: In-cell counts (grid and mean row) are at OVERLAP_ANNOT_FONTSIZE, all other text at 6 pt;
+    #: ``annotate=False`` draws a colour-only grid (the mean row keeps its numbers either way).
+    chrome_fontsize = st.FONTSIZE
+
+    def __init__(self, matrix, rows, cols, ax=None, cells=(1.973, 2.98),
                  blank_diagonal=OVERLAP_BLANK_DIAGONAL, top_n=ACTIVITY_BINARIZE_TOP_N,
-                 name=None, continuous_color=False):
+                 name=None, continuous_color=False, annotate=True):
         super().__init__(ax=ax, cells=cells)
         # The cutoff is in the name so that a figure drawn at a different top_n cannot overwrite
         # this one's PNG/PDF or collide with it in figure_cells.json.
         self.name = name or f"10_overlap_matrix_top{top_n}"
+        self.frame_mm = OVERLAP_FRAME_MM
         if not matrix.size:
             self._unavailable()
             return
@@ -460,23 +520,29 @@ class OverlapMatrixPlot(_MatrixPlotBase):
             cmap, norm = discrete_overlap_cmap(bins=bins)
             text_light_when = lambda v: v >= bins[-3]
 
-        class_colors = dict(zip(ORGANISM_CLASS_ORDER,
-                                distinct_colors(len(ORGANISM_CLASS_ORDER), levels=(0.55, 0.3))))
+        # Full-strength class hues (2026-12-02, user-directed: the lightened tints read as washed
+        # out), the same as the step-09 endpoint panels' class colours.
+        class_colors = dict(zip(ORGANISM_CLASS_ORDER, distinct_colors(len(ORGANISM_CLASS_ORDER))))
 
         labels = [_organism_label(o) for o in rows["organism"]]
         # PREDICTOR_FAMILY_LABELS, not raw column_name: since the 2026-09-02 cytotox/abx merge every
         # property family is a single column literally named "rank_sum" — the family's own display
         # label is what actually distinguishes the two on the axis.
-        col_labels = labels + [PREDICTOR_FAMILY_LABELS.get(f, f) for f in cols["family"]]
+        # Three-letter codes on the x axis (2026-12-06, user-directed) — the full names stay on the
+        # rows. A name missing from ORGANISM_CODES raises rather than silently printing in full.
+        col_labels = ([ORGANISM_CODES[o] for o in rows["organism"]]
+                      + [PREDICTOR_FAMILY_LABELS.get(f, f) for f in cols["family"]])
 
         # Whole numbers: the cell is a count of compounds out of ACTIVITY_BINARIZE_TOP_N.
-        heatmap(self.ax, shown, cmap=cmap, norm=norm, annotate=True, value_fmt="{:.0f}",
+        heatmap(self.ax, shown, cmap=cmap, norm=norm, annotate=annotate, value_fmt="{:.0f}",
+                annot_va=CELL_TEXT_VA,
                 text_light_when=text_light_when, nan_color=TRACK_NA,
                 x_rotation=90, row_labels=labels, col_labels=col_labels,
-                annot_fontsize=st.FONTSIZE_SMALL, aspect="equal")
+                annot_fontsize=OVERLAP_ANNOT_FONTSIZE, aspect="auto")
         if blank_diagonal:
-            _mark_diagonal(self.ax, n_bio)
-        self.ax.tick_params(labelsize=st.FONTSIZE_SMALL, length=0)
+            _hatch_diagonal(self.ax, n_bio)
+            _mark_diagonal(self.ax, n_bio, color=TRACK_NA)  # grey, as the stripes (2026-12-07)
+        self.ax.tick_params(labelsize=self.chrome_fontsize, length=0)
         self.ax.tick_params(axis="y", pad=Y_LABEL_PAD)
         self.ax.grid(False)
         self.ax.set_axisbelow(False)
@@ -492,13 +558,14 @@ class OverlapMatrixPlot(_MatrixPlotBase):
         self._summary_row(divider, shown.mean(axis=0, skipna=True), cmap, norm,
                           value_fmt="{:.0f}",
                           text_light_when=text_light_when,
-                          col_labels=col_labels)
-        self._colorbar(cmap, norm, divider, bins=bins,
+                          col_labels=col_labels, fontsize=OVERLAP_ANNOT_FONTSIZE)
+        self._colorbar(cmap, norm, divider, bins=bins, pad=OVERLAP_CBAR_PAD_IN,
                        label=f"Shared actives (of {top_n})", continuous=continuous_color)
 
 
 def save_overlap_matrix_figure(output_dir, matrix, rows, cols, footprints=None,
-                               top_n=ACTIVITY_BINARIZE_TOP_N, name=None, continuous_color=False):
+                               top_n=ACTIVITY_BINARIZE_TOP_N, name=None, continuous_color=False,
+                               annotate=True):
     """One shared-actives figure, merged into ``figure_cells.json``.
 
     Called once per cutoff. Routes through :func:`plotting_utils.merge_figure_cells` — like
@@ -508,7 +575,7 @@ def save_overlap_matrix_figure(output_dir, matrix, rows, cols, footprints=None,
     thread it through by hand; it is otherwise unused.
     """
     plot = OverlapMatrixPlot(matrix, rows, cols, top_n=top_n, name=name,
-                             continuous_color=continuous_color)
+                             continuous_color=continuous_color, annotate=annotate)
     new = {}
     if plot.is_available:
         plot.save(output_dir)
@@ -517,58 +584,3 @@ def save_overlap_matrix_figure(output_dir, matrix, rows, cols, footprints=None,
     else:
         print(f"  [skip figure] {plot.name}: empty matrix")
     return merge_figure_cells(output_dir, new)
-
-
-def save_dendrogram_figure(output_dir, linkages, xlabel, name):
-    """One horizontal dendrogram per class with 2+ organisms, reading ``linkages`` from
-    :func:`eval_auroc_matrix.phylogeny_class_linkages` — generic over what the merge height MEANS
-    (passed in via ``xlabel``) so it isn't tied to one particular tree-building method. An earlier
-    hierarchical-clustering-on-AUROC-profile alternative used this same function; it was dropped
-    2026-09-02 in favour of the taxonomy tree only.
-
-    A diagnostic, not a :class:`BasePlot` on the 3 cm cell grid — same departure as step 08's
-    ``pathogen_jaccard_figure`` (:mod:`plots_matrix_analyses`): sized in inches by leaf count, and
-    not entered into ``figure_cells.json``. The 4 singleton classes (Mycobacteria, Fungi, Protozoa,
-    Helminths at 15 organisms) have no tree to draw and are simply absent from ``linkages``. Reads
-    ``Z`` directly from the SAME function that ordered the corresponding heatmap's rows, so a
-    dendrogram can never show a different tree than the one its heatmap was permuted by.
-    """
-    import matplotlib.pyplot as plt
-    from scipy.cluster.hierarchy import dendrogram
-
-    if not linkages:
-        print(f"  [skip figure] {name}: no class has more than one organism to cluster")
-        return None
-
-    classes = list(linkages.keys())
-    heights = [len(members) for _, members in linkages.values()]
-    fig, axes = plt.subplots(len(classes), 1, figsize=(5, sum(h * 0.35 + 0.55 for h in heights)),
-                             gridspec_kw={"height_ratios": heights}, squeeze=False)
-    for ax, cls in zip(axes[:, 0], classes):
-        z, members = linkages[cls]
-        dendrogram(z, ax=ax, orientation="left", labels=[_organism_label(o) for o in members],
-                  color_threshold=0, above_threshold_color=INK)
-        # scipy draws leaf 0 at the BOTTOM for orientation="left" (leaf n-1 at the top) — the
-        # opposite of `members`' top-to-bottom order and of the heatmap's row order. Without this,
-        # the dendrogram reads bottom-to-top while its heatmap reads top-to-bottom, and the two
-        # can't be visually cross-referenced by position.
-        ax.invert_yaxis()
-        ax.set_title(cls, fontsize=st.FONTSIZE_SMALL, loc="left")
-        ax.tick_params(labelsize=st.FONTSIZE_SMALL, length=0)
-        for spine in ("top", "right", "bottom"):
-            ax.spines[spine].set_visible(False)
-
-    axes[-1, 0].set_xlabel(xlabel, fontsize=st.FONTSIZE_SMALL)
-    fig.tight_layout()
-
-    png_dir = os.path.join(output_dir, "png")
-    pdf_dir = os.path.join(output_dir, "pdf")
-    os.makedirs(png_dir, exist_ok=True)
-    os.makedirs(pdf_dir, exist_ok=True)
-    png_path = os.path.join(png_dir, f"{name}.png")
-    pdf_path = os.path.join(pdf_dir, f"{name}.pdf")
-    fig.savefig(png_path, dpi=300)
-    fig.savefig(pdf_path)
-    plt.close(fig)
-    print(f"  figure: {name} (plain matplotlib diagnostic, not in figure_cells.json)")
-    return png_path, pdf_path

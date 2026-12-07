@@ -1,6 +1,6 @@
 """Endpoints atlas, geography — turn the cell-based territory layout into a map with winding borders.
 
-The step-17 territory layout assigns every endpoint to one square cell, so countries and provinces
+The step-20 territory layout assigns every endpoint to one square cell, so countries and provinces
 are unions of squares. A map should not look like that. This module rebuilds the territories on a
 fine raster: every country (and, inside it, every province) is a smoothed version of its cells, a
 little seeded multi-scale noise is added so borders wind like real ones, and the territory of each
@@ -352,7 +352,7 @@ def build_tiles(
 ):
     """Organic tiles that stay inside their province and have areas proportional to their weights.
 
-    The step-17 grid is a scaffold: a tile's cells give its starting position (the mean of their
+    The step-20 grid is a scaffold: a tile's cells give its starting position (the mean of their
     centres). Inside each province the land pixels are divided among the province's tiles by an
     area-weighted Voronoi diagram (:func:`_power_diagram`), so every tile gets its share of the province
     equal to its weight over the province's summed weight, and edges never cross a province border. A

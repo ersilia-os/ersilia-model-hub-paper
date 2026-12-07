@@ -1,6 +1,6 @@
-"""Collect the GitHub activity series behind the hub timeline (step 01b).
+"""Collect the GitHub activity series behind the hub timeline (step 02).
 
-Called by ``scripts/00_download_data.py``. Only PUBLIC repositories are collected: the output
+Called by ``scripts/02_community_stats.py --refresh`` (not by step 00: this is the one moving input). Only PUBLIC repositories are collected: the output
 lands in ``data/``, which is public (``access.json``), and an authenticated ``gh`` also sees the
 organisation's private repositories, whose names and activity must not be written there.
 

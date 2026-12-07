@@ -1,13 +1,15 @@
-"""Step 12 figures — antibiotic-resemblance endpoints on the reference-library UMAP.
+"""Step 14 figures — antibiotic-resemblance endpoints on the reference-library UMAP.
 
 Reads ONLY the small summary CSVs written by :mod:`eval_abx_matrix` (the per-endpoint highlight
-table) and step 11's existing ``11_umap_background.csv`` — never the 1.35M x 55 matrix or the raw
+table) and step 13's existing ``13_umap_background.csv`` — never the 1.35M x 55 matrix or the raw
 prediction files, per the repo's "feed figures from summary CSVs" rule.
 
 One small-multiples grid, one panel per endpoint: silver background = full-library density in UMAP
-space, crimson overlay = that endpoint's highlighted compounds.
+space, overlay = that endpoint's highlighted compounds, coloured by their own density on step 13's
+scale (2026-12-07, user-directed: one colour scale across the projection figures), with step 13's
+vertical density key in the grid's first empty cell.
 
-**The highlight rule is NOT step 11's rank cutoff**, because these endpoints are not continuous.
+**The highlight rule is NOT step 13's rank cutoff**, because these endpoints are not continuous.
 54 of the 55 selected columns are binary flags or small integer counts, so a plain "top 1000" would
 pad most panels with arbitrarily chosen zero-valued compounds. Instead each panel shows every
 compound with a NON-ZERO value, capped at :data:`default.PROJECTION_TOP_N` (highest value first).
@@ -24,12 +26,10 @@ import stylia as st
 
 from default import PROJECTION_TOP_N
 from plotting_base import GridPlot
-from plotting_colors import hue
-from plotting_utils import marker_legend, merge_figure_cells
-from plots_projection import _grid_extent, _pivot
+from plotting_utils import merge_figure_cells
+from plots_projection import _grid_extent, _pivot, density_scatter, place_density_key
 
 BACKGROUND_CMAP = None  # set lazily; sequential_cmap import kept local to avoid a cycle
-POINT_COLOR = hue("crimson")
 POINT_SIZE = 3
 
 #: Six columns is the one width that lands the grid on exactly stylia's 180 mm print width
@@ -99,7 +99,7 @@ class AbxProjectionGridPlot(GridPlot):
                 "y": g["umap_y"].to_numpy() if len(g) else np.array([]),
             })
 
-        self.build_grid(items, cols=cols, name=f"12_umap_abx_endpoints_max{top_n}",
+        self.build_grid(items, cols=cols, name=f"14_umap_abx_endpoints_max{top_n}",
                         panel_fn=self._panel, edge_xlabel="UMAP 1", edge_ylabel="UMAP 2")
         if self.is_available:
             # Into a trailing EMPTY cell, not over the first panel: every panel's lower-left
@@ -107,17 +107,21 @@ class AbxProjectionGridPlot(GridPlot):
             # that stops a capped panel being read as exhaustive. Falls back to the first panel
             # only when the grid happens to be exactly full.
             spare = self.fig.axes[len(items):]
-            marker_legend(spare[0] if spare else self.ax,
-                          [{"label": f"non-zero compounds (max {top_n})",
-                            "color": POINT_COLOR, "markersize": 3}],
-                          loc="center" if spare else "lower right")
+            self.fig.tight_layout()  # the grid as saved, so the key is placed against it
+            anchor = (spare[0] if spare else self.fig.axes[cols - 1]).get_position()
+            w_in, h_in = self.fig.get_size_inches()
+            # In the empty cell, at its left edge; beside the last column when the grid is full.
+            left_in = anchor.x0 * w_in if spare else anchor.x1 * w_in + 0.1
+            # 3 mm below the cell's middle, so the caption above the bar clears the "UMAP 1" of the
+            # row above.
+            place_density_key(self.fig, left_in, (anchor.y0 + anchor.y1) / 2 * h_in - 3 / 25.4,
+                              caption=f"Non-zero compounds\n(max {top_n})")
 
     def _panel(self, ax, item, color, xlabel, ylabel):
         if self.bg_arr is not None:
             ax.imshow(self.bg_arr.T, origin="lower", cmap=self._bg_cmap, norm=self._bg_norm,
                       extent=self._bg_extent, aspect="auto")
-        ax.scatter(item["x"], item["y"], s=POINT_SIZE, color=POINT_COLOR, edgecolors="none",
-                   zorder=3)
+        density_scatter(ax, item["x"], item["y"], size=POINT_SIZE)
         ax.set_xticks([])
         ax.set_yticks([])
         # The count is part of the panel's meaning, not decoration: "1000" alone cannot be told
@@ -134,15 +138,15 @@ class AbxProjectionGridPlot(GridPlot):
 # --------------------------------------------------------------------------- #
 def save_abx_projection_figure(output_dir, background_path, highlights, stats,
                                top_n=PROJECTION_TOP_N):
-    """Build the step-12 UMAP grid from the summary CSVs and record its footprint.
+    """Build the step-14 UMAP grid from the summary CSVs and record its footprint.
 
-    ``background_path`` points at step 11's ``11_umap_background.csv`` — the same full-library
+    ``background_path`` points at step 13's ``13_umap_background.csv`` — the same full-library
     density grid, reused rather than recomputed so the two steps' panels are directly comparable.
     """
     if not os.path.exists(background_path):
         raise FileNotFoundError(
-            f"Missing {background_path}. Run `python 11_reference_library_projection.py` first — "
-            "step 12 reuses its UMAP background grid rather than recomputing it.")
+            f"Missing {background_path}. Run `python 13_reference_library_projection.py` first — "
+            "step 14 reuses its UMAP background grid rather than recomputing it.")
     background = pd.read_csv(background_path)
 
     plot = AbxProjectionGridPlot(background, highlights, stats, top_n=top_n)
@@ -152,6 +156,6 @@ def save_abx_projection_figure(output_dir, background_path, highlights, stats,
         footprints[plot.name] = list(plot.cells)
         print(f"  figure: {plot.name}  ({plot.cells[0]} x {plot.cells[1]} cells)")
     else:
-        print("  [skip figure] 11_umap_abx_endpoints: no endpoints with data")
+        print("  [skip figure] 14_umap_abx_endpoints: no endpoints with data")
     merge_figure_cells(output_dir, footprints)
     return plot

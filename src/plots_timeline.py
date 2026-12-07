@@ -1,18 +1,16 @@
-"""The hub timeline: four thin tracks on one shared year axis (script 01b).
+"""The hub timeline: four thin tracks on one shared year axis (script 02).
 
 This is the repo's only time-series figure. The four series it draws — models, people, commits,
-issues — are aggregated by ``scripts/01b_community_stats.py``, except the Models track, which it
+issues — are aggregated by ``scripts/02_community_stats.py``, except the Models track, which it
 reads from ``output/01_models_metadata/models_over_time_by_task.csv``. Drawing them as four
 separate panels was the alternative and does not work: each would carry its own x axis, so nothing
 could be read across them, and they cannot simply be stacked afterwards because
 ``stylia.save_figure`` crops every file to its own content and their left edges land at different
 x positions.
 
-This module draws every series into **one** figure with stacked axes, which is what
-``docs/figure_conventions.md`` already prescribes for exactly this problem: describing the 0.25 mm
-mis-registration between the two stacked subtask panels, it says "fixing it properly means drawing
-both into one figure with a shared x axis (``MultiPanelPlot``)". So this is not an exception to
-the one-chart-per-file rule; it is the documented remedy for a shared axis.
+This module draws every series into **one** figure with stacked axes (``MultiPanelPlot``), the
+remedy ``docs/figure_conventions.md`` gives for panels that must share an x axis. So this is not an
+exception to the one-chart-per-file rule.
 
 Two kinds of quantity share the figure and a caption must say so:
 
@@ -23,8 +21,8 @@ They are not comparable to each other vertically. What IS comparable is the hori
 of every feature, which is the entire point of the shared axis.
 
 The tracks are only ~4.5 mm tall, and nearly every layout choice here follows from that: axes
-placed by hand rather than as subplots, one y tick each (the top value, on the right), horizontal
-track names on the left, and vertical gridlines only. Each is explained where it is set.
+placed by hand rather than as subplots, one y tick each (the top value, on the left), track
+names inside each frame at its left end, and vertical gridlines only. Each is explained where it is set.
 """
 
 import warnings
@@ -36,36 +34,39 @@ import stylia
 from matplotlib.lines import Line2D
 
 from plotting_base import MultiPanelPlot
+from plots_metadata import FIG1_TECH_FRAME_MM
 from plotting_colors import (REFERENCE_LINE, TIMELINE_COLORS, TIMELINE_FILL_ALPHA,
                              TIMELINE_HUES, TIMELINE_SECONDARY_LIGHTEN, hue)
 from plotting_utils import LEGEND_KW
 
-#: Figure 1 g: nominal 101.35 x 23.35 mm. In the layout its left axis line sits where b and e start
-#: and its drawing ends at the page edge, and its tracks span the same height as the axes of f.
-#: The script prints the measured per-track height on every run, so the margin stays checkable.
-TIMELINE_CELLS = (23.35 / 30, 101.35 / 30)
+#: Width of the tracks' plot frame, in mm (user request 2026-12-06).
+TIMELINE_FRAME_WIDTH_MM = 79.0
+#: Room left of the frame for the y tick numbers ("200", "3k"), and right of it, in mm. The track
+#: names sit inside the frames, so the left margin only holds the numbers.
+_MARGIN_LEFT_MM = 5.6
+_MARGIN_RIGHT_MM = 1.01
+
+#: Gap between tracks, in mm. Not cosmetic: with the tracks touching, a track's "0" label and the
+#: label at the top of the track below it are centred on the same spine and overlap. The floor is one
+#: tick-label height; this is that plus some air (raised from 0.654 mm on 2026-12-06).
+_TRACK_GAP_MM = 1.0
+#: Room below the tracks for the shared year axis and its "Year" label, and above them, in mm.
+_MARGIN_BOTTOM_MM = 7.6
+_MARGIN_TOP_MM = 0.327
+#: From the top of the first track's frame to the bottom of the last one's, in mm: exactly the
+#: height of the plot frames of f (FIG1_TECH_FRAME_MM), so g's tracks and f's frames span the same
+#: height (user rule 2026-12-05). The tracks share it equally after the fixed gaps.
+TIMELINE_TRACKS_SPAN_MM = FIG1_TECH_FRAME_MM[1]
+
+#: Figure 1 g's footprint: frame plus margins, in both directions. The script prints the measured
+#: per-track height on every run.
+TIMELINE_CELLS = ((_MARGIN_BOTTOM_MM + TIMELINE_TRACKS_SPAN_MM + _MARGIN_TOP_MM) / 30,
+                  (_MARGIN_LEFT_MM + TIMELINE_FRAME_WIDTH_MM + _MARGIN_RIGHT_MM) / 30)
 
 #: One year tick per year. The 45 mm community panels need ``YearLocator(2)`` because six labels
 #: collide at that width; at 90 mm all of them still fit.
 _YEAR_TICK_STEP = 1
 
-#: Gap between tracks, in figure coordinates. Not cosmetic: with the tracks touching, a track's "0"
-#: label and the label at the top of the track below it are centred on the same spine and overlap.
-#: The floor is therefore one tick-label height; this is that, measured (see ``_place_axes``), plus
-#: a little air. Every mm here comes straight out of the tracks, so it is kept as small as the
-#: labels allow rather than set by eye.
-_TRACK_GAP = 0.028
-
-#: Axes rectangle in figure coordinates. The tracks are placed by hand inside it (see
-#: ``_place_axes``).
-#:
-#: Left reserves the track names, and bottom the single shared year axis. Both are deliberately a little generous: ``bbox_inches="tight"``
-#: crops whatever is unused, so over-reserving costs nothing on the page, while under-reserving
-#: clips a label.
-_MARGIN_LEFT = 0.21
-_MARGIN_RIGHT = 0.99
-_MARGIN_BOTTOM = 0.14
-_MARGIN_TOP = 0.986
 
 #: Bins handed to ``MaxNLocator`` purely to pick a ROUND top value — 200 rather than 244, 3,000
 #: rather than 3,366. Only the last of the positions it returns survives (see ``_thin_y_labels``).
@@ -79,8 +80,10 @@ def _line_handle(color, label):
 #: Length of the y tick marks, in points (shorter than the house default).
 YTICK_LENGTH_PT = 1.5
 
-#: Gap between a track's left axis line and its name, in mm.
+#: Gap between a track's left axis line and its name, which sits inside the frame, in mm.
 _NAME_PAD_MM = 0.8
+#: Distance from the bottom of the last track to the top of the "Year" label, in mm.
+_XLABEL_DEPTH_MM = 5.0
 
 
 def _compact_count(value, _pos=None):
@@ -125,28 +128,41 @@ class HubTimelinePlot(MultiPanelPlot):
 
         for i, (ax, track) in enumerate(zip(self.axes, tracks)):
             self._track(ax, track, xlim, is_last=(i == len(tracks) - 1))
-            # The y tick and its number go on the right of every track; the names stay left.
-            ax.yaxis.tick_right()
-            ax.yaxis.set_label_position("left")
 
         self._thin_y_labels()
         self._place_track_names()
+        self._place_xlabel()
 
     def _place_track_names(self, pad_mm=_NAME_PAD_MM):
-        """Put every track name ``pad_mm`` left of its track, horizontal and centred on the track.
+        """Write every track name inside its frame, ``pad_mm`` right of the left spine, centred.
 
-        Placed by hand rather than by ``fig.align_ylabels``, which does nothing for axes placed with
-        ``add_axes`` (no subplot grid). Horizontal, because a rotated "Commits" is longer than a
-        ~4.5 mm track and the four names would run into each other.
+        Inside rather than as a y label: a horizontal name left of the frame needs a ~20 mm column,
+        and a rotated one is longer than a ~4.5 mm track. All four series start near zero, so the
+        left end of each track is empty. A white box keeps the name clear of the year gridlines.
         """
-        pad_px = pad_mm / 25.4 * self.fig.dpi
+        dx = pad_mm / 25.4 * 72
         for ax in self.axes:
-            left = ax.get_window_extent().x0
-            x = ax.transAxes.inverted().transform((left - pad_px, 0))[0]
-            ax.yaxis.set_label_coords(x, 0.5, transform=ax.transAxes)
-            # The y label rotates about its anchor (rotation_mode="anchor"), so the alignment is
-            # in the unrotated frame: the name's right end sits at the anchor, centred on the track.
-            ax.yaxis.label.set(rotation=0, ha="right", va="center")
+            ax.annotate(ax.get_ylabel(), xy=(0, 0.5), xycoords="axes fraction",
+                        xytext=(dx, 0), textcoords="offset points", ha="left", va="center",
+                        fontsize=stylia.FONTSIZE, zorder=5,
+                        bbox={"facecolor": "white", "edgecolor": "none", "pad": 1.2})
+            ax.set_ylabel("")
+
+    def _place_xlabel(self, depth_mm=_XLABEL_DEPTH_MM):
+        """Put "Year" under the bottom track at a fixed depth, centred on the frame."""
+        ax = self.axes[-1]
+        fig_h_mm = self.fig.get_size_inches()[1] * 25.4
+        track_h = ax.get_position().height * fig_h_mm
+        ax.set_xlabel("Year")
+        ax.xaxis.set_label_coords(0.5, -depth_mm / track_h, transform=ax.transAxes)
+        ax.xaxis.label.set(va="top")
+        # Fail loudly rather than overprint: the label must start below the year numbers.
+        self.fig.canvas.draw()
+        renderer = self.fig.canvas.get_renderer()
+        ticks_bottom = min(t.get_window_extent(renderer).y0
+                           for t in ax.get_xticklabels() if t.get_text())
+        if ax.xaxis.label.get_window_extent(renderer).y1 > ticks_bottom:
+            raise ValueError("'Year' overlaps the year tick labels; raise _XLABEL_DEPTH_MM")
 
     def _place_axes(self, n):
         """Lay the tracks out by hand, with an exact gap between them and no gridspec.
@@ -160,11 +176,14 @@ class HubTimelinePlot(MultiPanelPlot):
         ``add_axes`` creates axes with no subplotspec, which tight_layout leaves alone. That gives
         exact control of the gap, and returns the padding tight_layout was spending to the tracks.
         """
-        left, right = _MARGIN_LEFT, _MARGIN_RIGHT
-        bottom, top = _MARGIN_BOTTOM, _MARGIN_TOP
-        height = (top - bottom - _TRACK_GAP * (n - 1)) / n
+        fig_w_mm, fig_h_mm = (v * 25.4 for v in self.fig.get_size_inches())
+        left, right = _MARGIN_LEFT_MM / fig_w_mm, 1 - _MARGIN_RIGHT_MM / fig_w_mm
+        top = 1 - _MARGIN_TOP_MM / fig_h_mm
+        bottom = top - TIMELINE_TRACKS_SPAN_MM / fig_h_mm
+        gap = _TRACK_GAP_MM / fig_h_mm
+        height = (top - bottom - gap * (n - 1)) / n
         # Built top-down so axes[0] is the top track, matching the order tracks are passed in.
-        return [self.fig.add_axes([left, top - (i + 1) * height - i * _TRACK_GAP,
+        return [self.fig.add_axes([left, top - (i + 1) * height - i * gap,
                                    right - left, height])
                 for i in range(n)]
 
@@ -188,8 +207,8 @@ class HubTimelinePlot(MultiPanelPlot):
             # rules gone they would leave bare unlabelled marks on the spine. The locator still
             # runs first, so the top tick is a round number chosen by MaxNLocator rather than the
             # raw data maximum.
-            # Only the top value: the zero baseline is obvious for counts, and with every track's
-            # tick on the right a "0" would stack on the next track's top value.
+            # Only the top value: the zero baseline is obvious for counts, and a "0" would stack
+            # on the next track's top value.
             ax.set_yticks(visible[-1:])
             ax.tick_params(axis="y", length=YTICK_LENGTH_PT)
             ax.yaxis.set_major_formatter(mticker.FuncFormatter(_compact_count))
@@ -235,7 +254,7 @@ class HubTimelinePlot(MultiPanelPlot):
                        linewidth=0, zorder=0)
             ax.text(xlim[0] + (edge - xlim[0]) / 2, 0.5, "no data retained",
                     transform=ax.get_xaxis_transform(), ha="center", va="center",
-                    fontsize=stylia.FONTSIZE_SMALL, color=REFERENCE_LINE, zorder=1)
+                    fontsize=stylia.FONTSIZE, color=REFERENCE_LINE, zorder=1)   # Figure 1: all text 6 pt
 
         ax.set_xlim(*xlim)
         ax.set_ylim(0, None)

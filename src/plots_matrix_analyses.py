@@ -1,4 +1,4 @@
-"""Figures for the score-matrix analyses (steps 07 and 09).
+"""Figures for the score-matrix analyses (steps 07 and 07).
 
 Three panels, all downstream of the named full-library score matrix built by step 07:
 
@@ -81,7 +81,7 @@ def pathogen_jaccard_figure(boxes, summary, *, cutoff, matrix_label, name, outpu
     ax.set_xlabel(sentence_case(f"top-{cutoff} Jaccard overlap  —  {matrix_label}"))
     ax.legend(handles=[Patch(facecolor=c_same, label="same pathogen"),
                        Patch(facecolor=c_diff, label="different pathogen")],
-              loc="lower right", fontsize=6, frameon=True, facecolor="white", framealpha=0.85)
+              loc="lower right", frameon=True, facecolor="white", framealpha=0.85)
     fig.tight_layout()
     return save_diagnostic_figure(fig, name, output_dir)
 
@@ -155,13 +155,13 @@ def group_jaccard_figure(boxes, summary, *, cutoff, matrix_label, name, output_d
     ax.set_xlabel(sentence_case(f"top-{cutoff} Jaccard overlap  —  {matrix_label}"))
     ax.legend(handles=[Patch(facecolor=hue(CLASS_BOX_HUES[k]), label=CLASS_BOX_LABELS[k])
                        for k in CLASS_BOX_OFFSETS],
-              loc="lower right", fontsize=6, frameon=True, facecolor="white", framealpha=0.85)
+              loc="lower right", frameon=True, facecolor="white", framealpha=0.85)
     fig.tight_layout()
     return save_diagnostic_figure(fig, name, output_dir)
 
 
 # --------------------------------------------------------------------------- #
-# Step 07 — mean percentile rank distribution (merged in from the former step 09, 2026-08-06)                                  #
+# Step 07 — mean percentile rank distribution (merged in from a former standalone script, 2026-08-06)                                  #
 # --------------------------------------------------------------------------- #
 #: Histogram bins over the mean-rank range. 1.35M values into 120 bins leaves ~11k per bin on
 #: average — fine enough to show the tails without turning the outline into noise.

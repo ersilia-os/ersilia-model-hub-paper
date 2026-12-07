@@ -1,4 +1,4 @@
-"""Step 17 — endpoints atlas: lay the weighted tiles out on a grid from how strongly they agree.
+"""Step 20 — endpoints atlas: lay the weighted tiles out on a grid from how strongly they agree.
 
 Each endpoint column (a Model Hub output) with a tier in ``config/atlas_tiers.csv`` is a candidate tile.
 Columns that agree across the reference library are clustered into one tile (``src/atlas_tiles.py``:
@@ -16,11 +16,11 @@ affinity to another tile is the mean over the pairs of their columns.
 **Layout.** Territories are laid out on a square grid in which a tile holds about as many cells as its
 weight (the grid is filled exactly, with no sea), so a country's or province's area is its summed weight; tile
 positions come from classical MDS of ``1 - affinity`` and a top-down capacity-constrained assignment
-(``eval_atlas_layout.territory_layout``). This grid is a scaffold: step 19 draws each tile as an
+(``eval_atlas_layout.territory_layout``). This grid is a scaffold: step 22 draws each tile as an
 area-weighted Voronoi region around its cells, so tiles are not squares and their areas are exactly
 proportional to their weights. Chemical space is one more country of ``ATLAS_CHEM_AREA_CELLS`` pseudo-tiles
 (``chem:<model>:area<i>``) that only reserve its area, anchored in the middle, one province per reference
-space; step 19 divides each province into the lattice of its self-organizing map of step 18.
+space; step 22 divides each province into the lattice of its self-organizing map of step 21.
 
 Countries and provinces come from the curated ``config/atlas_categories.csv``; Human targets, antivirals,
 ToxCast, ChEMBL targets and most substructure flags are excluded there (user decisions 2026-12-01).
@@ -29,14 +29,14 @@ involved.
 
 Models: none run here; inputs are precomputed pair statistics between Model Hub endpoints.
 
-    python 17_molecule_atlas_map.py
+    python 20_endpoint_atlas_layout.py
 
-Outputs (output/17_molecule_atlas_maps/)
-    17_endpoint_categories.csv   endpoint, model_id, kind, country, province, source (all endpoints)
-    17_tiles.csv                 tile, n_columns, country, province, weight, cells, mixed
-    17_tile_members.csv          endpoint, tile, tier, weight, own country and province
-    17_atlas_layout.csv          tile, country, province, row, col (one row per cell, incl. Chemical space)
-    17_layout_diagnostics.csv    neighbour affinity against the all-pairs baseline, contiguity
+Outputs (output/20_endpoint_atlas_layout/)
+    20_endpoint_categories.csv   endpoint, model_id, kind, country, province, source (all endpoints)
+    20_tiles.csv                 tile, n_columns, country, province, weight, cells, mixed
+    20_tile_members.csv          endpoint, tile, tier, weight, own country and province
+    20_atlas_layout.csv          tile, country, province, row, col (one row per cell, incl. Chemical space)
+    20_layout_diagnostics.csv    neighbour affinity against the all-pairs baseline, contiguity
     png/, pdf/, figure_cells.json   category map and key (src/plots_atlas.py)
 """
 
@@ -77,9 +77,9 @@ from eval_atlas_layout import (  # noqa: E402
 from plots_atlas import save_atlas_figures  # noqa: E402
 
 config_dir = os.path.join(root, "..", "config")
-data_dir = os.path.join(root, "..", "data", "raw")
-output_dir = os.path.join(root, "..", "output", "17_molecule_atlas_maps")
-os.makedirs(data_dir, exist_ok=True)
+pairs_dir = os.path.join(root, "..", "output", "19_endpoint_pairs")
+output_dir = os.path.join(root, "..", "output", "20_endpoint_atlas_layout")
+os.makedirs(pairs_dir, exist_ok=True)
 os.makedirs(output_dir, exist_ok=True)
 
 TAIL_K = 10_000  # the primary affinity (sign-off 2026-11-30)
@@ -145,10 +145,10 @@ def atlas_layout(tiles, tile_aff):
 
 
 def main():
-    aff, info = load_tail_affinity(os.path.join(data_dir, ATLAS_CORRELATIONS_FILE), TAIL_K)
+    aff, info = load_tail_affinity(os.path.join(pairs_dir, ATLAS_CORRELATIONS_FILE), TAIL_K)
     mapping = pd.read_csv(os.path.join(config_dir, ATLAS_CATEGORIES_FILE))
     cats = assign_categories(info, mapping)
-    info.join(cats).to_csv(os.path.join(output_dir, "17_endpoint_categories.csv"))
+    info.join(cats).to_csv(os.path.join(output_dir, "20_endpoint_categories.csv"))
     tiers = pd.read_csv(os.path.join(config_dir, ATLAS_TIERS_FILE))
     print(
         f"{len(info)} endpoints in the matrix; {len(tiers)} tiered columns "
@@ -160,8 +160,8 @@ def main():
     )
     layout, grid, cells = atlas_layout(tiles, tile_aff)
     tiles["cells"] = cells
-    tiles.round(4).to_csv(os.path.join(output_dir, "17_tiles.csv"), index=False)
-    members.round(4).to_csv(os.path.join(output_dir, "17_tile_members.csv"), index=False)
+    tiles.round(4).to_csv(os.path.join(output_dir, "20_tiles.csv"), index=False)
+    members.round(4).to_csv(os.path.join(output_dir, "20_tile_members.csv"), index=False)
     mixed = tiles[tiles["mixed"]]
     print(
         f"{len(members)} columns -> {len(tiles)} tiles, weight {tiles['weight'].sum():.1f}, "
@@ -172,7 +172,7 @@ def main():
         print("  ", t, mixed.set_index("tile").loc[t, ["country", "province"]].tolist(), "<-", sorted(set(zip(g["country"], g["province"]))))
     print(tiles.groupby(["country", "province"]).agg(tiles=("tile", "size"), cells=("cells", "sum")).to_string())
 
-    layout.to_csv(os.path.join(output_dir, "17_atlas_layout.csv"), index=False)
+    layout.to_csv(os.path.join(output_dir, "20_atlas_layout.csv"), index=False)
     print(f"atlas layout: grid {grid}x{grid}, {len(layout)} cells used of {grid * grid}")
 
     real = ~layout["tile"].str.startswith("chem:")
@@ -182,7 +182,7 @@ def main():
             layout[["row", "col"]].to_numpy(), layout["country"], layout["province"]
         ),
     }
-    pd.DataFrame([diag]).to_csv(os.path.join(output_dir, "17_layout_diagnostics.csv"), index=False)
+    pd.DataFrame([diag]).to_csv(os.path.join(output_dir, "20_layout_diagnostics.csv"), index=False)
     print(
         f"neighbouring tiles: mean affinity {diag['neighbours']:.3f} over {diag['n_pairs']} pairs "
         f"(all pairs: {diag['baseline']:.3f}); contiguity country {diag['contig_country']:.3f}, "

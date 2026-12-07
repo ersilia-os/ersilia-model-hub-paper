@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 #
-# xx_endpoint_pairs.sh
+# 19_endpoint_pairs.sh
 #
-# Run xx_endpoint_pairs.py as a SLURM job array on the IRB cluster. Jobs go to spot_cpu ONLY on
+# Run 19_endpoint_pairs.py as a SLURM job array on the IRB cluster. Jobs go to spot_cpu ONLY on
 # the nodes irbccn16, irbccn41 and irbccn42, as in ersilia-model-hub-maintained-inputs.
 #
 # The folder holding this scripts/ directory must also hold data/processed/isaura_endpoint_cache/
-# (from xx_endpoint_cache.py) and a Python environment in env/ (numpy, pandas, scipy,
+# (from 18_endpoint_cache.py) and a Python environment in env/ (numpy, pandas, scipy,
 # scikit-learn), or set PY to another interpreter.
 #
 # Usage (on a login node)
-#   bash scripts/xx_endpoint_pairs.sh          plan the missing pairs and submit one task per batch
-#   bash scripts/xx_endpoint_pairs.sh merge    submit the job that joins all CSVs into one .csv.gz
+#   bash scripts/19_endpoint_pairs.sh          plan the missing pairs and submit one task per batch
+#   bash scripts/19_endpoint_pairs.sh merge    submit the job that joins all CSVs into one .csv.gz
 #                                              (AFTER=<job id> to start it when that job succeeds)
 #
-# Each task writes one CSV in output/xx_endpoint_pairs/. Running the script again after failed
+# Each task writes one CSV in output/19_endpoint_pairs/. Running the script again after failed
 # tasks submits only the pairs that are in no CSV yet.
 #
 # Settings (environment variables): ARRAY (batches to submit, e.g. ARRAY=0 for a test; default
@@ -32,16 +32,16 @@ PY="${PY:-$BASE/env/bin/python}"
 CPUS="${CPUS:-4}"
 MEM="${MEM:-24G}"
 LOGDIR="$BASE/logs/pairs"
-SCRIPT="$BASE/scripts/xx_endpoint_pairs.py"
+SCRIPT="$BASE/scripts/19_endpoint_pairs.py"
 mkdir -p "$LOGDIR"
 
-OUTDIR="$BASE/output/xx_endpoint_pairs"
+OUTDIR="$BASE/output/19_endpoint_pairs"
 
 if [ "${1:-}" = "merge" ]; then
     sbatch --job-name="${JOB}_merge" --chdir="$BASE" --partition="$PARTITION" \
         --nodelist="$NODES" --requeue --nodes=1 --ntasks=1 --cpus-per-task=4 --mem=16G \
         --time=04:00:00 --output="$LOGDIR/%x_%j.out" ${AFTER:+--dependency=afterok:$AFTER} \
-        --wrap="bash $BASE/scripts/xx_endpoint_pairs.sh merge-run"
+        --wrap="bash $BASE/scripts/19_endpoint_pairs.sh merge-run"
     exit 0
 fi
 
@@ -64,6 +64,8 @@ if [ "${1:-}" = "merge-run" ]; then
     [ "$rows" -eq "$total" ] || { echo "ERROR: $rows rows, $total pairs expected" >&2; exit 1; }
     mv "$out.partial" "$out"
     echo "${#files[@]} CSVs, $rows pairs -> $OUTDIR/$out ($(du -h "$out" | cut -f1))"
+    # The columns step 20 reads, next to the full matrix (both go to this repo's eosvc).
+    "$PY" "$SCRIPT" slim --output-dir "$OUTDIR"
     exit 0
 fi
 

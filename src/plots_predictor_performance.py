@@ -1,4 +1,4 @@
-"""Step 14 figures — how well each property column predicts pathogen activity.
+"""Step 11 figures — how well each property column predicts pathogen activity.
 
 Reads ONLY the long per-pair CSV written by :mod:`eval_predictor_performance`. One figure per
 predictor family (:data:`default.PREDICTOR_FAMILIES`): a box per predictor over its distribution of
@@ -55,7 +55,7 @@ class PredictorPerformancePlot(BasePlot):
 
     def __init__(self, family, perf, ax=None, cells=None, seed=RANDOM_SEED):
         super().__init__(ax=ax, cells=cells or FAMILY_CELLS.get(family, DEFAULT_CELLS))
-        self.name = f"14_performance_{family}"
+        self.name = f"11_performance_{family}"
 
         block = perf[perf["family"] == family]
         if not len(block):
@@ -103,7 +103,7 @@ class CuratedPredictorPlot(BasePlot):
     def __init__(self, curated, ax=None, cells=(3, 4), family_hues=CURATED_FAMILY_HUES,
                  seed=RANDOM_SEED):
         super().__init__(ax=ax, cells=cells)
-        self.name = "14_performance_curated_predictors"
+        self.name = "11_performance_curated_predictors"
         rng = np.random.default_rng(seed)  # jitter is stochastic; seeded so the figure is stable
 
         if not len(curated):
@@ -139,7 +139,7 @@ class CuratedPredictorPlot(BasePlot):
 def save_curated_predictor_figure(output_dir, curated=None):
     """The curated 12-predictor figure, merged into ``figure_cells.json``."""
     if curated is None:
-        curated = pd.read_csv(os.path.join(output_dir, "14_curated_predictor_performance.csv"))
+        curated = pd.read_csv(os.path.join(output_dir, "11_curated_predictor_performance.csv"))
     plot = CuratedPredictorPlot(curated)
     new = {}
     if plot.is_available:
@@ -147,14 +147,14 @@ def save_curated_predictor_figure(output_dir, curated=None):
         new[plot.name] = list(plot.cells)
         print(f"  figure: {plot.name}")
     else:
-        print("  [skip figure] 14_performance_curated_predictors: no rows")
+        print("  [skip figure] 11_performance_curated_predictors: no rows")
     return merge_figure_cells(output_dir, new)
 
 
 def save_predictor_performance_figures(output_dir, perf=None, families=PREDICTOR_FAMILIES):
     """Build one figure per predictor family and merge their footprints into ``figure_cells.json``."""
     if perf is None:
-        perf = pd.read_csv(os.path.join(output_dir, "14_predictor_performance.csv"))
+        perf = pd.read_csv(os.path.join(output_dir, "11_predictor_performance.csv"))
 
     new = {}
     for family in families:
@@ -164,5 +164,5 @@ def save_predictor_performance_figures(output_dir, perf=None, families=PREDICTOR
             new[plot.name] = list(plot.cells)
             print(f"  figure: {plot.name}")
         else:
-            print(f"  [skip figure] 14_performance_{family}: no rows")
+            print(f"  [skip figure] 11_performance_{family}: no rows")
     return merge_figure_cells(output_dir, new)

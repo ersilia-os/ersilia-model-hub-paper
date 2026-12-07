@@ -106,7 +106,7 @@ layers back every panel so all figures read as one system:
   `hbar` (+ `inside_labels=True` / `place_inside_labels`, names on the bars and no y axis, for panels
   too narrow to afford a tick-label gutter), `stacked_hbar`, `grouped_hbar` (bars);
   `box_with_jitter` (distribution boxes);
-  `roc_panel` (one ROC cell); `pie_scatter` (points drawn as two-slice pies); `heatmap` +
+  `roc_panel` (one ROC cell); `heatmap` +
   `diverging_cmap`; `ref_line`; `swatch_legend` /
   `marker_legend`; `abbrev` / `abbrev_ticks` (genus abbreviation, e.g. `M. tuberculosis`).
 
@@ -161,76 +161,84 @@ Script-specific footprints and page arrangements. Footprints are also written to
 
 ### 01_ersilia_metadata.py (`save_metadata_figures`, `src/plots_metadata.py`)
 
-#### Figure 1 layout
+#### Figure 1 panels
 
-Step 01 renders every Figure 1 panel except the timeline (step 01b) and the hand-drawn schematic.
-`tools/assemble_figure1.py` lays them out as a preview with panel letters
-(`output/figure1/figure1_preview.png`); the publication figure is assembled in Illustrator from the
-vector PDFs. The page is 180 mm wide, in two 90 mm columns:
+Step 01 renders every Figure 1 panel except the timeline (step 02) and the hand-drawn schematic (a).
+Each panel is its own PNG + PDF; the figure is assembled in Illustrator from the vector PDFs, with
+the panel letters added there.
 
 | Figure 1 | panel | saved page (mm) |
 |---|---|---|
-| a | schematic, drawn by hand (an empty box in the preview) | as wide as f draws × 81 |
-| b | `task_subtask_waffle` (16 × 16 squares, legend in 2 columns) | 43.0 × 50.5 |
-| c | `output_by_subtask` (over d) | 42.25 wide; c + d 50.1 tall |
-| d | `source_type_by_subtask` (only d carries "Number of models") | 42.25 wide |
-| e | `biomedical_area_donut`, `publication_type_donut`, `license_class_donut`, `docker_architecture` | 19 mm rings |
-| f | `runtime_100`, `image_size`, `output_dimension` (metric names as titles above the plots) | ~82 × 30 |
-| g | `hub_timeline` (step 01b) | ~88 × 30 |
+| a | schematic, drawn by hand | — |
+| b | `task_subtask_waffle` (18 × 14 squares, legend in 2 columns) | 48.3 × 47.8 |
+| c | `output_by_subtask` (over d) | 42.25 × 25.8 |
+| d | `source_type_by_subtask` (only d carries "Number of models"; x axis 0–200) | 42.25 × 24.9 |
+| e | `donut_biomedical_area`, `donut_antimicrobial_disease`, `donut_license_class`, `donut_docker_architecture` | 19 mm rings |
+| f | `runtime_100`, `image_size`, `output_dimension` (metric names as x-axis titles) | 36.1 + 29.0 + 29.0 wide × 29.0 |
+| g | `hub_timeline` (step 02; 79 mm plot frame, `TIMELINE_FRAME_WIDTH_MM`) | 89.4 × 32.0 |
 
-All sizes are `FIG1_*` constants at the top of `src/plots_metadata.py` (and `TIMELINE_CELLS` in
-`src/plots_timeline.py`); the layout settings (`A_HEIGHT_MM`, gaps, offsets, letter position) are at
-the top of `tools/assemble_figure1.py`.
+All sizes are `FIG1_*` constants at the top of `src/plots_metadata.py` (and `TIMELINE_*` in
+`src/plots_timeline.py`).
 
-**Alignment** (applied by the layout script, which prints every line it uses): b, e and g share
-one left line (b's first column of squares, e's first ring, g's left axis line); c, d, e and g
-share one right axis line, set so that g's tick numbers end at the page edge. c's frame is level
-with the top of b's squares and d's x axis with the bottom of b's last row of squares. The axes of
-f and g share their top and bottom lines. a is exactly as wide as what f draws, and e sits on a's
-bottom edge. The letters b, e and g share one x position.
+**Shared frame sizes.** c, d and the three panels of f all have a 25 mm wide plot frame. g's four
+tracks span exactly the 20 mm height of f's frames (`TIMELINE_TRACKS_SPAN_MM` reads
+`FIG1_TECH_FRAME_MM`), so changing f's height moves g with it.
 
 **Fixed positions.** The waffle grid and the donut rings are placed with `add_axes`, so
 `tight_layout` cannot move them: the PNG and PDF agree, and every ring is `DONUT_RING_MM` at the
-same height whatever the legend length.
+same height whatever the legend length. c, d and f are saved with their frames at fixed places on
+pages of fixed size (their `save` methods switch stylia's tight-layout engine off first, or it moves
+the frame back), and raise if a label falls outside the page.
 
-**c and d are sized as one unit.** `_stack_cells` solves for two footprints whose saved pages sum to
-`FIG1_STACK_HEIGHT_MM` with bars of **equal thickness**, splitting the axes height by each panel's
-y span (not its bar count). It works backwards from measured constants (`_AXES_BAND_MM`,
-`_PAGE_PAD_MM`); re-measure them with `tools/probe_stack_geometry.py` if the fonts or axis labels
-change. Check sizes with `plotting_base.pdf_page_mm`, which reads the PDF's own `/MediaBox`.
+**c and d.** The same plot frame: 25.0 mm wide, its left edge 15.3 mm from the page's left edge
+(`FIG1_STACK_FRAME_WIDTH_MM`, `FIG1_STACK_FRAME_LEFT_MM`), so placed flush left their frames line up.
+Heights come from `_stack_cells`, which splits `FIG1_STACK_HEIGHT_MM` so the bars of both panels are
+equally thick (3.1 mm bars, 3.9 mm from bar to bar), splitting by each panel's y span (not its bar
+count). It works backwards from measured constants (`_AXES_BAND_MM`, `_PAGE_PAD_MM`); re-measure them
+with `tools/probe_stack_geometry.py` if the fonts or axis labels change.
 
-**f is sized as one row.** `_box_row_cells` splits `FIG1_TECH_ROW_WIDTH_MM` so every panel gets the
-same drawn axes width (the first panel is wider by exactly its task-label column). The script
-prints each panel's axes width against its title width; a title wider than the axes sets the crop
-width and breaks the row, which is why the runtime and image-size titles are shortened
-(`FIG1_TECH_LABELS`; the 100-molecule runtime batch belongs in the caption). Output dimension is
-decade-binned, area-proportional circles with each bin's range as a tilted tick label (1–9 …
-1k–10k); it is saved `FIG1_RANGE_TICKS_EXTRA_MM` taller so its axes match the other two.
+**f has fixed geometry** (`FIG1_TECH_*` in `src/plots_metadata.py`, 2026-12-05). Every panel has
+the same 25 × 20 mm plot frame (as wide as c and d) at the same place on its page; the first
+panel's page is wider by its task-name column. Task names are shortened to Ann., Rep., Sampl. and
+the metric names sit under the axes at one fixed depth, so they line up across the row. The runtime
+and image-size names are shortened (`FIG1_TECH_LABELS`; the 100-molecule runtime batch belongs in
+the caption). Output dimension is decade-binned, area-proportional circles, with horizontal ticks on
+the decade edges (1, 10, 100, 1k, 10k), each circle between the edges of its bin. The step raises if
+a label falls outside its page.
 
-**Biomedical area** covers the 95 Activity prediction models only, in three groups (Antibacterial,
-ADMET, Other; `BIOAREA_GROUP` in `src/default.py`). A model whose areas fall in more than one group
-is counted once, by `BIOAREA_GROUP_PRIORITY`, so the legend adds up to the number in the centre; the
-script prints the models resolved this way. The other three donuts cover all 244 models.
+**Biomedical area** covers the 95 Activity prediction models only, in four groups (Antimicrobial,
+ADMET, Antiviral, Other; `BIOAREA_GROUP` in `src/default.py`; kept over PR #8's three groups, and
+Antifungal folded into Other, 2026-12-05). A model whose areas fall in two groups is counted in both,
+so the segments can sum to more than the number of distinct models in the centre (100 vs 95 on the
+2026-11-30 snapshot); the script prints the models counted twice. **Antimicrobial diseases** (which
+replaced the Publication Type donut on 2026-12-05) splits the 53 Antimicrobial models into the top
+three diseases plus Other, counted the same way (70 vs 53). Licence and architecture cover all 244
+models.
+
+**Not in Figure 1:** the pathogen circles (`pathogen_circles`, a Figure 2 panel at `cells=(2.5, 2.5)`)
+are drawn by step 04 since 2026-12-05.
 
 **Colours** (`src/plotting_colors.py`). Red, amber and lime mean the three Tasks (b, c, d, f). The
 other panels avoid them:
-- Biomedical area donut: three orange tones, darkest for Antibacterial.
-- Publication type donut: three shades of blue (cobalt), darkest for peer reviewed.
+- Biomedical area donut: four orange tones, darkest for Antimicrobial, palest for Other.
+- Antimicrobial disease donut: four shades of blue (cobalt), darkest for the largest disease, palest for Other.
 - Licence donut: greys, darker for more open terms, lightest for Not recorded.
-- Architecture donut: muted purple, darker for AMD + ARM.
+- Architecture donut: muted purple, darker for AMD64 + ARM64.
 - Timeline: four blues, light to dark from the top track (Models, People, Commits, Issues).
 
-**Panel letters** in the preview are Arial, 8 pt, bold (drawn as Arial Regular with an outline when
-Arial Bold is not installed).
+**Text size.** Every text in the Figure 1 panels is Arial 6 pt: tick labels, axis titles, legends
+and the totals in the donut holes (2026-12-05). Legends in **every** figure use stylia's print default
+(6 pt, also for legend titles, set in `src/plotting_base.py`); no legend sets its own size. Plain
+`ax.text` defaults to 5 pt, so Figure 1 passes `FIG1_FONTSIZE` (`src/plots_metadata.py`) for it.
 
-### 15b_ecoli_endpoint_map.py (Figure 3)
+### 12_ecoli_endpoint_map.py (Figure 3)
 
-**E. coli endpoint map** (`ecoli_endpoint_map`): one panel saved at 45.0 × 45.0 mm (declared
-1.5 × 1.5 cells). Its legends and colour bar are inside the map, in 5 pt.
+**E. coli endpoint map** (`12_ecoli_endpoint_map`): one panel saved at 45.0 × 45.0 mm (declared
+1.5 × 1.5 cells). Its legends and colour bar are inside the map (models top left, colour bar top right, size key bottom left), at the stylia legend size (6 pt; 5 pt before 2026-12-05). The model labels on the map stay at 5 pt.
 
-### 01b_community_stats.py (`save_timeline_figure`, `src/plots_timeline.py`)
+### 02_community_stats.py (`save_timeline_figure`, `src/plots_timeline.py`)
 
-**One** panel, `hub_timeline` (Figure 1 g), saved at about **88 × 30 mm**, containing four stacked
+**One** panel, `hub_timeline` (Figure 1 g), saved at **89.4 × 32.0 mm** (plot frame 79 mm wide), containing four stacked
 tracks on a single shared year axis. The only figure in the repo that is deliberately not one
 chart per file — see the shared-axis note above, which prescribes exactly this.
 
@@ -242,25 +250,24 @@ chart per file — see the shared-axis note above, which prescribes exactly this
 | Issues | per month | dark blue | aggregated in-script from `org_participation.csv` |
 
 Only the Models track is read; the other three are aggregated by the script itself from
-`data/raw/github_stats/`, scoped to the **247** repos that are the Model Hub (`repo_set.csv`) and
-with `default.GITHUB_BOT_ACCOUNTS` excluded. This step is the merge of the former 08 and 09,
-reduced to what the timeline needs — the eight community panels and `src/plots_community.py` went
-on 2026-08-04.
+`data/raw/github_stats/`, scoped to the **276** repos that are the Model Hub (`repo_set.csv`: 7 core
++ 269 model repositories on the 2026-12-05 snapshot) and with `default.GITHUB_BOT_ACCOUNTS` excluded.
+This step merged two former scripts (community aggregation and the timeline figure), reduced to what
+the timeline needs — the eight community panels and `src/plots_community.py` went on 2026-08-04.
 
 **Stocks and flows share the figure, and the caption must say so.** Models and People are
 cumulative — the height *is* the size of the hub. Commits and issues are per-month counts — the
 height is a rate. **Vertical comparison across tracks is meaningless**; horizontal comparison is
 the entire point of the shared axis.
 
-**"People" is distinct COMMIT authors (107).** The issue/PR-author series (335) was dropped from
-this figure; it survives in `01b_timeline_series.csv` and `01b_snapshot.txt`. A caption saying
+**"People" is distinct COMMIT authors (109).** The issue/PR-author series (344) was dropped from
+this figure; it survives in `02_timeline_series.csv` and `02_snapshot.txt`. A caption saying
 "people" here is claiming people who wrote code, which is about a third of the people who took
 part — worth being precise about.
 
-**Alignment is the reason this is one file.** All four axes come out at the same figure-fraction
-left and right edge, on one `xlim`. Four separately saved panels cannot achieve that:
-`bbox_inches="tight"` sizes each file's tick-label column to its own content, which is what puts
-the two subtask stacks 0.25 mm out of register.
+**Alignment is the reason this is one file.** All four axes come out at the same left and right
+edge, on one `xlim`. Four separately saved panels would each be cropped to their own tick labels
+and drift out of register.
 
 **No workflow-runs track.** GitHub deletes workflow-run records after ~13-14 months, so that
 series only starts 2025-06; on a six-year shared axis it is empty for three quarters of its width.
@@ -271,22 +278,27 @@ empty stretch of track is not the same as a stretch of no activity.
 
 #### Everything is sized around a 4.5 mm track
 
-The tracks span the same height as the axes of f (`TIMELINE_CELLS`), which leaves a **measured
-4.5 mm** of drawing height each. The consequences:
+From the top of the first track's frame to the bottom of the last one's, the tracks span exactly the
+height of f's plot frames (`TIMELINE_TRACKS_SPAN_MM` = `FIG1_TECH_FRAME_MM[1]`, 20 mm; 2026-12-05),
+with fixed 0.65 mm gaps between tracks (`_TRACK_GAP_MM`), which leaves a **measured 4.5 mm** of
+drawing height each. The consequences:
 
 - **Axes are placed by hand with `add_axes`, not as subplots.** `stylia.save_figure` calls
   `plt.tight_layout()` unconditionally, and tight_layout separates gridspec rows by `h_pad` and
   recomputes from the gridspec every time, so `subplots_adjust(hspace=...)` is silently discarded.
   Axes made with `add_axes` have no subplotspec and tight_layout leaves them alone, which is the
-  only way to set the inter-track gap (`_TRACK_GAP`) exactly.
-- **One y tick per track, the top value, on the right.** `MaxNLocator(3)` runs only to choose a
+  only way to set the inter-track gap (`_TRACK_GAP_MM`) exactly.
+- **One y tick per track, the top value, on the left.** `MaxNLocator(3)` runs only to choose a
   round top value (200 rather than 244); `_thin_y_labels` keeps that one tick, with thousands as
   "k" (3k). **Only ticks inside the view can be kept** — `MaxNLocator` routinely places one above
-  the data. The zero baseline is obvious for counts, and with every tick on the right a "0" would
+  the data. The zero baseline is obvious for counts, and a "0" would
   stack on the next track's top value. Tick marks are short (`YTICK_LENGTH_PT`).
-- **Horizontal track names on the left**, placed by `_place_track_names` 0.8 mm left of each
-  track (`fig.align_ylabels` does nothing for `add_axes` axes). Rotated, "Commits" is longer than a
-  4.5 mm track and the four names run into each other.
+- **Track names inside the frames**, placed by `_place_track_names` 0.8 mm right of each
+  track's left spine, centred vertically, on a white box that hides the year gridlines. All four
+  series start near zero, so the left end of each track is empty. A name outside the frame needs a
+  ~20 mm column; rotated, "Commits" is longer than a 4.5 mm track.
+- **"Year" under the bottom track**, at a fixed 5.0 mm below its frame (`_XLABEL_DEPTH_MM`); the
+  step raises if it would overlap the year numbers.
 - **Within-track breakdowns are summed away.** A 2-3 segment stack inside 4.5 mm is unreadable;
   the Models track's task split survives only in its CSV.
 
@@ -295,10 +307,6 @@ track is located against another; horizontal rules in a track this short read as
 
 **X ticks on the bottom track only** — marks as well as labels — so an upper track's tick marks do
 not hang into the track below.
-
-**Tune the height against the CROP, not the nominal `cells`.** The outermost labels sit outside the
-axes rectangle, so the saved page is larger than the footprint; the layout script warns when g's
-tracks and f's axes stop matching.
 
 **This height is near the tight-layout floor.** `save_timeline_figure` catches "cannot make Axes
 height small enough to accommodate all Axes decorations" and reports it as one plain line — a
@@ -315,7 +323,7 @@ gave steps too close to tell apart. `TIMELINE_FILL_ALPHA = 1.0`: the fills are f
 therefore unavailable in this module; labelling goes through `stylia.label(ax, ...)` directly, as
 in the five `plots_chembl_curation.py` subclasses.
 
-### 02_chembl_data_curation.py (`save_curation_figures`, `src/plots_chembl_curation.py`)
+### x01_chembl_data_curation.py (`save_curation_figures`, `src/plots_chembl_curation.py`)
 
 - **Row 1** — `curation_discard` + `chemspace_attrition` at **2×2 cells (60 mm)** each, per-panel
   legends omitted; `curation_outcome_legend` (a standalone 60 mm swatch key for the shared
@@ -328,7 +336,7 @@ in the five `plots_chembl_curation.py` subclasses.
   (off-grid, footprint `[1.5, 1.5]`)** and both drawn in **crimson** (donut covered slice and funnel
   bars encode the same "kept" quantity), intended to be overlapped by hand into one slot.
 - Remaining panels (`wholecell_sizes`, `binarisation_active_ratio`, `activity_ratio_flow`,
-  `activity_ratio_per_pathogen`, `cutoff_sensitivity`, `pool_partition`, `merge_auroc`,
+  `activity_ratio_per_pathogen`, `cutoff_sensitivity`, `merge_auroc`,
   `lowdata_auroc`) keep their default footprints, unassigned to a row yet.
 
 ### 03_chembl_models_performance.py (`save_performance_figures`, `src/plots_chembl_performance.py`)
@@ -341,7 +349,7 @@ Two panels per pathogen (15 pathogens, **196 models**), written to
 `output/03_chembl_models_performance/individual_plots/{png,pdf}/` with their own
 `figure_cells.json`. These 30 panels are **intermediate results, not paper figures** — they exist to
 inspect every model, and the condensed cross-pathogen figures live at the top level of the output
-dir. Note the grids show all of step 09, which includes 3 models step 10 discarded for AUROC < 0.7 —
+dir. Note the grids show all of step 11, which includes 3 models step 12 discarded for AUROC < 0.7 —
 they are drawn unmarked, so any caption claiming "the 193 hub models" would be wrong; the `retained`
 column of the summary CSVs is the source of truth. See `scripts/README.md`.
 
@@ -349,7 +357,7 @@ column of the summary CSVs is the source of truth. See `scripts/README.md`.
 with the active fraction on the y axis (0–1, linear) where a reader can actually resolve it and size
 demoted to **dot area**. A dashed silver line marks the 0.5 balance point. Tick labels are
 genus-abbreviated, single-line and upright; columns are ordered by dataset count descending.
-Data: `dataset_sizes.csv`, derived from `10_reports/10_reports.csv` (the 193 step-10 keeps).
+Data: `dataset_sizes.csv`, derived from `10_reports/10_reports.csv` (the 193 step-12 keeps).
 
 A superseded sibling, `pathogen_dataset_sizes` (3,6), swapped the two encodings — size on a log y axis
 with a per-dataset pie carrying the balance. It was dropped because a 2.5 mm two-slice pie cannot
@@ -419,14 +427,13 @@ needed in each call**: `distinct_colors` uses its second pass to get past the 9-
 lighten value would make pathogen 10 identical to pathogen 1. The two calls index hues identically, so
 a dot and its mean bar read as one category.
 
-*Size key (`plotting_utils.nested_size_legend`).* Nested circles sharing a bottom tangent, drawn as
-`Ellipse` patches with the point radius converted **separately per axis** so they stay round whatever
-the aspect or scale. It must be called last — it reads the live transform, so the axis limits have to
-be final. Label rows are **de-collided and reached with leaders**: nesting packs the ring tops within
-`2 × rmax` of each other, about 3.4 mm for this decade key, while four labels need ~8 mm of line
-height, so anchoring each label at its own ring's top guarantees overlap. Pass the block's caption via
-the `title` argument rather than adding your own text: only this function knows where the spread block
-ends, so a caller guessing an offset collides with the lowest label.
+*Size key (`plotting_utils.size_legend`, 2026-12-05).* Three dots (100, 10,000 and 100,000
+compounds) in one row, smallest on the left, each value centred below its dot, under the title
+"N. compounds", in the empty top-right corner (`LEGEND_X_RIGHT`, `LEGEND_Y_TOP`). The dots are scatter
+markers with the same `s` values as the data, so the key cannot drift from the marks. It measures its
+text at 600 dpi (the save resolution) and must be called last, once the axis limits are final. The same
+helper with `layout="column"` gives a stacked key. It replaced the nested key (`nested_size_legend`,
+still used by the abx enrichment panel).
 
 *Colour is redundant with the x axis* — one hue per pathogen via `plotting_colors.distinct_colors`,
 while the tick already names it. Deliberate: it makes a column scannable and lets a reader follow a
@@ -438,21 +445,6 @@ be readable at panel size, and the labelled axis is the real key. Do not use `di
 
 This panel surfaces what the pie version hides: the **largest datasets sit at near-zero active
 fraction** while the small ones are balanced or active-heavy.
-
-*Implementation (`plotting_utils.pie_scatter`).* Pies are matplotlib **marker paths**, not `Wedge`
-patches — that is what keeps every pie round and the same physical size on an axis with a log scale, a
-categorical x and no equal aspect, where a patch sized in data units would come out elliptical and
-varying. Matplotlib scales a custom marker path by a flat 0.5 instead of normalising it to its
-bounding box, so a 10 % wedge and a 90 % wedge share one radius (verified: `max|coord| == 0.5` at
-every fraction) — without that, slice size would leak into apparent circle size. The "inactive" slice
-is one full-circle scatter call for all points with the active wedges drawn over it, so N pies cost
-N+1 draw calls, not 2N.
-
-`s` takes a scalar for uniform pies **or an array to size each pie individually** — each wedge reads
-`s` from its own point, so slice and radius stay independent encodings. A **full pie is drawn as a
-plain `"o"` marker**, not a 360° wedge: the wedge path closes through the centre, so at `frac = 1` its
-two radii coincide at 12 o'clock and stroke a visible seam across an otherwise solid disc. That case
-is common wherever a matrix has a diagonal (`active_overlap_containment` in step 05).
 
 - **`{pathogen}_roc_curves`** — small multiples, one ROC per model, **6 columns** (full 180 mm
   width) × `ceil(n/6)` rows, footprint `(rows, 6)`. Each panel sets `set_aspect("equal")` on a
@@ -467,34 +459,73 @@ is common wherever a matrix has a diagonal (`active_overlap_containment` in step
   `ACTIVE_INACTIVE_COLORS` (crimson / silver); legend sits **above** the axes because every row of
   the plot area is occupied by boxes.
 
-### 10_reference_library_projection.py (`src/plots_projection.py`)
+### 13_reference_library_projection.py (`src/plots_projection.py`)
 
-Two `GridPlot` families in one output dir, both on the **same** silver full-library density
-background (`10_{method}_background.csv`, a 60×60 grid normed to its own 99th percentile) so they can
-be read side by side. Both overlay a **top-N rank cutoff**, never a continuous score, so neither
-needs a colour scale — only a marker key.
+**One format for all four methods (2026-12-06, user-directed).** `13_{pca,umap,tsne,tmap}_top1000_pathogens`
+are each an `AurocMatchedProjectionGridPlot`: a 2 × 8 grid laid out by hand (`fixed_page`, no tight
+crop) on a page exactly **183 mm** wide (183.0 × 54.5 mm PDF), including stylia's usual 2.54 mm white
+border on every side. Panels are square, 20.5 mm, with 2 mm gaps. Each panel is one organism in step 10's AUROC-matrix
+order, drawn on the silver full-library density (`13_{method}_background.csv`) with that organism's
+top 1000 compounds (step 10's own aggregate score) as a density-shaded scatter (cobalt → periwinkle →
+crimson, chosen 2026-12-06). No axes; axis range fixed at −1 to 1 for every method. Organism titles
+are centred, 6 pt. The 16th cell holds a **vertical** density key: a 16 mm bar centred on the cell's
+left edge, High at its top, Low at its bottom, and "Relative density" on two lines beside its middle
+(all 6 pt). The figure dpi is set to 254 so the 183 mm width is a whole number of pixels; at
+matplotlib's default 100 dpi it snaps to 182.88 mm. The same compounds appear in every method's
+figure; only the coordinates change.
 
-- **`10_{method}_top1000_pathogens`** (`save_projection_figures`) — **4×4 cells (120 mm)**, 15
-  pathogen panels over `GRID_COLS = 4` at ~30 mm each, one trailing empty cell. Overlay is a single
-  crimson layer; one `marker_legend` on the first axis.
-- **`10_umap_coadd_top1000_pathogens`** (`save_coadd_projection_figures`) — **3×3 cells (90 mm)**, 9
-  organism panels over `COADD_GRID_COLS = 3`, UMAP only (`COADD_PROJECTION_METHOD`). Up to **4 point
-  layers per panel**, one per `eos3dys` endpoint, as `shades("crimson", n, floor=0.5)`. Layers are
-  drawn **darkest+largest first, palest+smallest last** (`COADD_SIZE_RANGE = (6, 2)`, ascending
-  `zorder`): the endpoints are strongly correlated readouts of one organism, so equal-sized layers
-  would let the last one hide the rest, whereas this reads as a pale core in a darker halo.
-  **No `marker_legend`** — the endpoint names are printed inside the panel *in their own shade*, so
-  the annotation is the key. A shared legend is impossible here because the endpoint names differ
-  per panel. `COADD_SHADE_FLOOR` is **0.5**, above the generic `SHADE_LIGHTEN_FLOOR` of 0.4, because
-  the shade also colours text and thin letter strokes need more contrast than filled dots.
+The eos3dys (CoAdd) figure and the older 4 × 4 per-pathogen grids were removed 2026-12-06.
 
-Both entry points route through `merge_figure_cells`, so the manifest ends with **5** entries. This
-matters: with two families writing one `figure_cells.json`, a raw `json.dump` truncates it to
-whichever family saved last.
+### Paper figure panels, steps 09, 10, 13 and 14 (2026-12-02)
 
-Same-hue tints are correct here (variants of one organism) but wrong for set membership: an
-intersection layer needs a third, distinct *hue*, not a tint of either side's — see `shades()` in
-`src/plotting_colors.py` for why.
+Five panels sized for one page layout. Footprints are calibrated against the saved PDF page
+(`plotting_base.pdf_page_mm`), so some are slightly off-grid to absorb the ~1.1–1.7 mm crop pad.
+
+| panel | `cells` | saved page (mm) | notes |
+|---|---|---|---|
+| `09_auroc_top1000_pair_distribution` (+ `_key`) | (0.563, 3.135) | 84.2 × 19.1 | fixed 76.6 × 8.65 mm frame; KDE curves in full hue, light fill; no y axis; key in its own file |
+| `09_endpoint_specificity` | (1.44, 1.44) | 47.0 × 46.4 | fixed 33.35 mm square frame; very small dots per endpoint, consensus as larger dots; diagonal only, no 0.5 lines; short class names in the key |
+| `10_overlap_matrix_top1000_phylo` (+ `10_nonabx_…`) | (1.973, 2.98) | 97.3 × 64.9 | fixed 62 × 46.24 mm heatmap frame (colour bar 0.05 in from the grid) (grid only); non-square cells; counts at 5 pt, all other text 6 pt; x axis uses 3-letter organism codes; striped diagonal with a grey dashed outline; class bar in full hues |
+| `13_{pca,umap,tsne,tmap}_top1000_pathogens` | (1.817, 6.1) | 183.0 × 54.5 | fixed 183 mm page incl. stylia border; square 20.5 mm panels; 16th cell holds the vertical density key |
+| `14_abx_enrichment_bubbles` (+ `_key`) | (2.0, 3.1) start | 97.7 × 60.0 | 94 × 60 page plus step 10's pathogen-class colour band (no text); Penams after Penicillins; colour-bar ticks/outline at the frame's 0.5 pt; pathogens as rows, short class names (`BUBBLE_CLASS_LABELS`) along the bottom, colour bar on the right (ticks every 2.5); frame fixed at 61.48 × 31.6 mm (cells 2.46 × 2.11 mm, bubbles round); size from \|log2 OR\|, smallest bubble OR = 0; all text 6 pt |
+
+**The distribution strip** has a fixed 76.6 × 8.65 mm plot frame (2026-12-06, user-directed). Every
+millimetre of chrome would come out of the plot, so the density axis, top/side spines and grid are
+removed and tick/label padding is tightened. Its key is a separate file
+(`09_auroc_top1000_pair_distribution_key`) to place by hand.
+
+**The overlap matrix has a fixed 62 × 46.24 mm heatmap frame** (2026-12-06, user-directed; 38 mm tall at first, raised to 43.9 mm to keep the 62.4 mm page once the x labels were shortened, then to 46.24 mm for a page 2.5 mm taller, 64.9 mm, on 2026-12-07; 56 mm wide until 2026-12-07). The frame is
+the grid itself; the class band, mean row and colourbar sit outside it. The counts in the grid and
+the mean row are 5 pt, everything else 6 pt (`OverlapMatrixPlot.chrome_fontsize`). The AUROC matrix
+keeps its 5 pt chrome. A colour-only variant was compared and rejected (2026-12-02, user-directed:
+keep the numbers); `OverlapMatrixPlot(annotate=False)` still draws it. Since 2026-12-06 the x axis
+uses 3-letter organism codes (`ORGANISM_CODES`: Cam, Hpy, Ngo, Ent, Eco, Kpn, Aba, Pae, Sau, Spn, Efm,
+Mtb, Cal, Pfa, Sma; rows keep the names), and the blanked diagonal cells are grey stripes on white
+(`_hatch_diagonal`) inside the dashed outline. The AUROC matrix keeps full names and grey cells.
+
+**`frame_mm` works with axes dividers.** `_fix_frame` grows the divider's base box until the grid
+it carves out hits the target, so tracks and colourbars appended with `make_axes_locatable` stay
+outside the fixed frame.
+
+**Annotation tracks are vector rectangles.** `_MatrixPlotBase._track` draws one `Rectangle` per
+cell instead of an `imshow` raster: a 1 × n image is upscaled and smoothed by PDF viewers and
+Illustrator, so neighbouring class colours bled into each other. This applies to every matrix that
+uses the track (step 10 AUROC/overlap, step 14 heatmap). The overlap matrix also uses the full class
+hues rather than the 0.55/0.3 tints.
+
+**The UMAP key has no numbers.** Each panel's point density is min–max normalised on its own, so the
+key shows only Low/High ends.
+
+**Bubbles are sized symmetrically** (2026-12-06, user-directed; the triangle variant was removed the
+same day). `AbxEnrichmentBubblePlot` sizes by |log2(OR)| capped at `ABX_ENRICHMENT_LOG2OR_CAP`, the
+rule the triangles used, with the bubble DIAMETER growing as the square of |log2 OR| / cap (2026-12-07, on trial; was linear in area, which made the sizes look alike), so OR 4 and OR 1/4 draw the same size and depleted (blue) cells are readable;
+OR = 0 has no finite log and is the smallest bubble. The largest bubble is 1.3 of the cell pitch (user-directed, "more striking even if it
+overlaps"); bigger bubbles sit behind smaller ones where they overlap. `ABX_ENRICHMENT_OR_SIZE_CAP` (the raw-OR size cap) was removed with it. The key
+(`14_abx_enrichment_bubbles_key`) shows OR > 1 and OR < 1 rows at OR or 1/OR = 4, 32, 1024, the OR = 0
+bubble, and the significance fill.
+
+**The bubble size key follows the grid.** `AbxEnrichmentBubbleKeyPlot` now takes the main grid's
+live `max_area`, so its circles match the bubbles drawn at the current footprint.
 
 ## Gotchas
 
@@ -547,31 +578,29 @@ footprint — those are inspection figures, not paper panels.
 Both rows still clear a 183 mm page row. Re-measure them from the saved PDFs whenever a footprint
 moves — this table has gone stale twice already.
 
-#### The six landscape panels share one axes height (2026-08-05)
+#### The six landscape panels have fixed plot frames (2026-12-06)
 
-**Every one of the six is tuned so its AXES HEIGHT equals `euos_overlap`'s 25.81 mm.** They are laid
-out together, so what has to line up is the **plotting rectangle**, not the file. Achieved: 25.81
-(overlap), 25.88 (promiscuity), 25.85 (rank), 25.87 (submodel), 25.73 (consensus sum), 25.71 (events)
-— a **0.17 mm spread**, i.e. ±0.09 mm about the reference.
+**Every one of the six has a fixed plot frame** (`BasePlot.frame_mm`, set through `_framed` in
+`save_euopenscreen_figures`): `save` lays the decorations out once, switches the layout engine off and
+builds the page around a frame of exactly that size, and raises if the frame comes out different or
+any text falls off the page. They are laid out together, so what has to line up is the **plotting
+rectangle**, not the file. This replaced tuning each `cells` footprint until a tight crop landed the
+frame near the reference, which only got within ±0.09 mm (2026-08-05 to 2026-12-06).
 
-| panel | constant | cells | axes w × h (mm) | crop (mm) |
-|---|---|---|---|---|
-| `euos_overlap` *(reference)* | `WIDE_OVERLAP` | (1.2940, 1.4617) | 23.01 × 25.81 | 45.0 × 39.9 |
-| `hit_promiscuity` | `WIDE_PROMISCUITY` | (1.2723, 1.3298) | 26.74 × 25.88 | 41.1 × 39.4 |
-| `exclusive_hit_model_rank_percentile_dedup` | `WIDE_RANK` | (1.2961, 1.2869) | 26.74 × 25.85 | 39.9 × 40.3 |
-| `submodel_auroc_summary` | `WIDE_SUBMODEL` | (1.2547, 1.4413) | 22.93 × 25.87 | 44.4 × 38.9 |
-| `hit_exclusivity_events` | `WIDE_EVENTS` | (1.3626, 1.3293) | 24.05 × 25.71 | 41.1 × 42.2 |
-| `consensus_sum_by_hit_class_dedup` | `BOX_EVENTS` | (1.3205, 1.2116) | 24.00 × 25.73 | 38.0 × 44.3 |
+| panel | frame w × h (mm) | constant | page (mm) |
+|---|---|---|---|
+| `euos_overlap` *(reference height)* | 24.3 × 26.0 | `FRAME_OVERLAP` | 45.2 × 40.1 |
+| `submodel_auroc_summary` | 24.3 × 26.0 | `FRAME_OVERLAP` | 45.8 × 39.0 |
+| `hit_promiscuity` | 26.8 × 26.0 | `FRAME_PROMISCUITY` | 41.2 × 39.5 |
+| `exclusive_hit_model_rank_percentile_dedup` | 26.8 × 26.0 | `FRAME_PROMISCUITY` | 39.9 × 39.0 |
+| `hit_exclusivity_events` | 24.1 × 26.0 | `FRAME_EVENTS` | 41.2 × 42.5 |
+| `consensus_sum_by_hit_class_dedup` | 24.1 × 26.0 | `FRAME_EVENTS` | 38.1 × 44.5 |
 
-**The crops are deliberately unequal** — 38.0 to 45.0 mm wide, 38.9 to 44.3 mm tall — because each
-panel spends a different amount of itself on chrome (a second x axis, an AUROC header, 45° class
-labels). Equalising the crops would push the data rectangles *out* of register, which is the opposite
-of the point. Do not "fix" the crop spread.
-
-**Widths are matched in pairs, not globally**, since panels sit side by side and only heights have to
-agree: `euos_overlap` ↔ `submodel_auroc_summary` (23.01 / 22.93), `hit_promiscuity` ↔
-`exclusive_hit_model_rank_..._dedup` (26.74 / 26.74), `hit_exclusivity_events` ↔
-`consensus_sum_..._dedup` (24.05 / 24.00).
+**One height for all six** (`EUOS_FRAME_H_MM`), `euos_overlap`'s. **Widths are matched in pairs**
+(user rule 2026-12-06): `euos_overlap` ↔ `submodel_auroc_summary`, `hit_promiscuity` ↔ the model-rank
+panel, `hit_exclusivity_events` ↔ `consensus_sum_..._dedup`. The pages stay unequal because each
+panel spends a different amount on chrome (a second x axis, an AUROC column, 45° class labels). The
+`WIDE_*` / `BOX_EVENTS` footprints now only set the starting canvas.
 
 **`euos_overlap` is the reference because it is the constrained panel.** 40 × 30 mm was tried and only
 works for `hit_promiscuity`: `euos_overlap` spends its height on chrome twice over — *two* x axes, each
@@ -711,9 +740,8 @@ high (darkest, most interesting) end together. `headroom` extends the fit floor 
 `auroc_shades` anchors below chance: fitted exactly at the minimum, the smallest mark renders white
 and vanishes. A legibility margin, not a data threshold.
 
-**Step-05 pathogen colour comes from step 03, not from `SHARED_ORGANISM_COLORS`.** Both panels that
-break a total down BY pathogen — `active_overlap_containment` and `exclusive_hit_model_rank_*` (with
-its key) — take the hues `pathogen_activity_ratios` assigns, via
+**Step-05 pathogen colour comes from step 03, not from `SHARED_ORGANISM_COLORS`.** The panel that
+breaks a total down BY pathogen — `exclusive_hit_model_rank_*` (with its key) — takes the hues `pathogen_activity_ratios` assigns, via
 `plotting_colors.pathogen_activity_colors`. One pathogen therefore has one colour across steps 03 and
 05. This is not cosmetic: the two palettes still **disagree** for most organisms, so leaving each panel
 on its own palette would put the same pathogen in two colours inside one printed figure.
@@ -736,56 +764,12 @@ if step 03 has not run.
 
 The **accent** level `(None, 0.78)` is used throughout, not step 03's pale `(0.62, 0.38)` dot fills.
 The pale level was tried on `exclusive_hit_model_rank_*`'s bar segments — matching what step 03 puts
-in its dots — and reverted. Same hue either way, but splitting the two step-05 panels across two
-weights of it means a pathogen no longer reads as *one* colour across the step, and the pale level is
-in any case too weak for `active_overlap_containment`'s ~2 mm pies. One level, everywhere.
+in its dots — and reverted: the pale level is too weak on small marks. One level, everywhere.
 
 **Marker areas are absolute and must be rescaled with the footprint.**
 `submodel_auroc_summary`'s consensus dot went 90 → 40 pt² and its sub-model dots 16 → 8: at 45 mm the
 7 rows share ~33 mm of axes (a 4.7 mm pitch), and a 90 pt² dot is 3.3 mm across — it crowded its
 neighbours' rows and buried the sub-model spread. Same coupling as `SIZE_REF_AREA` in step 03.
-
-**`active_overlap_containment` — a pie matrix at `SMALL_SQUARE`, cropping to 48.3 × 42.6 mm.** The
-circle view of the same active sets as `active_overlap_jaccard`, which stays alongside it at `(4, 4)`.
-The **wedge is containment |A ∩ B| / |A|**: the share of the ROW organism's actives also active against
-the COLUMN organism. Directional, so the matrix is **not symmetric** and both triangles carry
-information; a Jaccard heatmap cannot show this, because a union denominator lets the larger set
-dominate (paeruginosa/abaumannii is 0.22 read either way, while containment is 93% one way and 23% the
-other). **The diagonal needs no special case** — containment with itself is 1, so it draws as a full
-circle. This is the one panel in the repo whose caption *must* state the direction, or the reader will
-take it for symmetric.
-
-*The size encoding was tried and dropped.* Circle area first carried the row's active count. That
-works at 120 mm, but as a 45 mm paper panel the tick labels take ~60 % of the width and the pitch
-falls to 2.4 mm: a linear area scale then put *S. aureus* (378) at 2.1 mm and *P. aeruginosa* (14) at
-**0.40 mm** — a dot whose wedge cannot be read, losing the measurement in the two smallest rows to an
-encoding that was only context. **All pies are now one size and the counts ride on the y tick labels**
-(`A. baumannii (57)`), where they are exact rather than estimated off an area. General lesson: an area
-scale spanning 27× does not survive a 45 mm footprint; put the quantity in text and keep the pitch for
-the thing being measured.
-
-*Radii are sized in points from the measured axes box, not in data units,* which forces the ordering:
-ticks, limits, `set_aspect("equal")`, then `tight_layout()` and `canvas.draw()`, and only then the
-marks. Getting it backwards sizes the pies against an axes box layout is still free to change.
-`set_aspect("equal")` is what makes one pitch govern both axes.
-
-*Grid on the MAJOR ticks, not cell boundaries* — a line through the circle centres points straight at
-the label, where a boundary grid would box every mark in and set a second grid of edges against the
-circles' own outlines. It is drawn under the marks (`set_axisbelow`), so it shows only in the gaps
-between neighbours: that is what caps `MAX_DIAM_FRAC` at **0.76**, since at 0.86 the gap closes to
-~0.3 mm and the grid vanishes.
-
-*x tick labels rotate 90°, not the usual 45°.* Rotated labels on a shared baseline clear each other
-only when `pitch × sin(angle)` beats their line height; at a 2.4 mm pitch, 45° gives 1.7 mm against a
-~1.9 mm line and the genus names overlap. Same trade-off as `LABEL_ROTATION` in step 03, resolved the
-other way because this pitch is far tighter.
-
-*Its key is `active_overlap_containment_key`* `(0.5, 1.5)` = 45 × 15 mm — a wedge-scale strip only,
-since there is one scale left to explain. Swatches go through `pie_scatter`, the same code path as the
-marks, and are drawn **larger** than the panel's own pies: a key is read once up close to calibrate the
-eye, so reproducing the mark at its true size would make 25 % vs 50 % as hard to see here as in the
-matrix. They are also drawn **neutral** — colour identifies the row's organism in the panel, so a
-swatch in one organism's hue would read as a claim about that organism.
 
 #### Score-distribution boxes (`ScoreByHitClassPlot` and its two subclasses)
 
@@ -813,8 +797,9 @@ body. `box_from_stats` already implements the house style; the panel was overrid
 class that ships points is unfilled, so the swarm carries the distribution and the median takes the
 class colour. Box width 0.5 and jitter 0.20 match the step-01 technical boxes
 (`TaskMetricBoxPlot`); the `box_from_stats` defaults (0.34 / 0.12) are sized for far fewer points.
-This affects all four box panels — `consensus_sum_by_hit_class`,
-`consensus_max_by_activity`, `consensus_max_percentile_by_activity` and the `_dedup` twin.
+This applies to both box panels — `consensus_sum_by_hit_class_dedup` and
+`consensus_max_percentile_by_activity_dedup` (the non-deduplicated `full/` variants were removed on
+2026-12-01).
 
 **`consensus_max_*` panels print their AUROC**, carried in a new `auroc` column on every row of the
 box-stats CSV. **It cannot be derived downstream, and the obvious shortcut is wrong.** AUROC is the
@@ -822,23 +807,23 @@ mean rank percentile of the positives only when the percentile is ranked over th
 here the score is ranked over the whole scored library (106,290) and the AUROC is over the smaller
 evaluated subset (97,590 after dropping unlabelled, then training-set, compounds). Those sets
 differ non-randomly — dedup preferentially removes high scorers, because promiscuous hits are the
-ones ChEMBL trained on — so the shortcut gives **0.7511 against a true 0.7574**. The inactive
+ones ChEMBL trained on — so the shortcut gives **0.7795 against a true 0.7937** (2026-12-06 snapshot). The inactive
 scores are never shipped, so the column is the only route to the number. (The identity *does* hold
 for `hit_exclusivity_events`, whose percentiles are ranked within their own evaluated set.)
 
-**`consensus_max_*_roc` is the same numbers read the other way.** One panel per box panel
-(`consensus_max_roc`, `consensus_max_percentile_roc`, `consensus_max_percentile_roc_dedup`),
+**`consensus_max_percentile_roc_dedup` is the same numbers read the other way**,
 drawn with the shared `plotting_utils.roc_panel` so it reads identically to the per-organism ROC
 grid, in the active class's colour. Neither view replaces the other: a pair of boxes cannot answer
-"how much of the library must I screen to recover half the hits", and a ROC cannot show that a
-quarter of the actives score below the inactive median. The curve is exported thinned
+"how much of the library must I screen to recover half the hits", and a ROC cannot show that 16% of
+the actives score below the inactive median. The curve is exported thinned
 (`_thin_curve`, 800 vertices) for the same reason the AUROC is exported — the ~10^5 inactive scores
 never leave `run_consensus_max_by_activity`, so it cannot be rebuilt at figure time.
 
-**Within-model normalisation is not just an axis change.** Raw max scores AUROC 0.7335; converting
-each model to its within-model library percentile before taking the max gives 0.7943 (both `full`).
+**Within-model normalisation is not just an axis change.** On the non-deduplicated data (2026-12-06
+snapshot), raw max scores give AUROC 0.7952; converting each model to its within-model library
+percentile before taking the max gives 0.8330 (deduplicated: 0.7489 → 0.7937).
 Only the final *re-ranking* is monotone — the per-model normalisation changes which model wins, and
-is worth ~0.06 AUROC.
+is worth ~0.04 AUROC.
 
 #### `hit_exclusivity_events` — the distribution behind the AUROC bars
 
@@ -877,9 +862,8 @@ width nobody had measured. On a 40 mm panel that is the dominant layout cost —
 axes from **8.3 mm to 12.0 mm wide, +45 % of plotting area** at the same footprint. Points rather
 than fractions so the clearance survives a change of footprint.
 
-**It carries no genus labels, and that is tied to its row order.** `WIDE_EVENTS = (1.3626, 1.3293)`
-is tuned by the shared-axes-height method above so its axes lands at **25.71 mm against
-euos_overlap's 25.81 mm**, and it adopts that panel's y limits **(-0.6, n - 0.4)** rather than a
+**It carries no genus labels, and that is tied to its row order.** Its frame has exactly
+`euos_overlap`'s height (fixed frames, above), and it adopts that panel's y limits **(-0.6, n - 0.4)** rather than a
 symmetric (-0.5, n - 0.5). The limits matter as much as the height: the spans differ (7.2 vs 7.0), so
 equal heights with unequal spans drift the row centres ~0.4 mm apart by the top of the panel. The two
 are placed side by side against **one** set of names, which frees the ~14 mm the labels used to take.
@@ -889,7 +873,7 @@ are placed side by side against **one** set of names, which frees the ~14 mm the
 ("Active prevails", the same rule upstream uses for `02_merged`). Before that the labels were
 measurement-level — one row per assay well — so structures the library registered twice were counted
 twice, and the own-assay active count sat up to 1 above `exclusive + shared` for 4 of 7 organisms.
-The two now agree exactly in both `full/` and `deduplicated/`, which matters here because
+The two now agree exactly, which matters here because
 `hit_exclusivity_auroc` and `hit_exclusivity_events` are read against the own-assay panels. Row order
 is unaffected — `n_active` moved by ≤1 and crossed no boundary — so none of the six matched footprints
 needed re-tuning.
@@ -898,7 +882,7 @@ needed re-tuning.
 `n_active` ascending from the leakage report, bottom row first. `_apply_row_order` adapts it per panel
 (unknown organisms are appended, never dropped) and `save_euopenscreen_figures` resolves it once and
 threads it in as `row_order=`. Panels on it: `euos_overlap`, `hit_exclusivity_events`,
-`euos_shared_enrichment`, `hit_exclusivity_auroc`, `specificity_index`, `submodel_auroc_summary`.
+`hit_exclusivity_auroc`, `specificity_index`, `submodel_auroc_summary`.
 Sorting independently in each would work until the active counts moved and then silently relabel every
 row of one panel. Suppressing the labels and adopting the order are also ONE decision in the code:
 without a `leak_df` the panel keeps its own metric order AND its own labels, so it can never end up
@@ -907,7 +891,7 @@ with unlabelled rows in an unrelated sequence.
 **The trade-off is explicit:** these panels used to sort by their own metric, best on top, which is
 easier to rank *within* one panel. A shared order makes any cross-panel comparison a glance instead of
 a lookup, and the metric is still on the axis, so nothing is hidden. The matrix panels
-(`active_overlap_jaccard`, `active_overlap_containment`, `cross_organism_heatmap`) are **not** on this
+(`cross_organism_heatmap`) are **not** on this
 order — they carry pathogens on *both* axes, so a reorder has to move rows and columns together to keep
 the diagonal meaningful, and they are already mutually consistent on `SHARED_ORGANISMS`.
 
@@ -946,21 +930,21 @@ read as data.
 
 **Data.** `05_hit_exclusivity_percentiles.csv` (732 rows for dedup), one row per active:
 `pathogen, code, eosid, subset, set, inchikey, smiles, percentile`. Written by
-`eval_euopenscreen.run_euopenscreen` alongside the AUROC record it unpacks, and split into
-`full/` and `deduplicated/` by the same `set` column as the other long-form tables.
+`eval_euopenscreen.run_euopenscreen` alongside the AUROC record it unpacks; only its `dedup` rows
+are written, as for the other long-form tables.
 
-### 16_eosquality_training.py (`save_eosquality_training_figure`, `save_inner_outer_figure`, `src/plots_eosquality_training.py`)
+### 17_eosquality_training.py (`save_eosquality_training_figure`, `save_inner_outer_figure`, `src/plots_eosquality_training.py`)
 
-Five panels, all fed only by summary CSVs (`16_summary.csv`, `16_inner_summary.csv`, `16_groups.csv`, `16_density.csv`).
+Five panels, all fed only by summary CSVs (`17_summary.csv`, `17_inner_summary.csv`, `17_groups.csv`, `17_density.csv`).
 Row labels are `<pathogen> <eos id>` (or `Cytotoxicity` / `Antibiotic resemblance` + id).
 
 | panel | cells (rows × cols) | content |
 |---|---|---|
-| `16_eosquality_training` | 9 × 6 | one row per endpoint group; columns: Tanimoto to 5-NN (raw), Tanimoto percentile, physchem percentile (dashed line at 0.5), structure-in-training (bar of mean), scaffold-in-training (bar of mean). Boxes = IQR with min–max whiskers. |
-| `16_eosquality_inner_outer` | 5 × 3 | per row, a grey box (training set vs itself, leave-one-out) and a coloured box (reference sample vs training set), same height, IQR + median only, rows sorted by the inner median. |
-| `16_eosquality_inner_outer_nolabels` | 2 × 2 | same, without row labels. |
-| `16_eosquality_dumbbell` | 2.6 × 3 | pathogen-activity rows only. Medians joined by a grey line, translucent IQR bands; inner dot area = training-set size (log scale, 100–100,000); outer dot and band coloured by pathogen (`distinct_colors`, 9 hues, lighter tints repeat). Model ids sit in a column spread over the full figure height, joined to the row ticks by thin grey Bézier leaders (`_leader_labels`). |
-| `16_eosquality_dumbbell_violin` | 2.6 × 3 | as above, bands replaced by violins (peak-scaled KDE, 1st–99th percentile, 0.9 of a row high). |
+| `17_eosquality_training` | 9 × 6 | one row per endpoint group; columns: Tanimoto to 5-NN (raw), Tanimoto percentile, physchem percentile (dashed line at 0.5), structure-in-training (bar of mean), scaffold-in-training (bar of mean). Boxes = IQR with min–max whiskers. |
+| `17_eosquality_inner_outer` | 5 × 3 | per row, a grey box (training set vs itself, leave-one-out) and a coloured box (reference sample vs training set), same height, IQR + median only, rows sorted by the inner median. |
+| `17_eosquality_inner_outer_nolabels` | 2 × 2 | same, without row labels. |
+| `17_eosquality_dumbbell` | 2.6 × 3 | pathogen-activity rows only. Medians joined by a grey line, translucent IQR bands; inner dot area = training-set size (log scale, 100–100,000); outer dot and band coloured by pathogen (`distinct_colors`, 9 hues, lighter tints repeat). Model ids sit in a column spread over the full figure height, joined to the row ticks by thin grey Bézier leaders (`_leader_labels`). |
+| `17_eosquality_dumbbell_violin` | 1.715 × 2.238 | as above, bands replaced by violins (peak-scaled KDE, 1st–99th percentile, 0.9 of a row high); frame fixed at 53.808 × 45.268 mm (page 87.2 × 79.6); x axis on top, its title on the first model label's line; reference-library key below the frame (centred, 3 columns), training-set size key on the right (10²–10⁵). |
 
 - **Colours:** by group kind — periwinkle (activity), crimson (cytotoxicity), cobalt (antibiotic
   resemblance); the inner box is `REFERENCE_LINE` silver.

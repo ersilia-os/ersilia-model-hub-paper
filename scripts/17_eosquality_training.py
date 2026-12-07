@@ -1,4 +1,4 @@
-"""Step 16 — how far does the reference library sit from each model's TRAINING data? (eosquality)
+"""Step 17 — how far does the reference library sit from each model's TRAINING data? (eosquality)
 
 For every Figure-3 endpoint group (the pathogen-subset activity endpoints, the cytotoxicity
 models and the antibiotic-resemblance score) this scores a seeded random sample of the Ersilia
@@ -30,20 +30,20 @@ Pooled groups: `eos3f8h` and `eos3dys` (`EQ_POOLED_MODELS`) also get one `pooled
 pathogen columns, drawn as one row of the dumbbell (their pathogens share one training library).
 
 Not covered: models with no published artifact yet, and group columns that are not in the artifact
-(e.g. a renamed output column). They are listed in `16_groups_skipped.csv`, never silently dropped.
+(e.g. a renamed output column). They are listed in `17_groups_skipped.csv`, never silently dropped.
 
-Run in the `eosquality` conda env (eosquality >= 0.4.0, + pandas, scipy):
-    ~/miniconda3/envs/eosquality/bin/python 16_eosquality_training.py [--group ecoli_eos4e40]
-The figure needs `stylia`, which that env lacks: redraw it in an env that has it (e.g. `gradi`):
-    ~/miniconda3/envs/gradi/bin/python 16_eosquality_training.py --plot-only
+Run in the `paper` env (eosquality 0.4.1 since 2026-12-05), after `eosquality setup` (fetches the reference
+library into ~/.eosquality/) and `00_download_data.py --eosquality-only` (the artifacts):
+    python 17_eosquality_training.py [--group ecoli_eos4e40]
+    python 17_eosquality_training.py --plot-only
 
-Outputs (output/16_eosquality_training/)
-    16_groups.csv            one row per scored group (model, version, columns used, n molecules)
-    16_groups_skipped.csv    groups / columns not scored, with the reason
-    16_scores_<group>.csv    per-molecule group scores for the sample
-    16_columns.csv           per (model, column): training rows and inner median similarity
-    16_summary.csv           group x score: n, median, q25, q75, min, max, mean
-    16_inner_summary.csv, 16_density.csv   inner (training vs itself) distributions
+Outputs (output/17_eosquality_training/)
+    17_groups.csv            one row per scored group (model, version, columns used, n molecules)
+    17_groups_skipped.csv    groups / columns not scored, with the reason
+    17_scores_<group>.csv    per-molecule group scores for the sample
+    17_columns.csv           per (model, column): training rows and inner median similarity
+    17_summary.csv           group x score: n, median, q25, q75, min, max, mean
+    17_inner_summary.csv, 17_density.csv   inner (training vs itself) distributions
     png/, pdf/, figure_cells.json   the panels (--plot-only), see src/plots_eosquality_training.py
 """
 
@@ -77,8 +77,8 @@ artifacts_dir = os.path.join(root, "..", "data", "raw", EQ_ARTIFACTS_SUBDIR)
 library_csv = os.path.join(
     root, "..", "data", "raw", "compound_lists", "reference_library_smiles.csv"
 )
-output_dir = os.path.join(root, "..", "output", "16_eosquality_training")
-tmp_dir = os.path.join(root, "..", "tmp", "16_eosquality_training")
+output_dir = os.path.join(root, "..", "output", "17_eosquality_training")
+tmp_dir = os.path.join(root, "..", "tmp", "17_eosquality_training")
 os.makedirs(output_dir, exist_ok=True)
 os.makedirs(tmp_dir, exist_ok=True)
 
@@ -117,7 +117,7 @@ def build_groups(artifacts):
     ``groups`` is a list of dicts {group, kind, label, model, columns, note}, with ``columns``
     the artifact's own column names; ``skipped`` a list of dicts {group, model, column, reason}.
     """
-    sel = pd.read_csv(os.path.join(config_dir, "08_endpoint_selection.csv"))
+    sel = pd.read_csv(os.path.join(config_dir, "endpoint_selection.csv"))
     sel = sel[sel["selected"] == "Yes"]
     paths = pd.read_csv(os.path.join(config_dir, "pathogens_of_interest.csv"))
     code_of = dict(zip(paths["pathogen"], paths["code"]))
@@ -189,7 +189,7 @@ def build_groups(artifacts):
             ["cytotoxicity_hepg2", "cytotoxicity_hskmc", "cytotoxicity_imr90"],
         ),
         "cytotox_eos3dys": ("eos3dys", ["cytotoxicity_ic50"]),
-        "cytotox_eos3le9": ("eos3le9", ["ic50_hepg2_72h_5um", "ic50_hepg2_72h_10um"]),
+        "cytotox_eos3le9": ("eos3le9", ["ic50_hepg2_72h_5um_rank", "ic50_hepg2_72h_10um_rank"]),  # v2 names
         "abx_eos11sm": ("eos11sm", ["abx_score"]),
     }
     for label, (model, cols) in curated.items():
@@ -353,7 +353,7 @@ if __name__ == "__main__":
     ap.add_argument(
         "--density-only",
         action="store_true",
-        help="Rebuild only 16_density.csv from the saved scores and the artifacts (no eosquality scoring)",
+        help="Rebuild only 17_density.csv from the saved scores and the artifacts (no eosquality scoring)",
     )
     ap.add_argument(
         "--plot-only",
@@ -366,25 +366,25 @@ if __name__ == "__main__":
         from plots_eosquality_training import save_eosquality_training_figure
 
         save_eosquality_training_figure(
-            pd.read_csv(os.path.join(output_dir, "16_summary.csv")),
-            pd.read_csv(os.path.join(output_dir, "16_groups.csv")),
+            pd.read_csv(os.path.join(output_dir, "17_summary.csv")),
+            pd.read_csv(os.path.join(output_dir, "17_groups.csv")),
             pd.read_csv(os.path.join(config_dir, "pathogens_of_interest.csv")),
             output_dir,
         )
         from plots_eosquality_training import save_inner_outer_figure
 
         save_inner_outer_figure(
-            pd.read_csv(os.path.join(output_dir, "16_summary.csv")),
-            pd.read_csv(os.path.join(output_dir, "16_inner_summary.csv")),
-            pd.read_csv(os.path.join(output_dir, "16_groups.csv")),
+            pd.read_csv(os.path.join(output_dir, "17_summary.csv")),
+            pd.read_csv(os.path.join(output_dir, "17_inner_summary.csv")),
+            pd.read_csv(os.path.join(output_dir, "17_groups.csv")),
             pd.read_csv(os.path.join(config_dir, "pathogens_of_interest.csv")),
             output_dir,
         )
         # Same panel without row labels (rows only need the height of their boxes): much shorter.
         save_inner_outer_figure(
-            pd.read_csv(os.path.join(output_dir, "16_summary.csv")),
-            pd.read_csv(os.path.join(output_dir, "16_inner_summary.csv")),
-            pd.read_csv(os.path.join(output_dir, "16_groups.csv")),
+            pd.read_csv(os.path.join(output_dir, "17_summary.csv")),
+            pd.read_csv(os.path.join(output_dir, "17_inner_summary.csv")),
+            pd.read_csv(os.path.join(output_dir, "17_groups.csv")),
             pd.read_csv(os.path.join(config_dir, "pathogens_of_interest.csv")),
             output_dir,
             labels=False,
@@ -392,9 +392,9 @@ if __name__ == "__main__":
         )
         # Dumbbell version: median dots joined by a line, IQR bands behind them.
         save_inner_outer_figure(
-            pd.read_csv(os.path.join(output_dir, "16_summary.csv")),
-            pd.read_csv(os.path.join(output_dir, "16_inner_summary.csv")),
-            pd.read_csv(os.path.join(output_dir, "16_groups.csv")),
+            pd.read_csv(os.path.join(output_dir, "17_summary.csv")),
+            pd.read_csv(os.path.join(output_dir, "17_inner_summary.csv")),
+            pd.read_csv(os.path.join(output_dir, "17_groups.csv")),
             pd.read_csv(os.path.join(config_dir, "pathogens_of_interest.csv")),
             output_dir,
             style="dumbbell",
@@ -402,29 +402,29 @@ if __name__ == "__main__":
         )
         # Violin version of the dumbbell: smoothed distributions instead of IQR bands.
         save_inner_outer_figure(
-            pd.read_csv(os.path.join(output_dir, "16_summary.csv")),
-            pd.read_csv(os.path.join(output_dir, "16_inner_summary.csv")),
-            pd.read_csv(os.path.join(output_dir, "16_groups.csv")),
+            pd.read_csv(os.path.join(output_dir, "17_summary.csv")),
+            pd.read_csv(os.path.join(output_dir, "17_inner_summary.csv")),
+            pd.read_csv(os.path.join(output_dir, "17_groups.csv")),
             pd.read_csv(os.path.join(config_dir, "pathogens_of_interest.csv")),
             output_dir,
             style="dumbbell",
             cells=VIOLIN_CELLS,
-            density=pd.read_csv(os.path.join(output_dir, "16_density.csv")),
+            density=pd.read_csv(os.path.join(output_dir, "17_density.csv")),
         )
         sys.exit(0)
 
     if args.density_only:
-        meta = pd.read_csv(os.path.join(output_dir, "16_groups.csv"))
+        meta = pd.read_csv(os.path.join(output_dir, "17_groups.csv"))
         artifacts = artifact_paths()
         dens, cache = [], {}
         for _, m in meta.iterrows():
             if m["model"] not in cache:
                 cache[m["model"]] = artifact_info(artifacts[m["model"]][1])[1]
             cols = m["columns"].split(";")
-            sc = pd.read_csv(os.path.join(output_dir, f"16_scores_{m['group']}.csv"))
+            sc = pd.read_csv(os.path.join(output_dir, f"17_scores_{m['group']}.csv"))
             dens += _density("inner", m["group"], inner_values(cache[m["model"]], cols))
             dens += _density("outer", m["group"], sc["trn_tanimoto_raw"])
-        pd.DataFrame(dens).to_csv(os.path.join(output_dir, "16_density.csv"), index=False)
+        pd.DataFrame(dens).to_csv(os.path.join(output_dir, "17_density.csv"), index=False)
         print(f"density rebuilt for {len(meta)} groups")
         sys.exit(0)
 
@@ -440,7 +440,7 @@ if __name__ == "__main__":
     groups, skipped = build_groups(artifacts)
     groups = add_pooled_groups(groups)
     pd.DataFrame(skipped).to_csv(
-        os.path.join(output_dir, "16_groups_skipped.csv"), index=False
+        os.path.join(output_dir, "17_groups_skipped.csv"), index=False
     )
     query = pd.read_csv(sample_query()).rename(columns={"smiles": "input"})
     if "input" not in query:
@@ -461,7 +461,7 @@ if __name__ == "__main__":
             label, cols = g["group"], g["columns"]
             df = group_scores(eq, query, cols)
             df.insert(0, "input", query["input"].values)
-            df.to_csv(os.path.join(output_dir, f"16_scores_{label}.csv"), index=False)
+            df.to_csv(os.path.join(output_dir, f"17_scores_{label}.csv"), index=False)
             meta.append(
                 {
                     "group": label,
@@ -499,11 +499,11 @@ if __name__ == "__main__":
         print("--group given: summaries not rewritten (they need every group).")
         sys.exit(0)
     for name, rows in {
-        "16_inner_summary": inner_rows,
-        "16_density": dens,
-        "16_groups": meta,
-        "16_summary": summ,
-        "16_columns": cols_rows,
+        "17_inner_summary": inner_rows,
+        "17_density": dens,
+        "17_groups": meta,
+        "17_summary": summ,
+        "17_columns": cols_rows,
     }.items():
         pd.DataFrame(rows).to_csv(os.path.join(output_dir, f"{name}.csv"), index=False)
     print(f"\n{len(meta)} groups scored, {len(skipped)} skipped rows -> {output_dir}")
