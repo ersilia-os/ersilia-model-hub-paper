@@ -2,14 +2,14 @@
 
 The Chemical space country is made of cells like every other country. Here the cells are the lattice
 of a self-organizing map (SOM) trained on the 2D projections of the reference library (``eos1klk``:
-PCA, UMAP, t-SNE and TMAP together, each centred and scaled to unit spread, so a compound is 8 numbers): each cell
+UMAP, t-SNE and TMAP together, each centred and scaled to unit spread, so a compound is 6 numbers; PCA is left out): each cell
 has a weight, a position in that joint space, neighbouring cells are neighbouring regions, and dense
 regions get more cells.
 
-A molecule's value in a cell is a percentile like every endpoint's: the share of library compounds
-that lie *farther* from the cell's weight than the molecule does (1 = closer than every library
-compound, 0.5 = typical, 0 = farther than all). The existing terrain code then draws it unchanged, a
-landscape per molecule with its summit near the molecule's best cell.
+A molecule's value in a cell is the closeness rank of the cell among the province's cells (``rank_closeness``: 1 = the
+nearest cell, 0 = the farthest), so the terrain always has relief, with its summit near the molecule's best cell. The
+earlier value, ``closeness``, is the share of library compounds that lie *farther* from the cell's weight than the
+molecule does; it is ~0 everywhere for a molecule far from a reference space and drew one flat pit.
 
 Each projection is centred and scaled by one factor for both axes (its pooled standard deviation), so
 distances within a projection are proportional to distances in its drawing, and every projection
@@ -23,6 +23,7 @@ Numpy and scipy only. Everything is deterministic given the seed.
 
 import numpy as np
 from scipy.spatial import cKDTree
+from scipy.stats import rankdata
 
 
 def standard_frame(xy):
@@ -166,3 +167,28 @@ def closeness(weights, library, molecules):
         dist[:, j] = d
         pct[:, j] = (n - 0.5 * (left + right)) / n
     return dist, pct
+
+
+def rank_closeness(weights, molecules):
+    """Closeness rank of every cell for each molecule, scaled to [0, 1].
+
+    The cell nearest to the molecule gets 1 and the farthest 0 (ties share the mean rank), whatever the
+    molecule's absolute distances. A molecule far from every library compound has a percentile near 0 in
+    every cell (see :func:`closeness`) and so draws a flat terrain; its ordering of cells is still
+    informative (tested against the chemistry of the cells' compounds), and this keeps exactly that ordering.
+
+    Parameters
+    ----------
+    weights : numpy.ndarray
+        (k, d) cell weights.
+    molecules : numpy.ndarray
+        (m, d) molecule coordinates in the same joint frame.
+
+    Returns
+    -------
+    numpy.ndarray
+        ``(m, k)`` values in [0, 1].
+    """
+    dist = np.linalg.norm(molecules[:, None, :] - weights[None, :, :], axis=2)
+    ranks = np.apply_along_axis(rankdata, 1, dist)
+    return 1.0 - (ranks - 1.0) / (len(weights) - 1.0)

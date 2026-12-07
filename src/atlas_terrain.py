@@ -12,12 +12,14 @@ multi-hue palette from violet through teal, lime and orange to a saturated magen
 summits, and a three-direction soft-light hillshade that leaves flat ground at its exact palette
 colour.
 
-Depends only on numpy / scipy / matplotlib.
+Depends on numpy / scipy / matplotlib and the palette saturation in ``default.py``.
 """
 
 import numpy as np
-from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.colors import LinearSegmentedColormap, to_rgb
 from scipy.ndimage import distance_transform_edt, find_objects, gaussian_filter
+
+from default import ATLAS_TERRAIN_SATURATION
 
 #: Violet -> blue -> teal -> lime -> yellow -> orange -> red -> magenta -> white. White is reached at
 #: 0.975 on the stretched scale, just where the highest values peak (a 100th-percentile endpoint
@@ -32,14 +34,27 @@ PALETTE_STOPS = [
     (0.66, "#F5E050"),
     (0.78, "#F59E2E"),
     (0.88, "#E8472E"),
-    (0.95, "#D6249F"),
-    (0.975, "#FFFFFF"),
+    (0.92, "#D6249F"),
+    (0.95, "#FFFFFF"),
     (1.00, "#FFFFFF"),
 ]
 # 4096 steps, not 512: with fewer, the short magenta-to-white ramp showed concentric colour bands with
 # jagged edges (checked on 214 molecules, 2026-11-30). Jittering the bump centres or blurring the
 # field were tried and rejected: no measurable gain across molecules, and blurring dims the peaks.
-TERRAIN_CMAP = LinearSegmentedColormap.from_list("terrain_atlas", PALETTE_STOPS, N=4096)
+
+
+def _desaturated(colour, saturation):
+    """``colour`` moved ``1 - saturation`` of the way to its own luminance grey."""
+    rgb = np.array(to_rgb(colour))
+    grey = rgb @ np.array([0.299, 0.587, 0.114])
+    return tuple(grey + (rgb - grey) * saturation)
+
+
+TERRAIN_CMAP = LinearSegmentedColormap.from_list(
+    "terrain_atlas",
+    [(t, _desaturated(c, ATLAS_TERRAIN_SATURATION)) for t, c in PALETTE_STOPS],
+    N=4096,
+)
 
 
 def _shape(grid):
@@ -172,11 +187,17 @@ def tile_kernels(label, res, sigma, p, reach=3.0):
     return out
 
 
-def terrain_field_tiles(kernels, values, shape, neutral, p):
+def terrain_field_tiles(kernels, values, shape, neutral, p, cap=None, smooth_px=0.0):
     """Soft-maximum landscape of one molecule from precomputed tile hills.
 
     Same field as :func:`terrain_field_soft` (``neutral`` plus the p-norm of the positive hills minus
     the p-norm of the negative ones), with every tile's hill taken from :func:`tile_kernels`.
+
+    Where several hills of similar height overlap, the p-norm adds them up and overshoots every one of
+    them: a broad plateau of tiles at the 95th percentile then shows white blobs at the tile junctions
+    (a grid-like pattern, user, 2026-12-05). With ``cap`` the deviation is limited to the highest nearby
+    tile (``max_i |v_i - neutral| * hill_i ** cap``), so agreeing neighbours merge into a smooth plateau
+    while isolated peaks and steep contrasts keep the sharpness of the p-norm.
 
     Parameters
     ----------
@@ -190,16 +211,32 @@ def terrain_field_tiles(kernels, values, shape, neutral, p):
         Value shown as flat ground.
     p : float
         Norm exponent.
+    cap : float, optional
+        Exponent of the hill in the limit above; None keeps the plain p-norm field.
+    smooth_px : float
+        Gaussian scale in pixels that removes the crease where the limit takes over (0 = none).
     """
     pos = np.zeros(shape, dtype=np.float32)
     neg = np.zeros(shape, dtype=np.float32)
+    lim_pos = np.zeros(shape, dtype=np.float32)
+    lim_neg = np.zeros(shape, dtype=np.float32)
     for k, v in zip(kernels, values):
         if k is None or not np.isfinite(v) or v == neutral:
             continue
         y0, y1, x0, x1, prof = k
-        target = pos if v > neutral else neg
-        target[y0:y1, x0:x1] += (abs(v - neutral) ** p) * prof
-    return neutral + pos ** (1.0 / p) - neg ** (1.0 / p)
+        d = abs(v - neutral)
+        up = v > neutral
+        target, lim = (pos, lim_pos) if up else (neg, lim_neg)
+        target[y0:y1, x0:x1] += (d**p) * prof
+        if cap is not None:
+            np.maximum(lim[y0:y1, x0:x1], d * prof**cap, out=lim[y0:y1, x0:x1])
+    up, down = pos ** (1.0 / p), neg ** (1.0 / p)
+    if cap is not None:
+        up, down = np.minimum(up, lim_pos), np.minimum(down, lim_neg)
+    field = neutral + up - down
+    if cap is not None and smooth_px > 0:
+        field = gaussian_filter(field, smooth_px)
+    return field
 
 
 def fit_stretch(samples):

@@ -3080,3 +3080,51 @@ from the average example molecule, as for every endpoint. Designs tried and reje
 separate landmass; a fixed library density with a dot (the same for every molecule).
 **Output:** molecule maps are PNG only (hundreds of files); the base map and colour keys also get a PDF.
 Names: a small country with several provinces (Chemical space) gets a shorter name so its provinces find room for theirs; long province names have short display forms (`SHORT_NAMES` in `src/atlas_geography.py`). Border and name placement are indicative, not data. Needs `stylia` (use `gradi`).
+
+## 20_atlas_legend_panel.py
+Draws the legend panel of the atlas figure: a numbered miniature of the base map with its tile outlines, and the numbered key of countries and provinces in the
+colours of the map. Numbers (1 to 21, in key order) sit on the provinces and inside the key chips.
+**Size:** 2 x 3 cells = 60 x 90 mm, portrait, one third of the 180 mm page width (user decision, 2026-12-05: the earlier tile
+close-up added little, so the square was dropped for a larger miniature).
+**Antibiotic classes is a country of its own (user decision, 2026-12-05):** `eos19mt` is a class-level model whose 37 tiles
+do not correlate with the antibacterial-activity tiles, so `config/atlas_categories.csv` now sets it as a country (fuchsia).
+Steps 17 and 19 were re-run: it takes 39 cells and Antibacterial keeps 632. Country hues are now fixed in
+`COUNTRY_HUES` (`src/plots_atlas.py`), so a new country no longer shifts the others.
+**Environment:** needs `stylia` (use `gradi`).
+**Position swap (user decision, 2026-12-05):** Antibiotic classes sits above Drug-likeness on the right edge. Step 17 exchanges
+the centroids of the paired countries in `ATLAS_SWAP_COUNTRIES` (`src/default.py`) before the layout; contiguity is unchanged
+(country 1.000, province 0.997). This removed the small tongue of the Absorption province (tiles `eos39dp:ppb` and
+`eos81ew:pampa5_proba1`) that poked into Drug-likeness.
+**Straight-segment geography (user decision, 2026-12-05):** `build_geography(style="segments")` (default, `src/atlas_geography.py`)
+replaces the noisy winding territories. All tiles are the cells of one power diagram over the sheet (area = the tile's
+grid cells; the 64 SOM cells of a Chemical space province are spread over that province's grid cells), a province is the union
+of its tiles, and country and province borders run along the shared tile edges, so every outline is made of straight
+segments. The old construction stays available as `style="smooth"`. Chemical space cells are stored apart as
+`tiles["lattice_polys"]` and drawn by the legend. Known limits: Antibacterial / Mycobacteria is in two pieces (a small
+fragment next to Permeability) and the country names of Drug-likeness and Chemical space can touch province names.
+The terrain maps in `output/19_atlas_terrain_maps/png` predate this and need step 19 re-run.
+**Border smoothing:** after the power diagram, every border chain is smoothed (25 Laplacian steps of 0.5, `smooth_iter` and
+`smooth_step` in `_build_segment_geography`), junctions and sheet edges pinned, so Chemical space and the other countries lose
+the spikes where small and large tiles interlock; tiles and borders move together and stay straight-edged.
+**Meander (user decision, 2026-12-05):** the first straight-edged version looked like a Voronoi diagram, not a map. Every shared
+tile edge is now cut into pieces of at most 0.3 cells and the whole diagram is displaced by one smooth field (`warp` in
+`_build_segment_geography`: correlation 1.1 cells / amplitude 0.22 cells, plus 0.4 / 0.06; zero on the sheet edge). Shared vertices
+and edge points move together, so tile outlines and borders still coincide; border smoothing was lowered to 8 steps.
+
+
+## 21_atlas_compound_panel.py
+Panel B of the atlas figure: nine compound terrain maps (percentile mode) in a 3 x 3 grid, 120 x 90 mm (4 x 3 cells), each captioned with name, class and ATC code, and the province where the compound's mean tile percentile is highest. Maps come from `19_atlas_terrain_maps.py --mode percentile --export-arrays`.
+**Compounds:** the four step 19 review drugs plus five placeholders (Linezolid, Meropenem, Rifamycin, Terbinafine, Praziquantel); the list is `COMPOUNDS` in the script, to be replaced.
+**"Highest in" line:** unweighted mean of tile percentiles per province. It is a descriptive reading only; it often names ADMET or drug-likeness provinces, so its use as a caption needs sign-off.
+
+## Layout compactness and geography (2026-12-05)
+Step 17 adds a capacity-constrained Lloyd iteration to the country and province splits (`ATLAS_COMPACT_PULL = 0.25`, `ATLAS_COMPACT_ITERS = 12`). It removed the Mycobacteria exclave (province contiguity 0.997 to 1.000) and raised neighbour affinity (0.232 to 0.240). Step 19 uses the smooth border style with `ATLAS_GEO_SEED = 1`, chosen by eye (seed 42 folded the Chemical space edge). Country names on the maps and in the legend are bold title case, never all capitals.
+
+**Geography spikes (2026-12-05).** Step 19 now uses `ATLAS_GEO_SEED = 6` (compared with seeds 1-6 on the current layout), `ATLAS_GEO_SMOOTH = 0.9` and `ATLAS_GEO_OPEN = 0.7`: after the noise, each territory is morphologically opened (`atlas_geography._open_labels`), which removes slivers and peninsulas narrower than 1.4 cells and rounds wedge tips. All three values were chosen by eye.
+
+## Atlas panels B and terrain colour (2026-12-05)
+**Cell swaps:** `ATLAS_CELL_SWAPS` (`src/default.py`) exchanges three pairs of cells in the finished step 17 layout, chosen by eye, so Toxicity no longer reaches the bottom edge as a wedge. Each tile keeps its province; neighbour affinity changed from 0.240 to 0.239.
+
+**Panel B (step 21):** 5 x 3 maps of 21.6 mm, name and class under each, a percentile colour key along the bottom (ticks at 0, 25, 50, 75, 100 placed through the step 19 logistic stretch). The first four compounds are the review drugs, the other eleven are placeholders. Country borders are a plain white line and contours are thinned (`LINE_SCALE = 0.4`) because the maps are about 22 mm.
+
+**Terrain saturation:** `ATLAS_TERRAIN_SATURATION = 1.0` (`src/default.py`), the palette signed off on 2026-11-30. On 2026-12-05 70% saturation and three alternative palettes (muted hypsometric, even-lightness, cool-to-warm earth with lighter blues) were compared by eye and rejected; the setting stays available for lower values.

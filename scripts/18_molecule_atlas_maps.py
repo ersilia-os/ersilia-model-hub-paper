@@ -15,8 +15,9 @@ without a prediction file (``eos2b6f``, ``eos531m``, ``eos7eos``, ``eos7s53``, `
 have no per-molecule value; their tiles are flat until the file is staged.
 
 Chemical space: one province per reference space (``ATLAS_CHEM_PROVINCES``), each the lattice of a
-self-organizing map trained on the 2D projections of one Hub projection model; each molecule gets, per cell,
-the share of the library farther from the cell's weight than itself. The maps themselves are drawn in step 19.
+self-organizing map trained on the UMAP, t-SNE and TMAP projections (MolCompass for ChEMBL; no PCA) of one Hub
+projection model; each molecule gets, per cell, the closeness rank of the cell among the province's cells (1 nearest,
+0 farthest). The maps themselves are drawn in step 19.
 
     python 17_molecule_atlas_map.py && python 18_molecule_atlas_maps.py
 
@@ -40,7 +41,7 @@ sys.path.append(os.path.join(root, "..", "src"))
 
 from atlas_som import (  # noqa: E402
     cell_counts,
-    closeness,
+    rank_closeness,
     joint_frame,
     som_quality,
     train_som,
@@ -91,7 +92,7 @@ def chemical_space(keys):
     Returns
     -------
     pandas.DataFrame
-        Percentile of every molecule in every cell, molecule x cell, columns named like the cells'
+        Closeness rank of every cell for every molecule (1 nearest, 0 farthest), molecule x cell, columns named like the cells'
         pseudo-tiles (``chem:<model>:<i>``).
     """
     side = ATLAS_CHEM_LATTICE
@@ -123,7 +124,7 @@ def chemical_space(keys):
         missing = [k for k in keys if k not in pos.index]
         if missing:
             raise SystemExit(f"molecules missing from the {model} projection table: {missing}")
-        _, pct = closeness(weights, xy, xy[pos.loc[list(keys)].to_numpy()])
+        pct = rank_closeness(weights, xy[pos.loc[list(keys)].to_numpy()])
         out.append(pd.DataFrame(pct, index=list(keys), columns=names))
     return pd.concat(out, axis=1)
 
@@ -161,7 +162,8 @@ def column_percentiles(keys, endpoints):
 
 
 def main():
-    mols = pd.read_csv(os.path.join(config_dir, ATLAS_MOLECULES_FILE), comment="#")
+    # Only the header line is a comment: ``comment="#"`` would also cut every SMILES at a triple bond (C#C, C#N).
+    mols = pd.read_csv(os.path.join(config_dir, ATLAS_MOLECULES_FILE), skiprows=1)
     members = pd.read_csv(os.path.join(atlas_dir, "17_tile_members.csv"))
     tiles = pd.read_csv(os.path.join(atlas_dir, "17_tiles.csv"))
     endpoints = list(members["endpoint"])

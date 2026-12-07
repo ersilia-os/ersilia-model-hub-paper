@@ -20,14 +20,30 @@ from plotting_utils import merge_figure_cells
 EMPTY_CELL = (1.0, 1.0, 1.0)
 
 
+#: Fixed hue per country, so adding a country never shifts the hues of the others.
+COUNTRY_HUES = {
+    "ADMET": "cobalt",
+    "Antibacterial": "crimson",
+    "Antifungal": "lime",
+    "Antiparasitic": "tangerine",
+    "Bacterial permeability and accumulation": "turquoise",
+    "Chemical space": "periwinkle",
+    "Drug-likeness and synthesis": "amber",
+    "Antibiotic classes": "fuchsia",
+}
+
+
 def category_colors(layout):
     """Colour per ``(country, province)``: one hue per country, a lighter shade per province.
 
-    ``Unassigned`` is grey. Order is sorted, so colours are stable across every map.
+    ``Unassigned`` is grey. Known countries keep their hue from ``COUNTRY_HUES``; any new country
+    takes the next unused hue, so colours are stable across every map.
     """
     countries = sorted(set(layout["country"]) - {"Unassigned"})
+    spare = iter(h for h in HUES if h not in COUNTRY_HUES.values())
     out = {}
-    for hue_name, country in zip(HUES, countries):
+    for country in countries:
+        hue_name = COUNTRY_HUES.get(country) or next(spare)
         provs = sorted(
             set(layout.loc[layout["country"] == country, "province"].fillna(""))
         )

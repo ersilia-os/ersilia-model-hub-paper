@@ -1,4 +1,3 @@
-
 # Project-wide random seed for any stochastic step (sampling, jitter, splits).
 RANDOM_SEED = 42
 
@@ -27,7 +26,9 @@ AIRTABLE_VIEW_ID = "viwy0inGR1xv2Tpfe"
 #   2026-10-01  fresh pull (237 models), kept as a reference copy.
 #   2026-11-09  fresh pull; the manual file is retired and the filename is derived from the date again.
 AIRTABLE_SNAPSHOT_DATE = "2026-11-09"
-AIRTABLE_METADATA_FILE = f"airtable_metadata_{AIRTABLE_SNAPSHOT_DATE.replace('-', '')}.csv"
+AIRTABLE_METADATA_FILE = (
+    f"airtable_metadata_{AIRTABLE_SNAPSHOT_DATE.replace('-', '')}.csv"
+)
 
 # Status values treated as another status when the snapshot is LOADED (the raw file keeps
 # Airtable's value). "In maintenance" models are counted as Ready because they are being fixed as
@@ -86,8 +87,11 @@ RUNTIME_COLUMN = RUNTIME_COLUMNS[RUNTIME_BATCH]
 # these as "User", so they cannot be filtered programmatically and have to be listed. Note the
 # converse trap: matching on the substring "bot" also catches real people (e.g. MuoboTone).
 GITHUB_BOT_ACCOUNTS = {
-    "dependabot[bot]", "github-actions[bot]", "model-request-bot[bot]",
-    "vercel[bot]", "bitnami-bot",
+    "dependabot[bot]",
+    "github-actions[bot]",
+    "model-request-bot[bot]",
+    "vercel[bot]",
+    "bitnami-bot",
 }
 
 # Known duplicate GitHub handles in the Airtable ``Contributor`` field, mapped to the account the
@@ -181,21 +185,21 @@ BIOAREA_GROUP = {
 BIOAREA_GROUP_OTHER = "Other"
 
 ERSILIA_MODEL_IDS = {
-    "abaumannii":"eos21dr",
-    "calbicans":"eos8jx6",
-    "campylobacter":"eos7iak",
-    "ecoli":"eos5eya",
-    "efaecium":"eos81zy",
-    "enterobacter":"eos9bpi",
-    "hpylori":"eos9eyo",
-    "kpneumoniae":"eos6wb7",
-    "mtuberculosis":"eos43d6",
-    "ngonorrhoeae":"eos5qya",
-    "paeruginosa":"eos2e3s",
-    "pfalciparum":"eos4an7",
-    "saureus":"eos8lcw",
-    "smansoni":"eos8v1a",
-    "spneumoniae":"eos5q52",
+    "abaumannii": "eos21dr",
+    "calbicans": "eos8jx6",
+    "campylobacter": "eos7iak",
+    "ecoli": "eos5eya",
+    "efaecium": "eos81zy",
+    "enterobacter": "eos9bpi",
+    "hpylori": "eos9eyo",
+    "kpneumoniae": "eos6wb7",
+    "mtuberculosis": "eos43d6",
+    "ngonorrhoeae": "eos5qya",
+    "paeruginosa": "eos2e3s",
+    "pfalciparum": "eos4an7",
+    "saureus": "eos8lcw",
+    "smansoni": "eos8v1a",
+    "spneumoniae": "eos5q52",
 }
 
 # ---------------------------------------------------------------------------
@@ -209,8 +213,13 @@ SCORE_COL = "consensus_score"
 # a CoAdd reference strain). The remaining ChEMBL-only pathogens are addressed by the
 # cross-organism analyses, which read the full config table rather than a fixed list.
 SHARED_ORGANISMS = [
-    "abaumannii", "calbicans", "ecoli", "efaecium",
-    "kpneumoniae", "paeruginosa", "saureus",
+    "abaumannii",
+    "calbicans",
+    "ecoli",
+    "efaecium",
+    "kpneumoniae",
+    "paeruginosa",
+    "saureus",
 ]
 
 # EU OpenScreen organism codes that differ from ours, as {our code: EU OpenScreen code}. Assay
@@ -251,13 +260,13 @@ DEDUP_SUBDIR = "deduplicated"
 # NOTE: efaecium and spneumoniae have CoAdd data only for MIC (no single-point inhibition file),
 # so their inhib_50 evaluation is skipped and logged.
 COADD_REF_STRAINS = {
-    "abaumannii":  "ATCC19606",
-    "calbicans":   "ATCC90028",
-    "ecoli":       "ATCC25922",
-    "efaecium":    "ATCC51559",   # MIC only
+    "abaumannii": "ATCC19606",
+    "calbicans": "ATCC90028",
+    "ecoli": "ATCC25922",
+    "efaecium": "ATCC51559",  # MIC only
     "kpneumoniae": "ATCC700603",
     "paeruginosa": "ATCC27853",
-    "saureus":     "ATCC43300",
+    "saureus": "ATCC43300",
     "spneumoniae": "ATCC700677",  # MIC only
 }
 
@@ -266,11 +275,11 @@ COADD_REF_STRAINS = {
 #   inhib_50 = active if >=50% single-point inhibition (matches ChEMBL SP=50%)
 #   mic_10   = active if MIC <=10 uM  (matches ChEMBL DR=10 uM)
 COADD_INHIB_COL = "inhib_50"
-COADD_MIC_COL   = "mic_10"
+COADD_MIC_COL = "mic_10"
 # Endpoint label -> (binarised subdir, label column). Both are evaluated.
 COADD_ENDPOINTS = {
     "inhib_50": ("03_binarised_inhibition", COADD_INHIB_COL),
-    "mic_10":   ("05_binarised_mic",        COADD_MIC_COL),
+    "mic_10": ("05_binarised_mic", COADD_MIC_COL),
 }
 
 # Endpoint backing the cross-organism hit-set analyses of step 06 (overlap, promiscuity,
@@ -498,8 +507,14 @@ CONSENSUS_COLUMN = "consensus_score"
 # the {family}__{model_id}__{column_name} names at read time so a model version bump needs no edit.
 CURATED_PREDICTORS = {
     "physchem": ["mw", "tpsa", "clogp"],
-    "cytotox": ["cytotoxicity_hepg2", "cytotoxicity_hskmc", "cytotoxicity_imr90",
-                "cytotoxicity_ic50", "ic50_hepg2_72h_5um", "ic50_hepg2_72h_10um"],
+    "cytotox": [
+        "cytotoxicity_hepg2",
+        "cytotoxicity_hskmc",
+        "cytotoxicity_imr90",
+        "cytotoxicity_ic50",
+        "ic50_hepg2_72h_5um",
+        "ic50_hepg2_72h_10um",
+    ],
     "abx": ["abx_score", "num_sim_0_5_all", "num_sim_0_5_subset"],
 }
 
@@ -554,9 +569,14 @@ AUROC_MATRIX_CMAP = "crimson_cobalt"
 # library, or the row-masked subset for step 10's non-abx section) and sums them per compound.
 # `physchem` (mw/clogp/tpsa) is not here — it was dropped from the matrix entirely, not merged.
 MERGED_PREDICTOR_GROUPS = {
-    "cytotox": ["cytotoxicity_ic50",                              # eos3dys
-                "ic50_hepg2_72h_5um", "ic50_hepg2_72h_10um",       # eos3le9
-                "cytotoxicity_hepg2", "cytotoxicity_hskmc", "cytotoxicity_imr90"],  # eos42ez
+    "cytotox": [
+        "cytotoxicity_ic50",  # eos3dys
+        "ic50_hepg2_72h_5um",
+        "ic50_hepg2_72h_10um",  # eos3le9
+        "cytotoxicity_hepg2",
+        "cytotoxicity_hskmc",
+        "cytotoxicity_imr90",
+    ],  # eos42ez
     "abx": ["abx_score", "num_sim_0_5_all", "num_sim_0_5_subset"],
 }
 
@@ -698,6 +718,11 @@ ATLAS_DECAY_MAX_DIST = 8
 # Curated endpoint -> country / province mapping (model-level rows, endpoint-level overrides).
 ATLAS_CATEGORIES_FILE = "atlas_categories.csv"
 
+# Provinces merged after the curated mapping (country, province -> merged_into, with the reason), decided on 2026-12-03 from the
+# endpoint affinity between provinces (tools/audit_provinces.py, tools/propose_province_merges.py): a province is merged
+# when it is too small to read (< 12 cells) or its tiles agree with a sibling more than with each other.
+ATLAS_PROVINCE_MERGES_FILE = "atlas_province_merges.csv"
+
 # Country whose endpoints are kept in the categories table but left off the atlas (currently the
 # antivirals and chemical-space projections, user decisions 2026-11-30).
 ATLAS_EXCLUDED_COUNTRY = "Excluded"
@@ -710,6 +735,17 @@ ATLAS_EXCLUDED_COUNTRY = "Excluded"
 # area on the map is proportional to the summed weight. See src/atlas_tiles.py.
 ATLAS_TIERS_FILE = "atlas_tiers.csv"
 ATLAS_TIER_WEIGHTS = {1: 4, 2: 2, 3: 1}
+# Model-aware weights (2026-12-03, trial S6 in docs/2026-12-03_atlas_tile_size_and_chemical_space_trials.md): until then a
+# model's area followed its number of columns (a 52-column model took 9% of the map, Helminths was a one-cell strip). A column's
+# weight is also multiplied by (columns of its model) ** -ATLAS_MODEL_DAMPING (0 = as before, 1 = one share per model) and by
+# 1 + ATLAS_FOOTPRINT_GAIN x steps of the paper that name the model (config/atlas_model_footprint.csv, built by
+# tools/build_atlas_footprint.py); no tile may hold more than ATLAS_TILE_CAP of the summed weight. 0.25 damping with the same
+# cap left the five biggest models at 31.7% of the map (aim: 30% or less; 25.8% at 0.5); values are proposals to review.
+ATLAS_FOOTPRINT_FILE = "atlas_model_footprint.csv"
+ATLAS_ENDPOINT_FACTORS_FILE = "atlas_endpoint_factors.csv"  # per-endpoint importance, built by tools/build_atlas_endpoint_factors.py (2026-12-03)
+ATLAS_MODEL_DAMPING = 0.5
+ATLAS_FOOTPRINT_GAIN = 0.25
+ATLAS_TILE_CAP = 0.005
 ATLAS_REDUNDANCY_AFFINITY = 0.7
 # Scaffold of the territory layout: the grid side is the smallest square that holds the summed tile weight
 # plus the Chemical space cells, and the tiles' cell counts are scaled up to fill it exactly (a tile is at
@@ -751,6 +787,19 @@ ATLAS_TERRAIN_METHOD = "soft"
 ATLAS_GEO_RES = 40
 ATLAS_TERRAIN_SOFT_SIGMA = 1.4  # cells; 0.8 for the 15x15 cell atlas; 1.4 chosen on 2026-12-01 by eye (0.8 gave one spot per small tile, 2.0 blurred the detail)
 ATLAS_TERRAIN_SOFT_P = 3
+# Surface (user, 2026-12-05: broad plateaus of near-top tiles showed a grid of white blobs, because the p-norm adds
+# overlapping hills and overshoots them; the surface should be smoother over agreeing neighbours, sharper over contrast).
+ATLAS_TERRAIN_CAP = 0.25  # the field may not exceed the highest nearby tile (hill ** 0.25); None = plain p-norm
+ATLAS_TERRAIN_SMOOTH = 0.3  # cells; rounds the crease where that limit takes over (0.12 left facets, 0.5 blurred detail)
+# Terrain palette saturation (user decision 2026-12-05): kept at 1.0, the palette signed off on 2026-11-30. 70% saturation
+# and three alternative palettes (muted hypsometric, even-lightness, cool-to-warm earth with lighter blues) were compared by
+# eye and rejected. Lower values move each palette colour towards its own grey; white stays white.
+ATLAS_TERRAIN_SATURATION = 1.0
+ATLAS_TERRAIN_ADAPT = (
+    0.6,
+    0.7,
+    2.0,
+)  # hill width = 0.6 x tile diameter, clipped to 0.7-2.0 cells: sharp over small tiles
 
 # Step 17/18/19 — the "Chemical space" country: one more country of the square map, made of
 # ATLAS_CHEM_AREA_CELLS grid cells anchored at ATLAS_CHEM_ANCHOR (a fraction of the grid, (0.5, 0.5) = the
@@ -758,8 +807,9 @@ ATLAS_TERRAIN_SOFT_P = 3
 # Its cells are the lattice of a self-organizing map trained on the 2D projections of several Hub
 # projection models together (ATLAS_CHEM_MODELS below): every 2D projection is one block, centred and scaled
 # to unit spread so each counts equally (user decision 2026-12-01: more than UMAP, equal weighting), and a
-# compound is the blocks joined. A molecule's value in a cell is the share of the library farther from the
-# cell's weight than the molecule (src/atlas_som.py). The cell count is a layout choice (about 10 x 10).
+# compound is the blocks joined. A molecule's value in a cell is the closeness rank of the cell among the
+# province's cells, 1 = nearest, 0 = farthest (src/atlas_som.py; until 2026-12-03 it was the share of the library
+# farther from the cell's weight than the molecule, which is ~0 everywhere for a molecule far from a reference space). The cell count is a layout choice (about 10 x 10).
 ATLAS_CHEM_COUNTRY = "Chemical space"
 # The country takes ATLAS_CHEM_AREA_CELLS grid cells of the map (shared equally by the provinces below), and
 # each province is a SOM lattice of ATLAS_CHEM_LATTICE x ATLAS_CHEM_LATTICE cells drawn inside its area, so
@@ -778,7 +828,10 @@ ATLAS_CHEM_SIGMA = 0.8
 #   eos19dk  molcompass                     MolCompass, a parametric t-SNE trained on ChEMBL (1.56M)
 # Their UMAP/t-SNE are fitted surrogates and their TMAP is the nearest reference molecule's position
 # (Hub descriptions), so coordinates mean something only relative to each model's own reference.
-_LAZYCHEMVIS_BLOCKS = {m: (f"{m}_x", f"{m}_y") for m in ("pca", "umap", "tsne", "tmap")}
+# PCA is left out (user decision 2026-12-03): at the scale of a SOM cell its ordering of cells tracks the chemistry
+# worst of the four projections (Spearman 0.06 to 0.19 against the cells' mean fingerprint similarity to the molecule,
+# t-SNE 0.47 to 0.61), and a SOM without it scores the same as with it (docs/2026-12-03_atlas_tile_size_and_chemical_space_trials.md).
+_LAZYCHEMVIS_BLOCKS = {m: (f"{m}_x", f"{m}_y") for m in ("umap", "tsne", "tmap")}
 ATLAS_CHEM_MODELS = {
     "eos1klk": {"subdir": PROJECTION_PREDS_SUBDIR, "blocks": _LAZYCHEMVIS_BLOCKS},
     "eos26a4": {"subdir": "eos26a4_projection", "blocks": _LAZYCHEMVIS_BLOCKS},
@@ -797,6 +850,17 @@ ATLAS_CHEM_PROVINCES = (
     ("Medicinal chemistry (ChEMBL)", "eos19dk"),
 )
 ATLAS_CHEM_ANCHOR = (0.5, 0.5)
+# Countries whose embedding positions are exchanged before the layout (user decision 2026-12-05: Antibiotic classes on top,
+# Drug-likeness below it, on the right edge): each pair's tiles are translated so that the country centroids trade places.
+ATLAS_SWAP_COUNTRIES = (("Antibiotic classes", "Drug-likeness and synthesis"),)
+# Cell swaps ((row, col), (row, col)) applied to the finished layout (chosen by eye 2026-12-05): the two bottom cells of the
+# Toxicity tip at (36, 22-23) trade places with two Absorption cells on Toxicity's east flank, so Toxicity no longer reaches
+# the sheet edge as a wedge; the third swap then slants the boundary to remove a one-cell Absorption tongue under it. Each tile keeps its province; only two cells of each tile exchange places.
+ATLAS_CELL_SWAPS = (
+    ((36, 22), (30, 26)),
+    ((36, 23), (31, 26)),
+    ((36, 22), (37, 22)),  # slants the Cardiotoxicity / Absorption boundary under Toxicity
+)
 # SOM settings (algorithm settings, not data cutoffs; review on the images): a batch SOM trained for
 # ATLAS_SOM_EPOCHS passes on a seeded random sample of ATLAS_SOM_TRAIN_N library compounds, with a Gaussian
 # neighbourhood that narrows from ATLAS_SOM_SIGMA[0] to ATLAS_SOM_SIGMA[1] cells.
@@ -805,3 +869,21 @@ ATLAS_CHEM_ANCHOR = (0.5, 0.5)
 ATLAS_SOM_TRAIN_N = 200_000
 ATLAS_SOM_EPOCHS = 40
 ATLAS_SOM_SIGMA = (3.0, 1.0)
+
+#: Compactness of countries and provinces in the atlas grid (step 17). Each region's slots drift to the
+#: centroid of its own cells for ``ATLAS_COMPACT_ITERS`` rounds; ``ATLAS_COMPACT_PULL`` is the weight kept
+#: on the correlation embedding (1 = off, 0 = pure compactness).
+ATLAS_COMPACT_PULL = 0.25
+ATLAS_COMPACT_ITERS = 12
+
+#: Noise seed of the atlas geography (step 19). Chosen by eye among seeds 1-6: it gives smooth borders
+#: with no self-crossing loops or hooks at thin necks (seed 42 folds Chemical space's edge on itself).
+ATLAS_GEO_SEED = 6
+
+#: Gaussian smoothing (cells) of every territory's cell mask in the atlas geography (step 19): rounds acute tips
+#: and thin slivers of the grid layout (0.55 left a two-cell tip on Helminths and a sliver of Toxicity).
+ATLAS_GEO_SMOOTH = 0.9
+
+#: Opening radius (cells) of every territory in the atlas geography (step 19): spikes, slivers and peninsulas
+#: narrower than twice this are cut and wedge tips are rounded. 0 = off (2026-12-05: spikes left by the border noise).
+ATLAS_GEO_OPEN = 0.7
