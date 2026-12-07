@@ -729,10 +729,11 @@ def build() -> str:
 # =============================================================================
 
 MODE_LABELS = {"none": "RF (ECFP)", "fast": "LazyQSAR (fast)", "slow": "LazyQSAR (slow)"}
-LEGEND_TOP = 0.89  # share of the figure height left to the panels; the letter b and the legend sit above it
+LEGEND_PAD_MM = 0.5  # between the bottom of the legend and the top of panel b
+PANEL_GAP = 3.5  # tight_layout h_pad between b and c (in font sizes); leaves room for the letter c
 
 
-def build_bars() -> tuple[str, float, float, float]:
+def build_bars(height_mm: float) -> tuple[str, float, float, float]:
     """Draw the AUROC (b) and AUPR (c) panels with matplotlib and return them as SVG.
 
     Two stacked panels: AUROC on top, AUPR at the bottom. A benchmark only gets a Polaris
@@ -740,6 +741,11 @@ def build_bars() -> tuple[str, float, float, float]:
     pr_auc, per defaults.metrics), drawn as a horizontal black line spanning that benchmark's bar
     group. The AUPR panel additionally shows, per benchmark, the "expected" AUPR of a no-skill
     classifier (the positive-class prevalence, i.e. ratio_test) as a dashed black line.
+
+    Parameters
+    ----------
+    height_mm : float
+        Height of the whole block (letter b, legend, both panels, x labels), in mm.
 
     Returns
     -------
@@ -766,7 +772,8 @@ def build_bars() -> tuple[str, float, float, float]:
     colors = stylia.ArticleColors()
     mode_colors = {"none": colors.silver, "fast": colors.cobalt, "slow": colors.crimson}
 
-    fig, axs = stylia.create_figure(nrows=2, ncols=1, width=1.0, height=0.6)
+    fig, axs = stylia.create_figure(nrows=2, ncols=1, width=1.0, height=1.0)
+    fig.set_size_inches(fig.get_size_inches()[0], height_mm / 25.4)
 
     n_modes = len(modes)
     bar_width = 0.8 / n_modes
@@ -832,10 +839,11 @@ def build_bars() -> tuple[str, float, float, float]:
     )
     # The letter b heads the lower block (top of the figure); the legend starts just below it.
     letter_h = stylia.FONTSIZE_BIG / 72 / fig.get_size_inches()[1]  # letter height, figure fraction
-    fig.legend(
+    legend = fig.legend(
         handles=legend_handles,
         loc="upper center",
-        bbox_to_anchor=(0.5, 1.0 - 1.3 * letter_h),
+        bbox_to_anchor=(0.5, 1.0 - letter_h),
+        borderaxespad=0.0,
         ncol=len(legend_handles),
         frameon=False,
     )
@@ -847,7 +855,10 @@ def build_bars() -> tuple[str, float, float, float]:
                     "color": colors.black}
     label_b = fig.text(0.0, 1.0, "b", va="top", **label_kwargs)
     label_c = fig.text(0.0, 0.5, "c", va="bottom", **label_kwargs)
-    fig.tight_layout(h_pad=5.6, rect=(0, 0, 1, LEGEND_TOP))
+    fig.canvas.draw()
+    legend_bottom = legend.get_window_extent().transformed(fig.transFigure.inverted()).y0
+    panels_top = legend_bottom - LEGEND_PAD_MM / height_mm
+    fig.tight_layout(h_pad=PANEL_GAP, rect=(0, 0, 1, panels_top))
     fig.canvas.draw()
     label_x = min(panel_axes[0].get_position().x0, panel_axes[1].get_position().x0) - 0.03
     label_b.set_position((label_x, 1.0))
@@ -891,7 +902,7 @@ def main():
     scheme_w = PAGE_W_MM
     scheme_h = PAGE_W_MM * H / W
 
-    bars, bars_w, bars_h, label_x = build_bars()
+    bars, bars_w, bars_h, label_x = build_bars(scheme_h)  # b+c as tall as a
     assert abs(bars_w - scheme_w) < 0.5, f"panels b/c are {bars_w:.1f} mm wide, not {scheme_w} mm"
 
     total_w = scheme_w
