@@ -729,7 +729,7 @@ def build() -> str:
 # =============================================================================
 
 MODE_LABELS = {"none": "RF (ECFP)", "fast": "LazyQSAR (fast)", "slow": "LazyQSAR (slow)"}
-LEGEND_TOP = 0.92  # share of the figure height left to the panels; the legend sits above it
+LEGEND_TOP = 0.89  # share of the figure height left to the panels; the letter b and the legend sit above it
 
 
 def build_bars() -> tuple[str, float, float, float]:
@@ -830,10 +830,12 @@ def build_bars() -> tuple[str, float, float, float]:
         Line2D([0], [0], color=colors.black, linewidth=stylia.LINEWIDTH_THICK, linestyle="--",
                label="Expected AUPR (prevalence)")
     )
+    # The letter b heads the lower block (top of the figure); the legend starts just below it.
+    letter_h = stylia.FONTSIZE_BIG / 72 / fig.get_size_inches()[1]  # letter height, figure fraction
     fig.legend(
         handles=legend_handles,
         loc="upper center",
-        bbox_to_anchor=(0.5, 1.0),
+        bbox_to_anchor=(0.5, 1.0 - 1.3 * letter_h),
         ncol=len(legend_handles),
         frameon=False,
     )
@@ -843,12 +845,12 @@ def build_bars() -> tuple[str, float, float, float]:
     # and its text keeps stylia's point sizes once stacked under the scheme.
     label_kwargs = {"fontsize": stylia.FONTSIZE_BIG, "fontweight": "bold", "ha": "left",
                     "color": colors.black}
-    label_b = fig.text(0.0, 1.0, "b", va="bottom", **label_kwargs)
+    label_b = fig.text(0.0, 1.0, "b", va="top", **label_kwargs)
     label_c = fig.text(0.0, 0.5, "c", va="bottom", **label_kwargs)
     fig.tight_layout(h_pad=5.6, rect=(0, 0, 1, LEGEND_TOP))
     fig.canvas.draw()
     label_x = min(panel_axes[0].get_position().x0, panel_axes[1].get_position().x0) - 0.03
-    label_b.set_position((label_x, panel_axes[0].get_position().y1 + 0.03))
+    label_b.set_position((label_x, 1.0))
     label_c.set_position((label_x, panel_axes[1].get_position().y1 + 0.03))
 
     buf = io.StringIO()
