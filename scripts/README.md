@@ -3028,6 +3028,12 @@ replaces `eos7d58`, which is no longer in the snapshot (same 49 columns).
 ## 26_molport_recipes.py
 Applies **fourteen** selection recipes to the condensed table and writes ~100 scaffold-diverse
 compounds each to `output/26_molport_recipes/`, plus `26_recipe_summary.csv`.
+**Model versions (2026-12-07):** every column name is `{model}_{vMajor}__{column}` at the Airtable snapshot's
+version, as step 25 writes it: the `version` columns of `config/molport_endpoints.csv` and
+`config/molport_recipe_blocks.csv` and the names written in the script were moved to the snapshot (the 15 ChEMBL
+models v5/v6 -> v1; eos2xeq v2, eos19mt v3, eos7ye0 v3 and eight more), and `eos7m30` replaces `eos7d58`. Scores
+will change once step 25 is rerun on the new files: the ChEMBL consensus scores changed with v1, and new
+major versions of the other models may give different values.
 
 **Full design note: [`docs/2026-12-05_molport_recipes.md`](../docs/2026-12-05_molport_recipes.md).**
 That file carries the per-recipe rationale, the evidence-quality table and the decisions still

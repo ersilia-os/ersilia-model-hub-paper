@@ -980,18 +980,19 @@ MOLPORT_CHUNK_SIZE = 10_000
 MOLPORT_LAST_CHUNK_SIZE = 2_863
 MOLPORT_N_COMPOUNDS = (MOLPORT_N_CHUNKS - 1) * MOLPORT_CHUNK_SIZE + MOLPORT_LAST_CHUNK_SIZE
 
-# The STANDARDIZED library (input/, which every model actually consumed) is NOT uniform: chunk 12
-# yields 9,998 rows and chunk 34 yields 9,997, because standardization dropped molecules the raw
-# chunk contained. The models are indexed by standardized position; the catalogue by raw position.
+# The STANDARDIZED library (input/, which every model actually consumed) is NOT uniform: 22 chunks are
+# short (config/molport_chunk_sizes.csv; e.g. chunk 12 yields 9,998 rows and chunk 34 yields 9,997)
+# because standardization dropped molecules the raw chunk contained. The models are indexed by standardized position; the catalogue by raw position.
 #
 # For a chunk where the two counts agree, standardized row i IS raw row i and the catalogue entry is
 # at `chunk * MOLPORT_CHUNK_SIZE + i`. Where they disagree, every row after the first dropped
 # molecule shifts by an unknown amount, and the molecules cannot be re-matched reliably because
 # standardization also rewrites structures (salt stripping, tautomers), so a raw SMILES need not
 # canonicalise to its standardized form. Step 26 therefore assigns MolPort IDs ONLY for chunks whose
-# counts agree — 531 of 533 — and leaves the ID blank elsewhere rather than guessing.
+# counts agree — 511 of 533 — and leaves the ID blank elsewhere rather than guessing.
 
-# Models whose MolPort precalculation is incomplete. Counted from S3 on 2026-12-05: a full model has
+# Historical record, read by no step since step 25 reads per-model files (2026-12-07): models whose
+# AI2050 MolPort chunk files were incomplete. Counted from S3 on 2026-12-05: a full model has
 # 533 result chunks. These are EXCLUDED from config/molport_endpoints.csv rather than used with
 # gaps, because a missing chunk silently removes 10,000 compounds from a rank.
 MOLPORT_INCOMPLETE = {

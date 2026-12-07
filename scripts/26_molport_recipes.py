@@ -104,7 +104,7 @@ CATALOGUE_SAMPLE_PER_PART = 200
 ABX_DIAGNOSTICS = {
     "abx_score": "eos11sm_v1__abx_score",
     "antibioticdb_neighbours_t05": "eos6ojg_v1__num_sim_0_5_all",
-    "similar_to_known_ab": "eos2xeq_v1__is_sim_known_ab",
+    "similar_to_known_ab": "eos2xeq_v2__is_sim_known_ab",
 }
 
 # Columns the antibiotic-novelty filter reads across the whole library.
@@ -112,11 +112,11 @@ NOVELTY_COLUMNS = [
     "eos11sm_v1__abx_score",
     "eos6ojg_v1__num_sim_0_5_all",
     "eos6ojg_v1__num_sim_0_3_all",
-    "eos2xeq_v1__is_sim_known_ab",
-    "eos2xeq_v1__fluoroquinolone_motif",
-    "eos2xeq_v1__nitrofuran_motif",
-    "eos2xeq_v1__betalactam_motif",
-    "eos2xeq_v1__carbepenem_motif",
+    "eos2xeq_v2__is_sim_known_ab",
+    "eos2xeq_v2__fluoroquinolone_motif",
+    "eos2xeq_v2__nitrofuran_motif",
+    "eos2xeq_v2__betalactam_motif",
+    "eos2xeq_v2__carbepenem_motif",
 ]
 
 # Antibiotic-novelty presets. Every preset excludes compounds flagged `is_sim_known_ab`, compounds
@@ -228,11 +228,11 @@ TRACK21_COLLINS = {
 # The three doors are near-orthogonal: these scores correlate with eos5nqn tolc at -0.25 to
 # -0.01 inside the STEP 1 pool.
 TRACK21_CHEMBL = [
-    "eos5eya_v5__consensus_score",  # E. coli
-    "eos2e3s_v5__consensus_score",  # P. aeruginosa
-    "eos6wb7_v5__consensus_score",  # K. pneumoniae
-    "eos9bpi_v5__consensus_score",  # Enterobacter
-    "eos21dr_v6__consensus_score",  # A. baumannii
+    "eos5eya_v1__consensus_score",  # E. coli
+    "eos2e3s_v1__consensus_score",  # P. aeruginosa
+    "eos6wb7_v1__consensus_score",  # K. pneumoniae
+    "eos9bpi_v1__consensus_score",  # Enterobacter
+    "eos21dr_v1__consensus_score",  # A. baumannii
 ]
 TRACK21_CHEMBL_THRESHOLD = 0.5
 TRACK21_CHEMBL_MIN_ORGANISMS = 3
@@ -322,10 +322,10 @@ TRACK22_COLLINS = {
 #   pairwise Tanimoto 0.148; nearly all new to the collins door; 3,068 (44%) also in
 #   Track 2.1 — the ChEMBL consensus scores track general antibacterial activity
 #   (S. aureus vs E. coli ChEMBL: Spearman 0.61). Track 2.2 becomes 7,451.
-TRACK22_CHEMBL_REQUIRED = "eos8lcw_v5__consensus_score"  # S. aureus
+TRACK22_CHEMBL_REQUIRED = "eos8lcw_v1__consensus_score"  # S. aureus
 TRACK22_CHEMBL_OTHERS = [
-    "eos81zy_v6__consensus_score",  # E. faecium
-    "eos5q52_v5__consensus_score",  # S. pneumoniae
+    "eos81zy_v1__consensus_score",  # E. faecium
+    "eos5q52_v1__consensus_score",  # S. pneumoniae
 ]
 TRACK22_CHEMBL_THRESHOLD = 0.5
 TRACK22_CHEMBL_MIN_OTHERS = 1
@@ -368,9 +368,9 @@ TRACK22_RECIPES = {"track22_grampos"}
 #   a positive prediction. Treat it as enrichment, not proof.
 TRACK21B_GRAMPOS = [
     "eos18ie_v1__saureus_inhibition_probability",  # S. aureus (Wong 2024)
-    "eos8lcw_v5__consensus_score",  # S. aureus (ChEMBL)
-    "eos81zy_v6__consensus_score",  # E. faecium (ChEMBL)
-    "eos5q52_v5__consensus_score",  # S. pneumoniae (ChEMBL)
+    "eos8lcw_v1__consensus_score",  # S. aureus (ChEMBL)
+    "eos81zy_v1__consensus_score",  # E. faecium (ChEMBL)
+    "eos5q52_v1__consensus_score",  # S. pneumoniae (ChEMBL)
 ]
 TRACK21B_MAX_PERCENTILE = 0.75
 TRACK21B_RECIPES = {"track21b_gramneg_selective"}
@@ -491,7 +491,7 @@ def survey_parts(parts):
     The catalogue follows RAW library order, in which every chunk is exactly MOLPORT_CHUNK_SIZE
     rows (except the last), so a compound's catalogue position is `chunk * MOLPORT_CHUNK_SIZE +
     row` — but only while the standardized chunk the models consumed still has one row per raw row.
-    Where standardization dropped molecules (chunk 12 loses 2, chunk 34 loses 3), every row after
+    Where standardization dropped molecules (22 chunks, e.g. chunk 12 loses 2), every row after
     the first drop shifts by an unknown amount and no catalogue position can be trusted.
 
     Row counts come from each part's parquet footer, so nothing is read from disk twice.
@@ -1012,11 +1012,11 @@ def step1_criteria(df, class_columns):
         (axis, criterion name, boolean keep-mask), in the order signed off.
     """
     def admet(name):
-        return df[f"eos7d58_v1__{name}"]
+        return df[f"eos7m30_v1__{name}"]
 
-    n_tox21 = (df[[f"eos7d58_v1__{c}" for c in STEP1_TOX21]]
+    n_tox21 = (df[[f"eos7m30_v1__{c}" for c in STEP1_TOX21]]
                > STEP1_TOX21_THRESHOLD).sum(axis=1)
-    n_chemfh = (df[[f"eos7ye0_v2__{c}" for c in STEP1_CHEMFH]] >= 0.5).sum(axis=1)
+    n_chemfh = (df[[f"eos7ye0_v3__{c}" for c in STEP1_CHEMFH]] >= 0.5).sum(axis=1)
     lo, hi = STEP1_MW_RANGE
 
     return [
@@ -1026,8 +1026,8 @@ def step1_criteria(df, class_columns):
         ("physchem", f"logP <= {STEP1_MAX_LOGP}", admet("logp") <= STEP1_MAX_LOGP),
         ("physchem", f"nsps_score > {STEP1_MIN_NSPS}",
          df["eos12x7_v1__nsps_score"] > STEP1_MIN_NSPS),
-        ("alerts", "no PAINS alert", df["eos2xeq_v1__has_pains"] < 0.5),
-        ("alerts", "no Brenk alert", df["eos2xeq_v1__has_brenk"] < 0.5),
+        ("alerts", "no PAINS alert", df["eos2xeq_v2__has_pains"] < 0.5),
+        ("alerts", "no Brenk alert", df["eos2xeq_v2__has_brenk"] < 0.5),
         ("alerts", f"at most {STEP1_MAX_CHEMFH_FLAGS} of 7 ChemFH flags",
          n_chemfh <= STEP1_MAX_CHEMFH_FLAGS),
         ("toxicity", f"HepG2 cytotoxicity <= {STEP1_MAX_HEPG2}",
@@ -1041,7 +1041,7 @@ def step1_criteria(df, class_columns):
         ("antibiotic", "no antibiotic class fires (eos19mt)",
          df[class_columns].max(axis=1) < 0.5),
         ("antibiotic", "not similar to known antibiotics (eos2xeq)",
-         df["eos2xeq_v1__is_sim_known_ab"] < 0.5),
+         df["eos2xeq_v2__is_sim_known_ab"] < 0.5),
         ("antibiotic", "no AntibioticDB neighbour at Tanimoto >= 0.3",
          df["eos6ojg_v1__num_sim_0_3_all"] == 0),
         ("antibiotic", f"abx_score <= {STEP1_MAX_ABX_SCORE}",
@@ -1051,16 +1051,16 @@ def step1_criteria(df, class_columns):
 
 def step1_columns(available):
     """Return the condensed-table columns STEP 1 reads, given the columns that exist."""
-    classes = sorted(c for c in available if c.startswith("eos19mt_v2__"))
+    classes = sorted(c for c in available if c.startswith("eos19mt_v3__"))
     fixed = (
-        [f"eos7d58_v1__{c}" for c in
+        [f"eos7m30_v1__{c}" for c in
          ["molecular_weight", "qed", "logp"] + STEP1_TOX21]
-        + [f"eos7ye0_v2__{c}" for c in STEP1_CHEMFH]
+        + [f"eos7ye0_v3__{c}" for c in STEP1_CHEMFH]
         + ["eos12x7_v1__nsps_score",
            "eos42ez_v1__cytotoxicity_hepg2", "eos42ez_v1__cytotoxicity_hskmc",
            "eos42ez_v1__cytotoxicity_imr90",
-           "eos2xeq_v1__has_pains", "eos2xeq_v1__has_brenk",
-           "eos2xeq_v1__is_sim_known_ab", "eos6ojg_v1__num_sim_0_3_all",
+           "eos2xeq_v2__has_pains", "eos2xeq_v2__has_brenk",
+           "eos2xeq_v2__is_sim_known_ab", "eos6ojg_v1__num_sim_0_3_all",
            "eos11sm_v1__abx_score"]
     )
     return fixed, classes
@@ -1503,13 +1503,13 @@ def novelty_mask(parts, preset):
     # Each criterion is recorded on its own (how many compounds IT would remove, library-wide) as
     # well as applied cumulatively, so overlapping criteria are visible rather than hidden.
     criteria = {
-        "similar_to_known_ab": df["eos2xeq_v1__is_sim_known_ab"] < 0.5,
+        "similar_to_known_ab": df["eos2xeq_v2__is_sim_known_ab"] < 0.5,
         "antibioticdb_t05": df["eos6ojg_v1__num_sim_0_5_all"] == 0,
         "antibiotic_motif": (
-            (df["eos2xeq_v1__fluoroquinolone_motif"] < 0.5)
-            & (df["eos2xeq_v1__nitrofuran_motif"] < 0.5)
-            & (df["eos2xeq_v1__betalactam_motif"] < 0.5)
-            & (df["eos2xeq_v1__carbepenem_motif"] < 0.5)
+            (df["eos2xeq_v2__fluoroquinolone_motif"] < 0.5)
+            & (df["eos2xeq_v2__nitrofuran_motif"] < 0.5)
+            & (df["eos2xeq_v2__betalactam_motif"] < 0.5)
+            & (df["eos2xeq_v2__carbepenem_motif"] < 0.5)
         ),
         "abx_score": df["eos11sm_v1__abx_score"] <= rules["max_abx_score"],
     }
