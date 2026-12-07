@@ -70,6 +70,11 @@ HUB_REPORTS_URL = (
 )
 HUB_REPORTS_SUBDIR = "hub_reports"  # under data/raw/chembl_model_reports/
 
+# LazyQSAR release benchmarked in the x03 supplementary figure: the folder of ersilia-ml-benchmark's
+# published results (output/lazyqsar/{version}/all_results.csv in eosvc-public) that 00_download_data.py
+# stages, and the version named in the figure title. v3.9.0 (polaris data source) uploaded 2026-12-07.
+LAZYQSAR_VERSION = "v3.9.0"
+
 # Polaris leaderboard reference scores (best score and official metric per benchmark) for the LazyQSAR
 # benchmark plot, taken from ersilia-ml-benchmark's src/common/defaults.py at a pinned commit (the last one
 # that changed it, 2026-08-06). 00_download_data.py parses its `benchmarks` and `metrics` dictionaries as

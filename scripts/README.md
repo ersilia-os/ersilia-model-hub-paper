@@ -2967,6 +2967,11 @@ public output column of each sub-model, mapped through the model's `reports.csv`
 staged files; writes `output/x02_pathogen_model_summary_table/pathogen_model_summary_table.csv`.
 
 ## x03_lazyqsar_benchmark.py
-Supplementary figure: LazyQSAR v3.4.2 on 13 TDC benchmarks (AUROC and AUPR) against the best Polaris leaderboard score
+Supplementary figure: LazyQSAR v3.9.0 on 13 TDC benchmarks (AUROC and AUPR) against the best Polaris leaderboard score
 of each benchmark's official metric. Reads `data/raw/lazyqsar_benchmark/all_results.csv` and `polaris_reference.csv`
 (both staged by step 00); writes `output/x03_lazyqsar_benchmark/`.
+**Version:** `LAZYQSAR_VERSION` in `src/default.py` sets both the results folder step 00 downloads
+(`ersilia-ml-benchmark/output/lazyqsar/{version}/` in `eosvc-public`) and the figure title. It is `v3.9.0`, the run on
+the Polaris data (`data_source = polaris`), published on 2026-12-07; it replaced `v3.4.2` on the same day. The
+`v3.9.0-eosbench` run (same benchmarks, `data_source = eosbench`) is not used. The Polaris reference lines are unchanged:
+the pinned `defaults.py` best scores equal the rank-1 scores of v3.9.0's `leaderboard_reference.csv`.

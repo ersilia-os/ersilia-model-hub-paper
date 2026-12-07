@@ -1,4 +1,6 @@
-"""Plot LazyQSAR v3.4.2 benchmark results (AUROC / AUPR vs Polaris LeaderBoard Best).
+"""Plot LazyQSAR benchmark results (AUROC / AUPR vs Polaris LeaderBoard Best).
+
+The LazyQSAR release is LAZYQSAR_VERSION in src/default.py (currently v3.9.0, polaris data source).
 
 Reproduces, unchanged, the two-panel plot built in merge_plot_results.py of the
 ersilia-ml-benchmark companion repo.
@@ -15,6 +17,7 @@ Output
 """
 
 import os
+import sys
 
 import numpy as np
 import pandas as pd
@@ -23,6 +26,10 @@ from matplotlib.patches import Patch
 from matplotlib.lines import Line2D
 
 root = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(os.path.join(root, "..", "src"))
+
+from default import LAZYQSAR_VERSION
+
 repo_root = os.path.abspath(os.path.join(root, ".."))
 data_csv = os.path.join(repo_root, "data", "raw", "lazyqsar_benchmark", "all_results.csv")
 reference_csv = os.path.join(repo_root, "data", "raw", "lazyqsar_benchmark", "polaris_reference.csv")
@@ -121,7 +128,7 @@ for panel_i, (score_col, metric_name, ylabel, ylim, ytick_step) in enumerate(PAN
 legend_handles = [Patch(color=mode_colors[mode], label=MODE_LABELS[mode]) for mode in modes]
 legend_handles.append(Line2D([0], [0], color=colors.black, linewidth=stylia.LINEWIDTH_THICK, label="Polaris LeaderBoard Best"))
 legend_handles.append(Line2D([0], [0], color=colors.black, linewidth=stylia.LINEWIDTH_THICK, linestyle="--", label="Expected AUPR (prevalence)"))
-fig.suptitle("LazyQSAR v3.4.2 benchmark results", y=1.06, fontsize=stylia.FONTSIZE_BIG)
+fig.suptitle(f"LazyQSAR {LAZYQSAR_VERSION} benchmark results", y=1.06, fontsize=stylia.FONTSIZE_BIG)
 fig.legend(
     handles=legend_handles,
     loc="upper center",
