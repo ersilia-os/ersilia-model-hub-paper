@@ -425,6 +425,63 @@ RECIPES = {
     ),
 }
 
+# ---------------------------------------------------------------------------
+# STEP 2 tracks
+# ---------------------------------------------------------------------------
+# Each track scores exactly like its base recipe; only the label and story differ. What sets a
+# track apart is its eligibility (the "doors" a compound enters through), which is applied in
+# scripts/26_molport_recipes.py, not here. Listed in the order step 26 reports them.
+TRACKS = {
+    "track21_gramneg": dict(
+        base="gramneg",
+        label="Track 2.1 - Gram-negative (three-door entry)",
+        story=(
+            "STEP 2's Gram-negative track. Eligibility is a union, not a cascade: a compound enters "
+            "through GNEProp (eos5nqn, both endpoints at 0.2), through the Collins-lab Chemprop "
+            "models (eos4e40 or eos3804 at 0.5), or through the ChEMBL consensus models (at least 3 "
+            "of 5 Gram-negative organisms at 0.5). The doors share almost nothing, so they act as "
+            "independent votes. The route column records which door(s) admitted each compound."
+        ),
+    ),
+    "track22_grampos": dict(
+        base="grampos",
+        label="Track 2.2 - Gram-positive (two-door entry)",
+        story=(
+            "STEP 2's Gram-positive track, drawing from the STEP 1 survivors. Eligibility is a "
+            "union of doors: the Collins-lab S. aureus model (eos18ie, Wong et al. 2024) at 0.3, or "
+            "the ChEMBL consensus models with S. aureus at 0.5 required plus E. faecium or S. "
+            "pneumoniae at 0.5. Ranking inside the pool is the Gram-positive recipe's own, with no "
+            "permeability gate. The route column records which door(s) admitted each compound."
+        ),
+    ),
+    "track21b_gramneg_selective": dict(
+        base="gramneg",
+        label="Track 2.1b - Gram-negative, selective (not Gram-positive)",
+        story=(
+            "The Track 2.1 pool, kept only where no Gram-positive model predicts activity: the "
+            "Collins-lab S. aureus model and the three Gram-positive ChEMBL consensus models must "
+            "all score below the library 75th percentile. 'Selective' means 'not predicted "
+            "Gram-positive active', which is enrichment rather than proof."
+        ),
+    ),
+    "track22b_broad": dict(
+        base="eskape",
+        label="Track 2.2b - Broad-spectrum (Gram-positive and Gram-negative)",
+        story=(
+            "The narrowed Track 2.2 pool, kept only where there is also Gram-negative evidence that "
+            "does not come from the ChEMBL consensus models: the GNEProp door, the Collins-lab "
+            "Gram-negative models, or a CO-ADD / EU-OpenScreen Gram-negative hit (0.65). The ChEMBL "
+            "Gram-negative models are left out because they track general antibacterial activity. "
+            "Ranked by the ESKAPE breadth recipe. The route column shows the Gram-positive door(s), "
+            "then the Gram-negative evidence."
+        ),
+    ),
+}
+for _name, _track in TRACKS.items():
+    RECIPES[_name] = dict(
+        RECIPES[_track["base"]], label=_track["label"], story=_track["story"]
+    )
+
 
 def taxonomy():
     """Return {organism: (organism_class, phylum)} from the manuscript's taxonomy config."""
