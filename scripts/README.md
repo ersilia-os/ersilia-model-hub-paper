@@ -2974,7 +2974,7 @@ predict: score), drawn in code with RDKit molecules; it is `make_figure.py` from
 benchmark's official metric. Reads `data/raw/lazyqsar_benchmark/all_results.csv` and `polaris_reference.csv` (both
 staged by step 00); writes `Figure_SX.svg`, `.pdf` and `.png` to `output/x03_lazyqsar_benchmark/`.
 **Layout:** the scheme and the matplotlib panels are both 180 mm wide; they are stacked as SVG and converted with
-`rsvg-convert` (conda-forge `librsvg`), so the PDF stays vector. Panels b+c are as tall as a (63.7 mm); the figure is 180 × 134 mm. It needs `Arial.ttf` and
+`rsvg-convert` (conda-forge `librsvg`), so the PDF stays vector. The scheme is scaled so its content spans the plot frames of b and c (10.3–178.2 mm); b+c are as tall as a (64.5 mm), and the figure is 180 × 136 mm. It needs `Arial.ttf` and
 `Arial Bold.ttf` in `~/.fonts` or `~/.local/share/fonts` (not in the repo). Panel letters and the combined layout depart
 from `docs/figure_conventions.md` on purpose.
 **Version:** `LAZYQSAR_VERSION` in `src/default.py` sets the results folder step 00 downloads

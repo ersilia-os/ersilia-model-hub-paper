@@ -733,7 +733,7 @@ LEGEND_PAD_MM = 0.5  # between the bottom of the legend and the top of panel b
 PANEL_GAP = 3.5  # tight_layout h_pad between b and c (in font sizes); leaves room for the letter c
 
 
-def build_bars(height_mm: float) -> tuple[str, float, float, float]:
+def build_bars(height_mm: float) -> tuple[str, float, float, float, tuple[float, float]]:
     """Draw the AUROC (b) and AUPR (c) panels with matplotlib and return them as SVG.
 
     Two stacked panels: AUROC on top, AUPR at the bottom. A benchmark only gets a Polaris
@@ -749,9 +749,10 @@ def build_bars(height_mm: float) -> tuple[str, float, float, float]:
 
     Returns
     -------
-    tuple of (str, float, float, float)
-        The SVG document, the figure width and height in mm, and the x position (mm) of the
-        panel letters, so panel a can be lettered in line with b and c.
+    tuple of (str, float, float, float, (float, float))
+        The SVG document, the figure width and height in mm, the x position (mm) of the panel
+        letters, and the left and right edges (mm) of the plot frames, so panel a can be lettered
+        and aligned in line with b and c.
     """
     reference = pd.read_csv(reference_csv)
     benchmarks = dict(zip(reference["benchmark"], reference["leaderboard_best"]))
@@ -867,7 +868,8 @@ def build_bars(height_mm: float) -> tuple[str, float, float, float]:
     buf = io.StringIO()
     fig.savefig(buf, format="svg", transparent=False, metadata={"Date": None})
     width_mm, height_mm = (float(v) * 25.4 for v in fig.get_size_inches())
-    return buf.getvalue(), width_mm, height_mm, label_x * width_mm
+    frame = panel_axes[0].get_position()
+    return buf.getvalue(), width_mm, height_mm, label_x * width_mm, (frame.x0 * width_mm, frame.x1 * width_mm)
 
 
 # =============================================================================
@@ -876,6 +878,7 @@ def build_bars(height_mm: float) -> tuple[str, float, float, float]:
 
 TOP_PAD_MM = 5.0  # room above the scheme for the letter a
 GAP_MM = 2.0  # between the bottom of the scheme and the legend of panels b and c
+SCHEME_MARGIN = 64  # canvas px of white margin left and right of the scheme content (make_figure.py layout)
 
 
 def nested(svg: str, x: float, y: float, width: float, height: float) -> str:
@@ -899,13 +902,20 @@ def main():
     shrunk = sorted({smi for smi, r in _DRAWN if r < 0.98 * max(ratios)})
     if shrunk:
         print("warning: drawn smaller than the common bond length:", ", ".join(shrunk))
-    scheme_w = PAGE_W_MM
-    scheme_h = PAGE_W_MM * H / W
+    # The scheme is scaled so that its content (inside SCHEME_MARGIN) spans the plot frames of b
+    # and c exactly. The frame edges depend on the tick labels, not on the figure height, so a
+    # first draw finds them and a second draws b+c as tall as the scaled scheme.
+    _, _, _, _, (frame_x0, frame_x1) = build_bars(PAGE_W_MM * H / W)
+    mm_per_px = (frame_x1 - frame_x0) / (W - 2 * SCHEME_MARGIN)
+    scheme_x = frame_x0 - SCHEME_MARGIN * mm_per_px
+    scheme_w = W * mm_per_px
+    scheme_h = H * mm_per_px
 
-    bars, bars_w, bars_h, label_x = build_bars(scheme_h)  # b+c as tall as a
-    assert abs(bars_w - scheme_w) < 0.5, f"panels b/c are {bars_w:.1f} mm wide, not {scheme_w} mm"
+    bars, bars_w, bars_h, label_x, frame = build_bars(scheme_h)  # b+c as tall as a
+    assert abs(bars_w - PAGE_W_MM) < 0.5, f"panels b/c are {bars_w:.1f} mm wide, not {PAGE_W_MM} mm"
+    assert max(abs(frame[0] - frame_x0), abs(frame[1] - frame_x1)) < 0.05, "plot frames moved"
 
-    total_w = scheme_w
+    total_w = bars_w
     total_h = TOP_PAD_MM + scheme_h + GAP_MM + bars_h
     letter_size = stylia.FONTSIZE_BIG * 25.4 / 72  # pt -> mm (the page's user unit)
     letter_color = to_hex(stylia.ArticleColors().black)
@@ -913,7 +923,7 @@ def main():
         f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" '
         f'width="{total_w:.3f}mm" height="{total_h:.3f}mm" viewBox="0 0 {total_w:.3f} {total_h:.3f}">\n'
         f'<rect width="{total_w:.3f}" height="{total_h:.3f}" fill="#ffffff"/>\n'
-        + nested(scheme, 0, TOP_PAD_MM, scheme_w, scheme_h) + "\n"
+        + nested(scheme, scheme_x, TOP_PAD_MM, scheme_w, scheme_h) + "\n"
         + f'<text x="{label_x:.3f}" y="{TOP_PAD_MM - 1.0:.3f}" font-family="{FONT}" '
         f'font-size="{letter_size:.3f}" font-weight="700" fill="{letter_color}">a</text>\n'
         + nested(bars, 0, TOP_PAD_MM + scheme_h + GAP_MM, bars_w, bars_h) + "\n"
@@ -926,6 +936,7 @@ def main():
     subprocess.run(["rsvg-convert", "-f", "png", "-d", "600", "-p", "600", "-o", OUT_PNG, OUT_SVG],
                    check=True)
     print(f"Figure: {total_w:.0f} x {total_h:.1f} mm (scheme {scheme_h:.1f} mm, panels b/c {bars_h:.1f} mm)")
+    print(f"Scheme content and plot frames span {frame[0]:.2f}-{frame[1]:.2f} mm")
     print(f"wrote {', '.join(os.path.relpath(p, repo_root) for p in (OUT_SVG, OUT_PDF, OUT_PNG))}")
 
 
