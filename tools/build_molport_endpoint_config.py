@@ -126,18 +126,27 @@ SPECS = {
     "eos74km": dict(role="activity", recipe="eskape", direction="higher"),
     # --- Malaria ----------------------------------------------------------------
     "eos4an7": dict(role="activity", recipe="malaria", direction="higher"),
-    # ADMET panel. eos7m30 replaces eos7d58 (identical columns). Its toxicity endpoints are
-    # liabilities and its physicochemical descriptors are annotation (EOS7M30_ROLES below); every
-    # other column is ADME.
-    "eos7m30": dict(role="adme", recipe="all", direction="na"),
+    # Added 2026-12-07. Directions follow config/endpoint_selection.csv.
+    "eos4rta": dict(role="activity", recipe="malaria", direction="higher"),
+    "eos4zfy": dict(role="activity", recipe="malaria", direction="higher"),
+    "eos80ch": dict(role="activity", recipe="malaria", direction="higher"),
     # --- Shared across every recipe ---------------------------------------------
     "eos7dg4": dict(role="annotation", recipe="all", direction="na"),
     "eos42ez": dict(role="counter", recipe="all", direction="lower"),
+    # MMV HepG2 cytotoxicity (added 2026-12-07); in config/cytotoxicity_models.csv, like eos42ez.
+    "eos3le9": dict(role="counter", recipe="all", direction="lower"),
     "eos7ye0": dict(role="counter", recipe="all", direction="lower"),
     "eos11sm": dict(role="abx", recipe="all", direction="higher"),
     "eos2xeq": dict(role="abx", recipe="all", direction="higher"),
     "eos6ojg": dict(role="abx", recipe="all", direction="higher"),
     "eos19mt": dict(role="abx", recipe="all", direction="higher"),
+    # --- ADMET panels -----------------------------------------------------------
+    # ADMET panel. eos7m30 replaces eos7d58 (identical columns). Its toxicity endpoints are
+    # liabilities and its physicochemical descriptors are annotation (EOS7M30_LIABILITY and
+    # EOS7M30_ANNOTATION below); every other column is ADME.
+    "eos7m30": dict(role="adme", recipe="all", direction="na"),
+    # PhaKinPro pharmacokinetic panel (added 2026-12-07). Carried as ADME, not scored.
+    "eos39dp": dict(role="adme", recipe="all", direction="na"),
 }
 
 # The one column of a ChEMBL consensus model that is scored. Where a model emits it, its per-assay
