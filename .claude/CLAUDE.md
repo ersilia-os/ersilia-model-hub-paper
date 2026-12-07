@@ -32,7 +32,7 @@ This is the by-default structure of the repository. Not all folders are mandator
 
 - **Feed figures from summary CSVs, not raw datasets.** A figure's data must come from a small pre-aggregated CSV; if the needed summary doesn't exist in the source repo, create it there (a small export) and stage only that via `scripts/00_download_data.py` — never copy full per-molecule datasets into this repo.
 
-- Scripts in `scripts/` must be numbered sequentially (`01_preprocess.py`, `02_train.py`, ...) and outputs in `output/` should follow the same numbering.
+- Scripts in `scripts/` must be numbered sequentially (`01_preprocess.py`, `02_train.py`, ...) and outputs in `output/` should follow the same numbering. Main-text figures come first, in figure order; scripts that only feed supplementary figures or tables take an `x` prefix (`x01_`, `x02_`, ...) after the main sequence.
 
 - Do **not** create new folders at the root level outside the ones listed above.
 
@@ -132,6 +132,8 @@ Use Markdown. A naming convention like `YYYY-MM-DD_topic.md` or `NN_topic.md` ke
 | **2 — GitHub** | Static raw files with a stable public URL | Ersilia reference library, DrugBank SMILES |
 | **3 — Airtable** | Airtable metadata exports | Ersilia Model Hub metadata |
 | **4 — Isaura** | Pre-computed model predictions for a compound library | Annotation model outputs for the reference library |
+
+**Exception:** the GitHub activity snapshot (commits, issues, people) changes daily, so it is collected by step `02_community_stats.py --refresh` (its only consumer), not by `00`; step `00` stays fully pinned.
 
 Files that have no automated source yet (manually curated or not yet published) go in `config/` and are committed to git. Add a `NOTE:` comment in Section 1 of `00_download_data.py` so the future automation step is easy to find.
 

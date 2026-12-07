@@ -17,7 +17,7 @@ data enters any of them):
     :func:`plotting_utils.sentence_case`, under the stylia print/article style, and writes PNG
     **and** PDF.
   - :class:`ActivitySelfPerformancePlot` / :class:`PathogenSubsetPerformancePlot` — moved here from
-    the property-predictor figures (former step 13) since their data, activity-endpoints-predicting-
+    the property-predictor figures (a former standalone script) since their data, activity-endpoints-predicting-
     each-other, is bioactivity-only and now comes from step 09 itself.
 
 Colour encodes ``organism_class`` in the first three, and is a **secondary** encoding everywhere: the
@@ -27,7 +27,9 @@ warns against using colour as the sole encoding beyond that, and there are 12 pa
 The 6 organism classes fit comfortably, and using one shared key across the three panels means a
 reader learns it once.
 
-Consensus endpoints are drawn as a distinct marker rather than a distinct colour. They are not fair
+Consensus endpoints are drawn as a distinct marker rather than a distinct colour (hollow diamonds,
+except in :class:`EndpointSpecificityPlot`, where individual endpoints are very small dots and the
+consensus ones are larger filled dots with a dark edge). They are not fair
 comparators — a ``consensus_score`` column is its model's aggregate over the very peers it is scored
 against, so its agreement is inflated by construction — and the panels have to let a reader discount
 them without hiding them.
@@ -94,11 +96,11 @@ class EndpointUprankingPlot(BasePlot):
 
     Boxes are ordered by median so the panel reads as a ranking of the pathogens' blocks, not as
     config order. Each pathogen's endpoint count is on the axis, because a 6-endpoint box and a
-    64-endpoint box are not equally informative and the box alone does not say which is which.
+    63-endpoint box are not equally informative and the box alone does not say which is which.
     """
 
     #: 12 pathogens over 4/6 of the print width leaves ~10 mm per box, which holds a rotated genus
-    #: label and a 64-point swarm without either crowding the other.
+    #: label and a 63-point swarm without either crowding the other.
     def __init__(self, table, ax=None, cells=(2, 4), seed=RANDOM_SEED):
         super().__init__(ax=ax, cells=cells)
         self.name = "09_endpoint_upranking"
@@ -136,6 +138,26 @@ class EndpointUprankingPlot(BasePlot):
         _class_legend(self.ax, block, loc="lower left")
 
 
+#: Short class names for the specificity key (2026-12-06, user-directed), so the key covers less of
+#: the points. Same order and colours as CLASS_COLORS.
+CLASS_SHORT_LABELS = {
+    "Gram-negative bacteria": "Gram\u2212",
+    "Gram-positive bacteria": "Gram+",
+    "Mycobacteria (acid-fast)": "Mycobacteria",
+    "Fungi": "Fungi",
+    "Protozoa": "Protozoa",
+    "Helminths": "Helminths",
+}
+
+#: Individual endpoints as very small dots (2026-12-06, user-directed; replaced the per-class KDE
+#: clouds). Consensus endpoints stay as larger filled circles.
+SPEC_POINT_SIZE = 1.5
+SPEC_CONSENSUS_SIZE = 16
+
+#: Plot frame of the specificity panel (2026-12-06, user-directed, for the figure layout).
+SPEC_FRAME_MM = (33.35, 33.35)
+
+
 class EndpointSpecificityPlot(BasePlot):
     """Same-pathogen against different-pathogen median AUROC, one point per endpoint.
 
@@ -143,151 +165,62 @@ class EndpointSpecificityPlot(BasePlot):
     the RIGHT of it ranks its own pathogen's actives better than other pathogens' — the behaviour
     the endpoint exists to have. An endpoint ON the diagonal ranks every pathogen's actives equally
     well, so whatever it is measuring is not specific to its own organism. An endpoint low on BOTH
-    axes ranks nothing well.
+    axes ranks nothing well. Only the diagonal is drawn; the chance lines at 0.5 were removed
+    (2026-12-06, user-directed).
 
-    The two chance lines are drawn as well, since the bottom-left quadrant they cut off — below
-    chance in both directions — is where an inverted or degenerate endpoint lands.
+    Individual endpoints are very small dots in the class colour; consensus endpoints are larger
+    filled dots with a dark edge, so they can still be discounted by eye.
     """
 
-    #: Square footprint: both axes are the same quantity on the same scale, so an unequal aspect
-    #: would tilt the identity diagonal and make the comparison the panel exists for harder to read.
-    def __init__(self, table, ax=None, cells=(3, 3)):
+    #: The frame is fixed at :data:`SPEC_FRAME_MM`; the page grows around it. Equal aspect and identical
+    #: limits keep the axes box square, so the identity diagonal sits at 45 degrees.
+    def __init__(self, table, ax=None, cells=(1.44, 1.44)):
         super().__init__(ax=ax, cells=cells)
         self.name = "09_endpoint_specificity"
+        self.frame_mm = SPEC_FRAME_MM
+        x_col, y_col = "auroc_out_same_median", "auroc_out_diff_median"
 
-        block = table.dropna(subset=["auroc_out_same_median", "auroc_out_diff_median"])
+        if x_col not in table or y_col not in table:
+            self._unavailable()
+            return
+        block = table.dropna(subset=[x_col, y_col])
         if not len(block):
             self._unavailable()
             return
 
-        lo = float(min(block["auroc_out_same_median"].min(),
-                       block["auroc_out_diff_median"].min())) - 0.03
-        hi = float(max(block["auroc_out_same_median"].max(),
-                       block["auroc_out_diff_median"].max())) + 0.03
-        self.ax.plot([lo, hi], [lo, hi], linestyle="--", linewidth=0.8, color=REFERENCE_LINE,
+        lo = float(min(block[x_col].min(), block[y_col].min())) - 0.03
+        hi = float(max(block[x_col].max(), block[y_col].max())) + 0.03
+        self.ax.plot([lo, hi], [lo, hi], linestyle="--", linewidth=0.6, color=REFERENCE_LINE,
                      zorder=1)
-        self.ref_line(PREDICTOR_CHANCE_LEVEL, axis="x")
-        self.ref_line(PREDICTOR_CHANCE_LEVEL, axis="y")
 
-        for consensus, marker, size in ((False, ENDPOINT_MARKER, POINT_SIZE),
-                                        (True, CONSENSUS_MARKER, CONSENSUS_POINT_SIZE)):
-            g = block[block["is_consensus"] == consensus]
-            if not len(g):
-                continue
-            self.ax.scatter(g["auroc_out_same_median"], g["auroc_out_diff_median"],
-                            s=size, marker=marker, alpha=POINT_ALPHA, zorder=3,
-                            color=[_class_color(c) for c in g["organism_class"]],
-                            edgecolors=INK if consensus else "none",
-                            linewidths=0.5 if consensus else 0)
+        indiv = block[~block["is_consensus"]]
+        self.ax.scatter(indiv[x_col], indiv[y_col], s=SPEC_POINT_SIZE, marker="o",
+                        color=[_class_color(c) for c in indiv["organism_class"]],
+                        edgecolors="none", zorder=3)
+
+        cons = block[block["is_consensus"]]
+        if len(cons):
+            self.ax.scatter(cons[x_col], cons[y_col], s=SPEC_CONSENSUS_SIZE, marker="o",
+                            color=[_class_color(c) for c in cons["organism_class"]],
+                            edgecolors=INK, linewidths=0.4, zorder=4)
 
         self.ax.set_xlim(lo, hi)
         self.ax.set_ylim(lo, hi)
         self.ax.set_aspect("equal", adjustable="box")
-        self.label(xlabel="median AUROC, own pathogen",
-                   ylabel="median AUROC, other pathogens")
-        _class_legend(self.ax, block, loc="upper left")
-
-
-class EndpointSpecificityOverlapPlot(BasePlot):
-    """Same-pathogen against different-pathogen median raw top-1000 shared-actives COUNT (not
-    Jaccard), one point per endpoint — the same comparison as :class:`EndpointSpecificityPlot`, with
-    the axis metric swapped from AUROC self-performance to
-    :func:`eval_endpoint_quality.overlap_endpoint_stats`'s raw overlap count, to compare which
-    reads better (2026-09-03, user-directed).
-
-    No chance-level reference line: the expected overlap of two UNRELATED top-1000 sets over the
-    ~1.35M-compound library is a small, near-zero constant, unlike AUROC's clean 0.5, so only the
-    identity diagonal is drawn.
-    """
-
-    #: Square footprint, same reasoning as EndpointSpecificityPlot: both axes are the same count on
-    #: the same 0-1000 scale, so an unequal aspect would tilt the identity diagonal.
-    def __init__(self, table, ax=None, cells=(3, 3)):
-        super().__init__(ax=ax, cells=cells)
-        self.name = "09_endpoint_specificity_overlap"
-
-        block = table.dropna(subset=["overlap_same_median", "overlap_diff_median"])
-        if not len(block):
-            self._unavailable()
-            return
-
-        lo = float(min(block["overlap_same_median"].min(),
-                       block["overlap_diff_median"].min())) - 20
-        hi = float(max(block["overlap_same_median"].max(),
-                       block["overlap_diff_median"].max())) + 20
-        self.ax.plot([lo, hi], [lo, hi], linestyle="--", linewidth=0.8, color=REFERENCE_LINE,
-                     zorder=1)
-
-        for consensus, marker, size in ((False, ENDPOINT_MARKER, POINT_SIZE),
-                                        (True, CONSENSUS_MARKER, CONSENSUS_POINT_SIZE)):
-            g = block[block["is_consensus"] == consensus]
-            if not len(g):
-                continue
-            self.ax.scatter(g["overlap_same_median"], g["overlap_diff_median"],
-                            s=size, marker=marker, alpha=POINT_ALPHA, zorder=3,
-                            color=[_class_color(c) for c in g["organism_class"]],
-                            edgecolors=INK if consensus else "none",
-                            linewidths=0.5 if consensus else 0)
-
-        self.ax.set_xlim(lo, hi)
-        self.ax.set_ylim(lo, hi)
-        self.ax.set_aspect("equal", adjustable="box")
-        self.label(xlabel="median top-1000 shared actives, own pathogen",
-                   ylabel="median top-1000 shared actives, other pathogens")
-        _class_legend(self.ax, block, loc="upper left")
-
-
-class EndpointSpecificityBedrocPlot(BasePlot):
-    """Same-pathogen against different-pathogen median BEDROC (alpha=20), one point per endpoint —
-    the same comparison as :class:`EndpointSpecificityPlot`, with the axis metric swapped from plain
-    AUROC to :func:`eval_endpoint_quality.bedroc_endpoint_stats`'s early-recognition-weighted
-    BEDROC self-performance, to compare which reads better (2026-09-03, user-directed).
-
-    Alpha=20 reuses :data:`metrics.BEDROC_ALPHA`, the same early-recognition emphasis (~top 8%)
-    already documented and used for step 05's EU OpenScreen validation, rather than a second choice
-    of alpha for this panel. No chance-level reference line: BEDROC's random-ranking expectation
-    depends on alpha and prevalence and is not derived here, so only the identity diagonal is drawn.
-    """
-
-    #: Square footprint, same reasoning as EndpointSpecificityPlot.
-    def __init__(self, table, ax=None, cells=(3, 3)):
-        super().__init__(ax=ax, cells=cells)
-        self.name = "09_endpoint_specificity_bedroc"
-
-        block = table.dropna(subset=["bedroc_out_same_median", "bedroc_out_diff_median"])
-        if not len(block):
-            self._unavailable()
-            return
-
-        lo = float(min(block["bedroc_out_same_median"].min(),
-                       block["bedroc_out_diff_median"].min())) - 0.03
-        hi = float(max(block["bedroc_out_same_median"].max(),
-                       block["bedroc_out_diff_median"].max())) + 0.03
-        self.ax.plot([lo, hi], [lo, hi], linestyle="--", linewidth=0.8, color=REFERENCE_LINE,
-                     zorder=1)
-
-        for consensus, marker, size in ((False, ENDPOINT_MARKER, POINT_SIZE),
-                                        (True, CONSENSUS_MARKER, CONSENSUS_POINT_SIZE)):
-            g = block[block["is_consensus"] == consensus]
-            if not len(g):
-                continue
-            self.ax.scatter(g["bedroc_out_same_median"], g["bedroc_out_diff_median"],
-                            s=size, marker=marker, alpha=POINT_ALPHA, zorder=3,
-                            color=[_class_color(c) for c in g["organism_class"]],
-                            edgecolors=INK if consensus else "none",
-                            linewidths=0.5 if consensus else 0)
-
-        self.ax.set_xlim(lo, hi)
-        self.ax.set_ylim(lo, hi)
-        self.ax.set_aspect("equal", adjustable="box")
-        self.label(xlabel="median BEDROC (α=20), own pathogen",
-                   ylabel="median BEDROC (α=20), other pathogens")
-        _class_legend(self.ax, block, loc="upper left")
+        self.label(xlabel="median AUROC, own pathogen", ylabel="median AUROC, other pathogens")
+        entries = [{"label": CLASS_SHORT_LABELS[c], "color": CLASS_COLORS[c], "marker": "o",
+                    "markersize": 2}
+                   for c in ORGANISM_CLASS_ORDER if (block["organism_class"] == c).any()]
+        # Top left, compact: small markers and tight spacing so the key covers as little of the
+        # points as possible. Text at the stylia legend default.
+        marker_legend(self.ax, entries, loc="upper left", handletextpad=0.05,
+                      labelspacing=0.1, borderpad=0.15, borderaxespad=0.15,
+                      handlelength=1.0)
 
 
 #: Endpoints named in the ranked-tail diagnostic. A DISPLAY limit only — every endpoint is in
 #: ``09_endpoint_quality.csv``, nothing is filtered out of any statistic, and the figure's own axis
-#: label states how many of how many are shown. The full 249 would need a ~100-inch page at a
+#: label states how many of how many are shown. The full 263 would need a ~100-inch page at a
 #: legible row height.
 TAIL_N = 40
 
@@ -340,7 +273,7 @@ def endpoint_ranked_tail_figure(table, *, name, output_dir, n=TAIL_N, chance=PRE
         handles.append(Line2D([], [], linestyle="none", marker=CONSENSUS_MARKER,
                               markerfacecolor="none", markeredgecolor=INK, markersize=4,
                               label="consensus column"))
-    ax.legend(handles=handles, loc="upper right", fontsize=5, frameon=True, facecolor="white",
+    ax.legend(handles=handles, loc="upper right", frameon=True, facecolor="white",
               framealpha=0.85)
     fig.tight_layout()
     return save_diagnostic_figure(fig, name, output_dir)
@@ -352,33 +285,44 @@ def endpoint_ranked_tail_figure(table, *, name, output_dir, n=TAIL_N, chance=PRE
 PAIR_COLORS = {True: hue("crimson"), False: hue("cobalt")}
 PAIR_LABELS = {True: "same pathogen", False: "cross pathogen"}
 
-#: Bins for the pooled AUROC pair distribution. AUROC is bounded [0, 1] and every pair is already a
-#: median-free raw value (not aggregated per endpoint first), so 50 bins gives ~0.02 resolution.
-AUROC_PAIR_N_BINS = 50
+
+
+#: Light tint under each pair-distribution density curve (the curve itself is the full hue).
+PAIR_FILL_LIGHTEN = 0.25
+#: Evaluation grid for the pair-distribution KDE over AUROC's [0, 1] range.
+AUROC_PAIR_KDE_GRID = 400
+
+#: Plot frame of the pair-distribution strip (2026-12-06, user-directed, for the figure layout).
+PAIR_FRAME_MM = (76.6, 8.65)
 
 
 class AurocPairDistributionPlot(BasePlot):
-    """Two overlaid distributions of directed pairwise AUROC(top-1000) values — every same-pathogen
-    pair pooled into one distribution, every cross-pathogen pair into the other — rather than the
-    per-endpoint median-vs-median scatter :class:`EndpointSpecificityPlot` draws (2026-09-03,
-    user-requested alternative schema).
+    """Two overlaid density curves of directed pairwise AUROC(top-1000) values — every
+    same-pathogen pair pooled into one distribution, every cross-pathogen pair into the other —
+    rather than the per-endpoint median-vs-median scatter :class:`EndpointSpecificityPlot` draws
+    (2026-09-03, user-requested alternative schema).
 
     Reads :func:`eval_endpoint_quality.auroc_endpoint_pairs`' directed frame directly: each row is
     one (endpoint, peer) pair's raw AUROC (the endpoint's own score ranking the peer's top-1000
     binarized actives), labelled ``same_pathogen`` / ``different_pathogen``. No per-endpoint
-    aggregation — an endpoint with many peers contributes many points to its distribution, same as
-    every other endpoint's own peer count, so pathogens with more endpoints (denser same-pathogen
-    pair counts) naturally weigh more into the pooled same-pathogen distribution. That is a property
-    of "all-vs-all pooling", not filtered or reweighted here.
+    aggregation — an endpoint with many peers contributes many points to its distribution, so
+    pathogens with more endpoints weigh more into the pooled same-pathogen distribution. That is a
+    property of "all-vs-all pooling", not filtered or reweighted here.
 
-    Densities (not raw counts) are drawn on the y-axis, since the two groups have very different
-    pair counts (same-pathogen pairs are the minority by construction — most possible pairs are
-    cross-pathogen) and raw-count histograms would make the smaller group invisible.
+    Each group is a Gaussian KDE normalised to unit area (2026-12-02, user-directed: density curves
+    in the full hue with a light fill, replacing the histograms), so the two groups compare by shape
+    despite very different pair counts. The panel is a thin strip (frame :data:`PAIR_FRAME_MM`), so the
+    density axis is dropped (its scale carries no information a reader needs) and the per-group n /
+    median go to the run log. The key is a separate file (:class:`AurocPairDistributionKey`).
     """
 
-    def __init__(self, pairs, ax=None, cells=(3, 4), bins=AUROC_PAIR_N_BINS):
+    #: The cells are only the starting canvas: the plot frame is fixed at :data:`PAIR_FRAME_MM`.
+    def __init__(self, pairs, ax=None, cells=(0.563, 3.135)):
+        from scipy.stats import gaussian_kde
+
         super().__init__(ax=ax, cells=cells)
         self.name = "09_auroc_top1000_pair_distribution"
+        self.frame_mm = PAIR_FRAME_MM
 
         same = pairs.loc[pairs["category"] == "same_pathogen", "auroc"].dropna().to_numpy()
         diff = pairs.loc[pairs["category"] == "different_pathogen", "auroc"].dropna().to_numpy()
@@ -386,18 +330,49 @@ class AurocPairDistributionPlot(BasePlot):
             self._unavailable()
             return
 
-        edges = np.linspace(0.0, 1.0, bins + 1)
-        for vals, same_key in ((same, True), (diff, False)):
-            if not len(vals):
+        grid = np.linspace(0.0, 1.0, AUROC_PAIR_KDE_GRID)
+        fill_hues = {True: "crimson", False: "cobalt"}
+        handles = []
+        # Cross-pathogen first, so the smaller same-pathogen curve sits on top.
+        for vals, same_key in ((diff, False), (same, True)):
+            if len(vals) < 2:
                 continue
-            self.ax.hist(vals, bins=edges, density=True, color=PAIR_COLORS[same_key],
-                        alpha=0.55, edgecolor="none",
-                        label=f"{PAIR_LABELS[same_key]}  (n={len(vals):,}, median={np.median(vals):.3f})")
+            dens = gaussian_kde(vals)(grid)
+            color = PAIR_COLORS[same_key]
+            self.ax.fill_between(grid, dens, color=hue(fill_hues[same_key], lighten=PAIR_FILL_LIGHTEN),
+                                 alpha=0.6, linewidth=0, zorder=2)
+            line, = self.ax.plot(grid, dens, color=color, linewidth=0.8, zorder=3,
+                                 label=PAIR_LABELS[same_key])
+            handles.append(line)
+            print(f"    {PAIR_LABELS[same_key]}: n={len(vals):,}, median={np.median(vals):.3f}")
 
         self.ref_line(PREDICTOR_CHANCE_LEVEL, axis="x")
         self.ax.set_xlim(0, 1)
-        self.label(xlabel="AUROC (top-1000), directed endpoint pairs", ylabel="density")
-        self.ax.legend(loc="upper left", fontsize=st.FONTSIZE_SMALL, frameon=False)
+        self.ax.set_ylim(bottom=0)
+        # Thin strip: every millimetre of chrome comes out of the plotting height, so the density
+        # axis, the top/left/right spines and the grid go, and tick/label padding is tightened.
+        self.ax.set_yticks([])
+        for side in ("left", "right", "top"):
+            self.ax.spines[side].set_visible(False)
+        self.ax.grid(False)
+        self.ax.tick_params(axis="x", length=1.5, pad=1, labelsize=st.FONTSIZE)
+        self.label(xlabel="AUROC (top-1000)", ylabel="")
+        self.ax.xaxis.labelpad = 1
+        # No legend on the panel (2026-12-06, user-directed): the key is its own file,
+        # AurocPairDistributionKey, placed by hand in Illustrator.
+
+
+class AurocPairDistributionKey(BasePlot):
+    """The same-pathogen / cross-pathogen key of :class:`AurocPairDistributionPlot`, on its own page."""
+
+    def __init__(self, ax=None, cells=(0.25, 1.5)):
+        super().__init__(ax=ax, cells=cells)
+        self.name = "09_auroc_top1000_pair_distribution_key"
+        handles = [Line2D([], [], color=PAIR_COLORS[k], linewidth=0.8, label=PAIR_LABELS[k])
+                   for k in (True, False)]
+        self.ax.legend(handles=handles, loc="center", ncol=2, frameon=False, handlelength=1.0,
+                       handletextpad=0.4, columnspacing=1.0)
+        self.ax.set_axis_off()
 
 #: Points drawn per pathogen box before subsampling, before the 2026-09-02 restriction to the 15
 #: pathogens of interest this reached ~16,500 for P. falciparum's box alone (64 endpoints x 306
@@ -488,7 +463,7 @@ class PathogenSubsetPerformancePlot(BasePlot):
     """
 
     #: Taller than the other step-09 panels (4 rows, not 2): the tick labels carry both the pathogen
-    #: and the endpoint, and at 59 categories they need roughly half the panel height on their own.
+    #: and the endpoint, and at 78 categories they need roughly half the panel height on their own.
     #: At (2, 6) the boxes were squeezed into a thin strip along the top.
     def __init__(self, subset, ax=None, cells=(4, 6), seed=RANDOM_SEED):
         super().__init__(ax=ax, cells=cells)
@@ -586,6 +561,10 @@ def save_auroc_pair_distribution_figure(output_dir, pairs):
         plot.save(output_dir)
         new[plot.name] = list(plot.cells)
         print(f"  figure: {plot.name}")
+        key = AurocPairDistributionKey()
+        key.save(output_dir)
+        new[key.name] = list(key.cells)
+        print(f"  figure: {key.name}")
     else:
         print(f"  [skip figure] {plot.name}: no rows")
     return merge_figure_cells(output_dir, new)
@@ -600,16 +579,12 @@ def save_endpoint_quality_figures(output_dir, table=None):
     it has no entry in the manifest. The two performance panels (:func:`save_activity_self_figure`,
     :func:`save_pathogen_subset_figure`) are built separately, since they read a different table.
 
-    :class:`EndpointSpecificityOverlapPlot` and :class:`EndpointSpecificityBedrocPlot` (2026-09-03)
-    are alternative-metric siblings of :class:`EndpointSpecificityPlot`, drawn alongside it for a
-    direct readability comparison rather than replacing it.
     """
     if table is None:
         table = pd.read_csv(os.path.join(output_dir, "09_endpoint_quality.csv"))
 
     footprints = {}
-    for plot in (EndpointUprankingPlot(table), EndpointSpecificityPlot(table),
-                EndpointSpecificityOverlapPlot(table), EndpointSpecificityBedrocPlot(table)):
+    for plot in (EndpointUprankingPlot(table), EndpointSpecificityPlot(table)):
         if plot.is_available:
             plot.save(output_dir)
             footprints[plot.name] = list(plot.cells)

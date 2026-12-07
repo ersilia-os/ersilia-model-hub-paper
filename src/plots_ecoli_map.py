@@ -1,17 +1,19 @@
-"""The E. coli endpoint map (step 15b): one dot per endpoint, placed by how much their top sets overlap.
+"""The E. coli endpoint map (step 12): one dot per endpoint, placed by how much their top sets overlap.
 
 Two endpoints that pick out many of the same compounds sit close together. Reading the figure:
 
 - **position** — classical MDS (PCoA) of ``1 - s / (2N - s)``, where ``s`` is the number of
   compounds two endpoints share among their top ``N``. Only distances between dots mean anything;
   the axes carry no unit and are drawn without ticks;
-- **ring colour** — the model the endpoint belongs to (``eos5eya``, a consensus of 12 ChEMBL
-  sub-models, is black and its consensus score carries a cross);
+- **marker** — a small black shape at the centre of each dot, one shape per model (every ring is
+  black; the model colours and the cross on the ``eos5eya`` consensus were removed 2026-12-02);
 - **fill colour** — the share of the endpoint's top ``N`` that resembles a known antibiotic;
-- **dot area** — the endpoint's training-set size, on a log scale;
+- **dot area** — the endpoint's training-set size, on a log scale. The ``eos5eya`` consensus uses the
+  unique compounds across its sub-models (set in the config); an endpoint left without a size falls
+  back to the arithmetic mean of its model's other endpoints;
 
 The whole figure is one 45 x 45 mm panel: the legends and the colour bar sit inside the map, in
-the corners the layout leaves empty, at 5 pt.
+the corners the layout leaves empty, at the stylia legend size (6 pt); model labels on the map are 5 pt.
 
 Each dot is a filled disc with a ring of its model's colour around it, no gap between them. They
 are drawn as ``Circle`` patches rather than as scatter markers, in data units, so the axes keep an
@@ -74,16 +76,23 @@ _RING_PULL = 2.0
 _MIN_ANGLE = np.radians(24)
 _KEEP = 40  # candidate places kept per model
 _THIN = 0.04  # candidate places closer than this are thinned to the cheapest
-# Where labels must not go: the two lines along the bottom (size key, colour bar), as
+# Where labels must not go: the size key (bottom left) and the colour bar (top right), as
 # ((x0, y0), (x1, y1)) in axes fractions.
-_KEEP_OUT = ((np.array([0.02, 0.02]), np.array([0.99, 0.17])),)
-# The two legends along the bottom (axes fractions): the colour-bar label's centre line, the colour bar's
-# centre line and height, where the left legend starts, and the gap between items.
-_FILL_Y, _BAR_Y = 0.140, 0.088
+_KEEP_OUT = (
+    (np.array([0.02, 0.02]), np.array([0.60, 0.15])),
+    (np.array([0.60, 0.84]), np.array([0.99, 0.99])),
+)
+# The colour-bar legend sits top right (user-directed, 2026-12-07; it shared the bottom line with the
+# size key before): the label's centre line and the bar's centre line, axes fractions.
+# The label is then moved onto the first row of the models legend (eos5eya), and the bar with it
+# (user-directed, 2026-12-07), so _FILL_Y only applies when that legend is empty.
+_FILL_Y, _BAR_Y = 0.972, 0.920
+# The size key, bottom left: its centre line (where it sat when it was centred on the colour bar), where
+# it starts, and the gap between items.
+_KEY_Y = 0.086
 _ROW_X0, _ROW_GAP = 0.03, 0.012
-_LEGEND_GAP = 0.02  # least blank space between the two legends
 _BAR_RIGHT = 0.065  # the colour bar ends this far from the right edge, so its last tick label fits
-_BAR_H, _BAR_W = 0.026, 0.30
+_BAR_H, _BAR_W = 0.026, 0.26
 _EDGE_CLEARANCE = (
     0.0015  # a line keeps this far (data units) from every dot it does not join
 )
@@ -103,10 +112,18 @@ _MARKER_PT = 2.0  # marker size inside every dot, points (the smallest dot is ~2
 _MARKER_SCALE = {"D": 0.75, "s": 0.85}
 _MODEL_MARKERS = ("*", "^", "o", "P", "X", "D", "s", (4, 1, 0))
 _VIEW_PAD = 0.72  # half-width of the view as a fraction of the data range
-# Moves the data right and up, away from the legends in the top-left and bottom corners (fraction of
+# Moves the data right and up, away from the legends in the corners (fraction of
 # the half-view; positive = right, up).
 _VIEW_SHIFT = (0.2, 0.05)
 _CONSENSUS_SUFFIX = ":consensus_score"
+#: Resolution text is measured at. stylia saves at 600 dpi; at matplotlib's default 100 dpi a 6 pt label
+#: measures ~7% narrower than it prints ("Train size" 24.3 vs 25.9 pt), so gaps sized from the
+#: measurement closed up in the saved file.
+_MEASURE_DPI = 600
+#: Least gap between a dot and a legend, points. The view is fitted so that every dot keeps it.
+_LEGEND_CLEARANCE_PT = 1.5
+#: How far the fitted view may zoom out (multiple of ``view_pad``) and shift (fraction of the half-view).
+_FIT_MAX_ZOOM, _FIT_MAX_SHIFT = 1.6, 0.6
 _CROSS = 0.62  # half-length of the cross on the consensus dot, as a fraction of the disc radius
 
 # Axes placement, inches. Placed by hand (``add_axes``) so ``tight_layout`` cannot resize the map:
@@ -117,23 +134,25 @@ _LEFT_IN, _BOTTOM_IN, _TOP_IN, _RIGHT_IN = 0.03, 0.03, 0.03, 0.03
 _SAVE_PAD_IN = 0.03
 
 
-class _TightSaveMixin:
-    """``BasePlot.save`` with the small margin above, and the PNG and PDF side by side.
+# Mathtext (the 10^2 and 10^6 of the size key) would otherwise be set in DejaVu Sans. A text takes its
+# mathtext font when it is created, so this is set while the key is drawn, and again when saving.
+_MATHTEXT_ARIAL = {"mathtext.fontset": "custom", "mathtext.rm": "Arial", "mathtext.default": "regular"}
 
-    The other panels write ``png/`` and ``pdf/`` subfolders; this panel is checked by eye often, so
-    both files go straight into ``output_dir``.
-    """
+
+class _TightSaveMixin:
+    """``BasePlot.save`` with the small margin above, into ``png/`` and ``pdf/`` like every panel."""
 
     def save(self, output_dir):
         if not self.is_available:
             return
-        os.makedirs(output_dir, exist_ok=True)
+        png_dir = os.path.join(output_dir, "png")
+        pdf_dir = os.path.join(output_dir, "pdf")
+        os.makedirs(png_dir, exist_ok=True)
+        os.makedirs(pdf_dir, exist_ok=True)
         plt.figure(self.fig.number)
-        # Mathtext (the 10^2 and 10^6 of the size key) would otherwise be set in DejaVu Sans.
-        mathtext = {"mathtext.fontset": "custom", "mathtext.rm": "Arial", "mathtext.default": "regular"}
-        with matplotlib.rc_context({"savefig.pad_inches": _SAVE_PAD_IN, **mathtext}):
-            stylia.save_figure(os.path.join(output_dir, self.name + ".png"))
-            stylia.save_figure(os.path.join(output_dir, self.name + ".pdf"))
+        with matplotlib.rc_context({"savefig.pad_inches": _SAVE_PAD_IN, **_MATHTEXT_ARIAL}):
+            stylia.save_figure(os.path.join(png_dir, self.name + ".png"))
+            stylia.save_figure(os.path.join(pdf_dir, self.name + ".pdf"))
         plt.close(self.fig)
 
 
@@ -258,7 +277,7 @@ class EcoliEndpointMapPlot(_TightSaveMixin, BasePlot):
         fraction,
         training_size,
         cells=ECOLI_MAP_CELLS,
-        name="ecoli_endpoint_map",
+        name="12_ecoli_endpoint_map",
         view_pad=_VIEW_PAD,
         view_shift=_VIEW_SHIFT,
         rotation=0.0,
@@ -269,6 +288,7 @@ class EcoliEndpointMapPlot(_TightSaveMixin, BasePlot):
     ):
         super().__init__(ax=None, cells=cells)
         self.name = name
+        self.fig.set_dpi(_MEASURE_DPI)
         self.fig.axes[0].remove()
         n = len(labels)
         models = [lab.split(":")[0] for lab in labels]
@@ -290,17 +310,31 @@ class EcoliEndpointMapPlot(_TightSaveMixin, BasePlot):
             [_LEFT_IN / fig_w, _BOTTOM_IN / fig_h, side / fig_w, side / fig_h]
         )
 
+        ax.set_xlim(0, 1)
+        ax.set_ylim(0, 1)
+        ax.set_aspect("equal")
+        ax.axis("off")  # no frame, ticks or axis labels (user-directed): positions carry no unit
+
+        # The legends go in first: they sit in axes coordinates, so they do not depend on the view,
+        # and the view is then fitted around them (2026-12-06; the hand-set view stopped clearing the
+        # model legend once the v1 eos5eya consensus moved the eos5nqn dots).
+        cmap, norm, bounds = fill_scale()
+        self._cmap = cmap
+        named = set(callout_ring[0]) if callout_ring is not None else set()
+        before = set(ax.get_children())
+        top_row_y = self._legends(models, consensus, named_on_map=named)
+        with matplotlib.rc_context(_MATHTEXT_ARIAL):
+            self._key_and_bar(norm, bounds, side * 72, top_row_y)
+        keep_out = self._legend_boxes(before)
+
         xy = np.asarray(xy, dtype=float)
         xy = xy - xy.mean(axis=0)
         xy = xy / np.linalg.norm(xy)
         theta = np.radians(rotation)  # a layout is only defined up to rotation: turn it freely
         xy = xy @ np.array([[np.cos(theta), np.sin(theta)], [-np.sin(theta), np.cos(theta)]])
-        half = view_pad * np.ptp(xy, axis=0).max()
-        mid = (xy.max(0) + xy.min(0)) / 2 - np.array(view_shift) * half
+        half, mid = self._fit_view(xy, sizes, side * 72, view_pad, view_shift, keep_out)
         ax.set_xlim(mid[0] - half, mid[0] + half)
         ax.set_ylim(mid[1] - half, mid[1] + half)
-        ax.set_aspect("equal")
-        ax.axis("off")  # no frame, ticks or axis labels (user-directed): positions carry no unit
 
         unit_per_pt = 2 * half / (side * 72)
         xy = self._nudge(xy, sizes, unit_per_pt)
@@ -329,23 +363,75 @@ class EcoliEndpointMapPlot(_TightSaveMixin, BasePlot):
                         self.n_edges += 1
                         self.n_tiers[tier] += 1
 
-        cmap, norm, bounds = fill_scale()
-        self._cmap = cmap
         fills = cmap(norm(fraction))
         for i in range(n):
             self._draw_dot(
                 xy[i], sizes[i], fills[i], models[i], bool(consensus[i]), unit_per_pt
             )
 
-        named = set()
         if callout_ring is not None:
-            named = set(callout_ring[0])
             self._callout_ring(
                 callout_ring, models, sizes, xy, side * 72, callout_adjust or {}
             )
-        self._legends(models, consensus, named_on_map=named)
-        self._bottom_row(norm, bounds, side * 72)
         self.xy = xy
+
+    def _legend_boxes(self, before):
+        """Boxes (axes fractions, ``(x0, y0, x1, y1)``) of everything drawn on the axes since
+        ``before``: the model legend, the size key and the colour bar with its labels."""
+        ax = self.ax
+        renderer = self.fig.canvas.get_renderer()
+        ab = ax.get_window_extent(renderer)
+        extents = [a.get_window_extent(renderer) for a in ax.get_children()
+                   if a not in before and a.get_visible() and hasattr(a, "get_window_extent")]
+        extents += [c.get_tightbbox(renderer) for c in ax.child_axes]
+        return [((b.x0 - ab.x0) / ab.width, (b.y0 - ab.y0) / ab.height,
+                 (b.x1 - ab.x0) / ab.width, (b.y1 - ab.y0) / ab.height)
+                for b in extents if b.width > 0 and b.height > 0]
+
+    def _fit_view(self, xy, sizes, axes_pt, view_pad, view_shift, keep_out):
+        """``(half, mid)`` of the view: the requested ``view_pad`` / ``view_shift`` when every dot
+        then clears the legends by ``_LEGEND_CLEARANCE_PT`` and stays inside the axes; otherwise the
+        least zoom-out, and at that zoom the shift nearest the requested one, that does.
+
+        Dot radii are in points, so in axes fractions they do not depend on the view. Positions are
+        checked after :meth:`_nudge`, which depends on the zoom only: at a zoomed-out view the dots
+        crowd and the nudge can move one by more than the clearance.
+        """
+        span = np.ptp(xy, axis=0).max()
+        centre = (xy.max(0) + xy.min(0)) / 2
+        r = (np.sqrt(sizes) / 2 + _LEGEND_CLEARANCE_PT) / axes_pt
+        want = np.array(view_shift, dtype=float)
+
+        def clear(pad, shifts):
+            """Which of ``shifts`` (k x 2) leave every dot clear, at zoom ``pad``."""
+            half = pad * span
+            nudged = self._nudge(xy, sizes, 2 * half / axes_pt)
+            frac = (nudged[None] - centre + shifts[:, None] * half + half) / (2 * half)  # k x n x 2
+            ok = ((frac - r[None, :, None] >= 0) & (frac + r[None, :, None] <= 1)).all(axis=(1, 2))
+            for x0, y0, x1, y1 in keep_out:
+                dx = np.clip(frac[..., 0], x0, x1) - frac[..., 0]
+                dy = np.clip(frac[..., 1], y0, y1) - frac[..., 1]
+                ok &= (dx**2 + dy**2 >= r[None] ** 2).all(axis=1)
+            return ok
+
+        def view(pad, shift):
+            half = pad * span
+            return half, centre - shift * half
+
+        if clear(view_pad, want[None])[0]:
+            return view(view_pad, want)
+        grid = np.linspace(-_FIT_MAX_SHIFT, _FIT_MAX_SHIFT, 61)
+        shifts = np.stack(np.meshgrid(grid, grid), -1).reshape(-1, 2)
+        for pad in np.arange(view_pad, view_pad * _FIT_MAX_ZOOM, 0.005):
+            ok = clear(pad, shifts)
+            if ok.any():
+                best = shifts[ok][np.argmin(np.linalg.norm(shifts[ok] - want, axis=1))]
+                print(f"[ecoli-map] view refitted to clear the legends: view_pad {pad:.3f} "
+                      f"(asked {view_pad}), view_shift ({best[0]:.2f}, {best[1]:.2f}) "
+                      f"(asked ({want[0]}, {want[1]}))")
+                return view(pad, best)
+        print("[ecoli-map] WARNING: no view clears the legends; keeping the requested one")
+        return view(view_pad, want)
 
     @staticmethod
     def _areas(models, training_size):
@@ -682,52 +768,59 @@ class EcoliEndpointMapPlot(_TightSaveMixin, BasePlot):
         ]
         common = {
             "frameon": False,
-            "borderaxespad": 0.3,
+            "borderaxespad": 0.0,  # 0.3 until 2026-12-07: up against the top, beside the colour bar
             "labelspacing": 0.25,
-            "fontsize": 5,
         }
-        if model_handles:  # every model may be named on the map instead
-            ax.add_artist(
-                ax.legend(
-                    handles=model_handles,
-                    loc="upper left",
-                    handletextpad=0.3,
-                    handlelength=0.8,
-                    **common,
-                )
-            )
+        if not model_handles:  # every model may be named on the map instead
+            return None
+        legend = ax.legend(
+            handles=model_handles,
+            loc="upper left",
+            handletextpad=0.3,
+            handlelength=0.8,
+            **common,
+        )
+        ax.add_artist(legend)
+        # Centre line of the first entry, axes fraction: the colour-bar label is set on it.
+        self.fig.canvas.draw()  # a legend is placed (loc) only when drawn
+        renderer = self.fig.canvas.get_renderer()
+        first = legend.get_texts()[0].get_window_extent(renderer)
+        box = ax.get_window_extent(renderer)
+        return ((first.y0 + first.y1) / 2 - box.y0) / box.height
 
-    def _bottom_row(self, norm, bounds, axes_pt):
-        """The two legends along the bottom of the map, independent and centred on one line.
+    def _key_and_bar(self, norm, bounds, axes_pt, top_row_y=None):
+        """The size key (bottom left) and the colour-bar legend (top right).
 
-        Bottom left: ``Train size:``, the key circles and their decades, all centred on one
-        horizontal line. Bottom right: ``Abx-like fraction`` with the label centred over the colour bar directly below it, and its tick labels below that. Blank space is left between the two. The left legend is centred vertically on the right one
-        (measured from the drawn label, bar and tick labels), so the two read as aligned. Symbols
-        are drawn at the same scale as on the map.
+        ``top_row_y``, the centre line of the models legend's first entry (axes fraction), is where
+        the colour-bar label goes, so the two read as one line; the bar keeps its distance below it.
+
+        Bottom left: ``Train size``, the key circles and their decades, all centred on one
+        horizontal line. Top right: ``Abx-like fraction`` with the label centred over the colour
+        bar directly below it, and its tick labels below that. Symbols are drawn at the same scale
+        as on the map.
         """
         ax = self.ax
         renderer = self.fig.canvas.get_renderer()
         axes_box = ax.get_window_extent(renderer)
+        # The key and the bar are legends drawn as text, so it takes the stylia legend size like every
+        # other legend (2026-12-05; was 5 pt).
+        legend_fs = matplotlib.rcParams["legend.fontsize"]
 
         def put(x, y, text):
             t = ax.text(
-                x, y, text, transform=ax.transAxes, fontsize=5, ha="left", va="center"
+                x, y, text, transform=ax.transAxes, fontsize=legend_fs, ha="left", va="center"
             )
             return t, t.get_window_extent(renderer).width / axes_box.width
 
-        key_texts, key_markers = (
-            [],
-            [],
-        )  # drawn at a provisional height, moved once the other is known
         x = _ROW_X0
-        t, w = put(x, _FILL_Y, "Train size:")
-        key_texts.append(t)
+        # no colon (2026-12-06): at 6 pt it is the width the row was short of
+        _, w = put(x, _KEY_Y, "Train size")
         x += w + _ROW_GAP
         for k in ECOLI_MAP_SIZE_KEY:
             diameter = np.sqrt(dot_area(k)) * ECOLI_MAP_DOT_SCALE  # points
-            (marker,) = ax.plot(
+            ax.plot(
                 [x + diameter / axes_pt / 2],
-                [_FILL_Y],
+                [_KEY_Y],
                 marker="o",
                 ms=diameter,
                 mfc="white",
@@ -736,22 +829,19 @@ class EcoliEndpointMapPlot(_TightSaveMixin, BasePlot):
                 transform=ax.transAxes,
                 clip_on=False,
             )
-            key_markers.append(marker)
             x += diameter / axes_pt + _ROW_GAP / 2
-            t, w = put(x, _FILL_Y, _decade_label(k))
-            key_texts.append(t)
+            _, w = put(x, _KEY_Y, _decade_label(k))
             x += w + _ROW_GAP
 
-        # The colour-bar legend is flush with the right edge; the key legend with the left one. The
-        # label is centred over the bar, so the two are aligned whatever width the text has.
+        # The colour-bar legend is flush with the right edge, the label centred over the bar.
         bar_x1 = 1 - _BAR_RIGHT
         bar_x0 = bar_x1 - _BAR_W
-        label, label_w = put(0.5, _FILL_Y, _FILL_LABEL)
+        fill_y = _FILL_Y if top_row_y is None else top_row_y
+        bar_y = fill_y - (_FILL_Y - _BAR_Y)
+        label, _ = put(0.5, fill_y, _FILL_LABEL)
         label.set_ha("center")
         label.set_x((bar_x0 + bar_x1) / 2)
-        if (bar_x0 + bar_x1 - label_w) / 2 - x < _LEGEND_GAP:
-            raise ValueError("the two legends do not fit side by side")
-        cax = ax.inset_axes([bar_x0, _BAR_Y - _BAR_H / 2, bar_x1 - bar_x0, _BAR_H])
+        cax = ax.inset_axes([bar_x0, bar_y - _BAR_H / 2, bar_x1 - bar_x0, _BAR_H])
         bar = self.fig.colorbar(
             ScalarMappable(norm=norm, cmap=self._cmap),
             cax=cax,
@@ -759,15 +849,6 @@ class EcoliEndpointMapPlot(_TightSaveMixin, BasePlot):
         )
         bar.set_ticks([0.0, 0.5, 1.0])
         bar.ax.minorticks_off()  # a discrete bar would otherwise mark every bin edge
-        bar.ax.tick_params(labelsize=5, length=1.5, width=0.4, pad=1)
+        bar.ax.tick_params(labelsize=legend_fs, length=1.5, width=0.4, pad=1)
         bar.outline.set_linewidth(0.4)
         self.cbar = bar
-
-        # Centre the key on the colour-bar legend: label, bar and tick labels together.
-        boxes = [label.get_window_extent(renderer), cax.get_tightbbox(renderer)]
-        centre = (min(b.y0 for b in boxes) + max(b.y1 for b in boxes)) / 2
-        y = (centre - axes_box.y0) / axes_box.height
-        for t in key_texts:
-            t.set_y(y)
-        for m in key_markers:
-            m.set_ydata([y])

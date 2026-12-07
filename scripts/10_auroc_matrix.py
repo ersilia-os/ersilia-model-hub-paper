@@ -2,7 +2,7 @@
 
 Each organism's activity endpoints are collapsed into a SINGLE per-compound score before any AUROC is
 computed, so a pathogen's weight comes from the pathogen rather than from how many assays it happens
-to have (P. falciparum contributes 13 endpoints to this set, H. pylori 1).
+to have (M. tuberculosis contributes 14 endpoints to this set, H. pylori 1).
 
     rows (y)  15 organisms, each binarized at ACTIVITY_BINARIZE_TOP_N = 1000 on its aggregate score
     cols (x)  the same 15 aggregates, then cytotoxicity (1) and abx resemblance (1) = 17
@@ -14,7 +14,7 @@ weight whichever endpoint has the widest one.
 
 **Five organisms have exactly one endpoint** (Campylobacter, Enterobacter, E. faecium, H. pylori,
 S. pneumoniae), so nothing is merged and their score IS that endpoint's percentile rank; their row is
-not the same kind of quantity as E. coli's 12-endpoint mean. A ChEMBL `consensus_score` is also itself
+not the same kind of quantity as E. coli's 13-endpoint mean. A ChEMBL `consensus_score` is also itself
 an aggregate over sub-models, so averaging it with individual assay endpoints gives it equal weight to
 a single assay. Both follow from merging the endpoints as selected, and are recorded, not corrected.
 
@@ -27,17 +27,18 @@ see `eval_auroc_matrix.merged_predictor_scores` and `scripts/README.md`): cytoto
 abx-resemblance's 3 are each percentile-ranked then summed per compound, collapsing to one column per
 family. Physchem (mw/clogp/tpsa) was dropped rather than merged, so it is not a dependency here.
 
-**Depends on nothing but steps 07 and 08.** The abx and cytotox matrices are read straight from step
-08's cache, not from steps 12/13's own output — those two now only draw figures, on a background from
-step 11 (reference-library projection), which is why this used to be a circular dependency before the
-2026-09 reorg: the old numbering had this analysis last (step 14), needing steps that themselves
+**Depends on nothing but steps 07 and 06.** The abx and cytotox matrices are read straight from step
+08's cache, not from steps 14/11's own output — those two now only draw figures, on a background from
+step 09 (reference-library projection), which is why this used to be a circular dependency before the
+2026-09 reorg: the old numbering had this analysis last (step 11), needing steps that themselves
 needed the projection step, which needed THIS analysis for one panel. Reading 08 directly instead of
 12/13 breaks that; moving this step to slot 10 (right after 09, right before 11) means the projection
 step's one panel that needs this analysis now works on the very first run. See `scripts/README.md`'s
 "Pipeline reorganization" notes.
 
-Cells carry their printed AUROC on a discrete spectral scale clipped at 0.5 (below-chance values all
-render in the light-grey bottom bin; the unclipped numbers are in 10_auroc_matrix_phylo.csv).
+Cells carry their printed AUROC on a discrete diverging scale centred on chance (0.1-wide bins from
+0.2 to 1.0, cool below 0.5, near-white at 0.5, warm above; ``AUROC_MATRIX_BINS``/``AUROC_MATRIX_CMAP``).
+Nothing is clipped: the matrix minimum (0.405) sits above the 0.2 floor.
 
     python 07_score_matrices.py    # writes the parquet cache
     python 08_property_matrices.py # abx/cytotox predictor matrices
@@ -48,8 +49,8 @@ column's own top N, at the standard `ACTIVITY_BINARIZE_TOP_N` = 1000 cutoff (the
 this view was compared at, 100 and 10000, were dropped 2026-09-01 — see `scripts/README.md`).
 
 Rows are grouped by `ORGANISM_CLASS_ORDER`; within each class, both matrices are drawn ordered by real
-NCBI-taxonomy lineage (`eval_auroc_matrix.phylogeny_organism_order`), with a matching dendrogram
-diagnostic. The plain alphabetical-within-class baseline and the alternative hierarchical-clustering
+NCBI-taxonomy lineage (`eval_auroc_matrix.phylogeny_organism_order`). The dendrogram diagnostic
+was removed 2026-12-06 (user-directed). The plain alphabetical-within-class baseline and the alternative hierarchical-clustering
 (`hclust`) order were both tried as a comparison and dropped once it had done its job — `phylo` is
 what was kept. See `scripts/README.md` for the full history.
 
@@ -77,8 +78,7 @@ not "which of the full library's top-N are antibiotic-like".
 
 **The taxonomy-based row order is reused, not recomputed** — it depends only on the fixed 15-organism
 list and `config/organism_taxonomy.csv`, neither of which changes under the mask, so
-`row_orders["phylo"]` from the main analysis is applied here directly, and the dendrogram diagnostic
-is not redrawn (it would be identical).
+`row_orders["phylo"]` from the main analysis is applied here directly.
 
 **Ends with a cell-by-cell comparison against the main (unfiltered) matrix**, reported rather than
 asserted: with 97.6% of the library retained the honest expectation is "barely moved", and a large
@@ -95,7 +95,6 @@ Outputs
     output/10_auroc_matrix/10_overlap_matrix_top1000_phylo.csv
     output/10_auroc_matrix/png|pdf/10_auroc_matrix_phylo.*
     output/10_auroc_matrix/png|pdf/10_overlap_matrix_top1000_phylo.*
-    output/10_auroc_matrix/png|pdf/10_phylo_dendrogram.*    diagnostic only, not in figure_cells.json
     output/10_auroc_matrix/10_nonabx_filter_summary.csv       per-filter pass counts
     output/10_auroc_matrix/10_nonabx_merged_predictors.csv
     output/10_auroc_matrix/10_nonabx_auroc_matrix_phylo.csv
@@ -119,14 +118,14 @@ sys.path.append(os.path.join(root, "..", "src"))
 
 from eval_auroc_matrix import (  # noqa: E402
     aggregated_matrix, axes_table, bioactivity_order, diagonal_check, merged_predictor_scores,
-    organism_order, organism_scores, phylogeny_class_linkages, phylogeny_organism_order,
+    organism_order, organism_scores, phylogeny_organism_order,
     predictor_order, reorder_bioactivity_axes,
 )
 from eval_auroc_matrix import overlap_matrix  # noqa: E402
 from default import ACTIVITY_BINARIZE_TOP_N  # noqa: E402
 from eval_predictor_performance import _assert_key_alignment  # noqa: E402
 from plots_auroc_matrix import (  # noqa: E402
-    save_auroc_matrix_figure, save_dendrogram_figure, save_overlap_matrix_figure,
+    save_auroc_matrix_figure, save_overlap_matrix_figure,
 )
 
 #: The non-abx filter, as (parquet column, operator, threshold). Thresholds are user-directed; the
@@ -149,13 +148,13 @@ config_dir = os.path.join(root, "..", "config")
 output_dir = os.path.join(root, "..", "output", "10_auroc_matrix")
 os.makedirs(output_dir, exist_ok=True)
 
-selection_csv = os.path.join(config_dir, "08_endpoint_selection.csv")
+selection_csv = os.path.join(config_dir, "endpoint_selection.csv")
 pathogens_csv = os.path.join(config_dir, "pathogens_of_interest.csv")
 taxonomy_csv = os.path.join(config_dir, "organism_taxonomy.csv")
 parquet_path = os.path.join(
     root, "..", "output", "07_score_matrices", "07_score_matrix_full.parquet")
 #: Raw per-family matrices, from step 08's cache — inputs to the rank-sum merge below, not read
-#: again after. Reading them from step 08 directly (rather than from steps 12/13, which only draw
+#: again after. Reading them from step 08 directly (rather than from steps 14/11, which only draw
 #: figures now) means this step depends on nothing but 07 and 08 — no figure-drawing script has to
 #: run first. See scripts/README.md for why that matters (it is what breaks a real circular
 #: dependency this pipeline used to have).
@@ -216,16 +215,7 @@ if not np.allclose(diag, 1.0, atol=1e-3):
 # clustering-on-AUROC-profile order was tried and dropped 2026-09-02 (see scripts/README.md).
 class_of = organisms.set_index("organism")["organism_class"]
 row_orders = {"baseline": organisms["organism"].tolist()}
-phylo_linkages = phylogeny_class_linkages(organisms, taxonomy_csv)
 row_orders["phylo"] = phylogeny_organism_order(organisms, taxonomy_csv)
-
-# Diagnostic only (plain matplotlib, not figure_cells.json) — reads the SAME linkages used to build
-# row_orders["phylo"] above, so it cannot show a different tree than the one the heatmap was
-# reordered by.
-save_dendrogram_figure(
-    output_dir, phylo_linkages,
-    "taxonomic rank distance (of 5: phylum, class, order, family, genus)",
-    "10_phylo_dendrogram")
 
 grouped = {}
 for o in row_orders["phylo"]:

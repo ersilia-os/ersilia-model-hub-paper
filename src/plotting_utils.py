@@ -10,12 +10,12 @@ Each primitive takes a matplotlib ``ax`` so it works both for a standalone :clas
 panel and for one axis of a multi-panel figure.
 """
 
+import matplotlib
 import matplotlib.colors as mcolors
 import numpy as np
 import stylia as st
 from matplotlib.lines import Line2D
 from matplotlib.patches import Patch, Rectangle
-from matplotlib.path import Path
 
 from plotting_colors import INK, REFERENCE_LINE, hue
 
@@ -205,53 +205,6 @@ def hbar(ax, labels, values, *, colors=None, abbreviate=False, name_map=None,
     if xlim is not None:
         ax.set_xlim(*xlim)
     return texts
-
-
-def _wedge_path(frac, *, n=64):
-    """Unit wedge from 12 o'clock clockwise over ``frac`` of a turn, as a marker Path."""
-    a = np.pi / 2 - np.linspace(0.0, 2 * np.pi * float(frac), n)
-    verts = np.concatenate([[[0.0, 0.0]], np.column_stack([np.cos(a), np.sin(a)]), [[0.0, 0.0]]])
-    return Path(verts, closed=True)
-
-
-def pie_scatter(ax, x, y, frac, colors, *, s=26, edgecolor="white", linewidth=0.3, zorder=3):
-    """Scatter where every point is a two-slice pie: ``frac`` of it in the first colour.
-
-    Drawn as matplotlib **marker paths**, not patches, which is what keeps every pie the same
-    physical size and perfectly round on an axis with a log scale, a categorical x and no equal
-    aspect — a ``Wedge`` patch would have to be sized in data units and would come out elliptical and
-    varying. Marker paths are sized in points via ``s`` and are immune to the axis transform.
-    Matplotlib scales a custom marker path by a flat 0.5 rather than normalising it to its bounding
-    box, so a 10 % wedge and a 90 % wedge share one radius (checked: ``max|coord| == 0.5`` for every
-    fraction) — without that, slice size would leak into apparent circle size.
-
-    The "rest" slice is one full-circle scatter call for all points, with the ``frac`` wedges drawn
-    over it, so N pies cost N+1 draw calls rather than 2N.
-
-    **Both slices are stroked** in ``edgecolor``. The wedge sits on top of the circle, so leaving it
-    unstroked punches a gap in the circle's own outline wherever the wedge meets the rim — which is
-    exactly where two overlapping pies need an edge to stay separable. Stroking the wedge also draws
-    its two radii, giving the usual pie slice separators.
-
-    ``colors`` is a ``(part, rest)`` pair. ``s`` is the marker area in points squared — a scalar
-    for uniform pies, or an array to size each pie individually (the wedge always takes ``s`` from
-    its own point, so slice and radius stay independent encodings).
-    """
-    x = np.asarray(x, dtype=float)
-    y = np.asarray(y, dtype=float)
-    sizes = np.broadcast_to(np.asarray(s, dtype=float), x.shape)
-    part, rest = colors
-    ax.scatter(x, y, s=sizes, marker="o", facecolor=rest, edgecolors=edgecolor,
-               linewidths=linewidth, zorder=zorder)
-    for xi, yi, fi, si in zip(x, y, np.asarray(frac, dtype=float), sizes):
-        if not np.isfinite(fi) or fi <= 0:
-            continue
-        # A full pie is drawn as a plain circle, not a 360-degree wedge: the wedge path closes
-        # through the centre, so its two radii coincide at 12 o'clock and stroke a seam across an
-        # otherwise solid disc.
-        marker = "o" if fi >= 1.0 else _wedge_path(fi)
-        ax.scatter([xi], [yi], s=si, marker=marker, facecolor=part,
-                   edgecolors=edgecolor, linewidths=linewidth, zorder=zorder + 1)
 
 
 def stacked_hbar(ax, labels, fracs, seg_order, seg_colors, *, xlim=(0, 1),
@@ -498,7 +451,7 @@ def spectrum_cmap(hues):
 def heatmap(ax, matrix, *, cmap, norm, annotate=True, value_fmt="{:.2f}",
             text_light_when=None, nan_color=None, highlight=None, highlight_color=None,
             x_rotation=45, row_labels=None, col_labels=None, colorbar=False,
-            annot_fontsize=None, aspect="auto"):
+            annot_fontsize=None, aspect="auto", annot_va="center"):
     """Annotated heatmap of a DataFrame: shared by the AUROC and correlation matrices.
 
     ``cmap``/``norm`` set the colour mapping; NaN cells render in ``nan_color`` (neutral).
@@ -506,6 +459,9 @@ def heatmap(ax, matrix, *, cmap, norm, annotate=True, value_fmt="{:.2f}",
     listed ``(row, col)`` cells (e.g. a matrix diagonal). ``aspect="auto"`` (the default, unchanged
     for every existing caller) stretches cells to fill the axes; pass ``"equal"`` for literally
     square cells regardless of the axes' own proportions (step 10's matrices, 2026-09-02).
+    ``annot_va`` is the cell text's vertical alignment; "center" (the default) centres the text box,
+    which leaves room for descenders, so digits sit a little high; "center_baseline" centres the
+    digits themselves.
     """
     nan_color = REFERENCE_LINE if nan_color is None else nan_color
     highlight_color = INK if highlight_color is None else highlight_color
@@ -526,7 +482,7 @@ def heatmap(ax, matrix, *, cmap, norm, annotate=True, value_fmt="{:.2f}",
                 v = data[i, j]
                 if np.isfinite(v):
                     light = bool(text_light_when(v)) if text_light_when else False
-                    ax.text(j, i, value_fmt.format(v), ha="center", va="center",
+                    ax.text(j, i, value_fmt.format(v), ha="center", va=annot_va,
                             fontsize=annot_fontsize or st.FONTSIZE_SMALL,
                             color="white" if light else INK)
     rl = list(matrix.index) if row_labels is None else row_labels
@@ -552,8 +508,7 @@ def swatch_legend(ax, mapping, *, loc="lower right", hatches=None, **kw):
     hatches = hatches or {}
     handles = [Patch(facecolor=c, edgecolor="white", hatch=hatches.get(l) or None, label=l)
                for l, c in mapping.items()]
-    return ax.legend(handles=handles, loc=loc, fontsize=st.FONTSIZE_SMALL,
-                     **LEGEND_KW, **kw)
+    return ax.legend(handles=handles, loc=loc, **LEGEND_KW, **kw)
 
 
 def nested_size_legend(ax, keys, areas, *, x, y_base, color=None, label_fmt="{:,}", title=None,
@@ -620,6 +575,85 @@ def nested_size_legend(ax, keys, areas, *, x, y_base, color=None, label_fmt="{:,
                 fontsize=fontsize, zorder=zorder)
 
 
+def size_legend(ax, keys, areas, *, x_right=0.985, y_top=0.97, title=None, color=None,
+                fontsize=None, linewidth=0.5, gap_pt=2.0, layout="row", zorder=6):
+    """Size key of separate dots, one per key, under a title, parked by its top-right corner.
+
+    ``layout="row"``: the dots side by side, smallest on the left, centred on one line, each value
+    centred below its dot. ``layout="column"``: the dots stacked, smallest on top, each value to its
+    right (the pathogen circles' key, step 04). The dots are scatter markers with the SAME ``s`` values
+    the data uses (``areas``, points squared), so the key cannot drift from the marks. ``x_right`` and
+    ``y_top`` are axes fractions. Requires the axes limits and size to be final.
+    """
+    fig = ax.figure
+    color = REFERENCE_LINE if color is None else color
+    fontsize = fontsize or matplotlib.rcParams["legend.fontsize"]
+    # Text is measured at the save resolution: at the default 100 dpi hinted glyphs come out narrower,
+    # and a block sized on them overruns its corner in the 600 dpi file.
+    dpi = fig.dpi
+    fig.set_dpi(600)
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    bb = ax.get_window_extent(renderer)
+    px_per_pt = fig.dpi / 72.0
+    fx, fy = 1.0 / (bb.width / px_per_pt), 1.0 / (bb.height / px_per_pt)   # axes fraction per point
+
+    def text_w_pt(t):
+        a = ax.text(0, 0, t, fontsize=fontsize, transform=ax.transAxes)
+        w = a.get_window_extent(renderer).width / px_per_pt
+        a.remove()
+        return w
+
+    rows = sorted(zip([f"{k:,}" for k in keys], [float(np.sqrt(a)) for a in areas], areas),
+                  key=lambda t: t[1])                       # smallest first
+    dmax = max(d for _, d, _ in rows)
+    line = 1.2 * fontsize                                   # one text line, in points
+
+    def dot(xc, yc, a):
+        ax.scatter([xc], [yc], s=[a], facecolor="none", edgecolors=color, linewidths=linewidth,
+                   transform=ax.transAxes, clip_on=False, zorder=zorder)
+
+    def text(xt, yt, t, ha, va):
+        ax.text(xt, yt, t, ha=ha, va=va, fontsize=fontsize, transform=ax.transAxes, zorder=zorder)
+
+    if layout == "row":
+        gap_pt = 2 * gap_pt                                 # values sit side by side: more air
+        slots = [max(d, text_w_pt(lab)) for lab, d, _ in rows]
+        width = sum(slots) + gap_pt * (len(slots) - 1)
+        if title:
+            width = max(width, text_w_pt(title))
+        x0 = x_right - width * fx
+        y = y_top
+        if title:
+            text(x0 + width / 2 * fx, y, title, "center", "top")
+            y -= line * fy
+        y_dots = y - dmax / 2 * fy                          # every dot centred on one line
+        y_labels = y - (dmax + 1.0) * fy
+        x = x0 + (width - sum(slots) - gap_pt * (len(slots) - 1)) / 2 * fx
+        for (lab, _d, a), w in zip(rows, slots):
+            xc = x + w / 2 * fx
+            dot(xc, y_dots, a)
+            text(xc, y_labels, lab, "center", "top")
+            x += (w + gap_pt) * fx
+    else:
+        label_w = max(text_w_pt(lab) for lab, _, _ in rows)
+        width = dmax + gap_pt + label_w
+        if title:
+            width = max(width, text_w_pt(title))
+        x0 = x_right - width * fx
+        y = y_top
+        if title:
+            text(x0, y, title, "left", "top")
+            y -= 1.4 * fontsize * fy
+        for lab, d, a in rows:
+            h = max(d, line)
+            yc = y - h / 2 * fy
+            dot(x0 + dmax / 2 * fx, yc, a)
+            text(x0 + (dmax + gap_pt) * fx, yc, lab, "left", "center")
+            y -= (h + gap_pt) * fy
+    fig.set_dpi(dpi)
+
+
 def marker_legend(ax, entries, *, loc="lower right", **kw):
     """A legend of point markers (semi-transparent white background).
 
@@ -633,8 +667,7 @@ def marker_legend(ax, entries, *, loc="lower right", **kw):
                color=e["color"], label=e["label"])
         for e in entries
     ]
-    return ax.legend(handles=handles, loc=loc, fontsize=st.FONTSIZE_SMALL,
-                     **LEGEND_KW, **kw)
+    return ax.legend(handles=handles, loc=loc, **LEGEND_KW, **kw)
 
 
 # --------------------------------------------------------------------------- #
@@ -664,8 +697,8 @@ def specificity_bars(ax, df, *, title="", order=None):
 def merge_figure_cells(output_dir, footprints):
     """Merge ``footprints`` into ``output_dir/figure_cells.json`` instead of replacing it.
 
-    A step that writes more than one figure family into the same output dir — e.g. step 12's abx
-    UMAP grid alongside its per-pathogen overlap grids, or step 13's toxicity projection — would
+    A step that writes more than one figure family into the same output dir — e.g. step 14's abx
+    UMAP grid alongside its per-pathogen overlap grids, or step 16's toxicity projection — would
     otherwise have whichever writer ran last truncate the manifest to its own entries. Every
     ``save_*_figures`` entry point routes through here so the manifest accumulates.
     """

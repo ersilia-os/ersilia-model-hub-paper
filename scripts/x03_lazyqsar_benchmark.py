@@ -1,20 +1,20 @@
 """Plot LazyQSAR v3.4.2 benchmark results (AUROC / AUPR vs Polaris LeaderBoard Best).
 
 Reproduces, unchanged, the two-panel plot built in merge_plot_results.py of the
-ersilia-ml-benchmark companion repo (cloned at the same level as this repo).
+ersilia-ml-benchmark companion repo.
 
-Requires data/raw/lazyqsar_benchmark/all_results.csv (run 00_download_data.py first)
-and the ersilia-ml-benchmark companion repo checked out alongside this one, for its
-src/common/defaults.py (benchmarks reference scores + official metric per benchmark).
+Requires data/raw/lazyqsar_benchmark/all_results.csv and
+data/raw/lazyqsar_benchmark/polaris_reference.csv (Polaris leaderboard best score and official metric
+per benchmark, parsed from ersilia-ml-benchmark's src/common/defaults.py at a pinned commit). Both are
+staged by 00_download_data.py; no companion repo is read.
 
 Output
 ------
-    output/xx_lazyqsar_benchmark/Figure_SX.png
-    output/xx_lazyqsar_benchmark/Figure_SX.pdf
+    output/x03_lazyqsar_benchmark/Figure_SX.png
+    output/x03_lazyqsar_benchmark/Figure_SX.pdf
 """
 
 import os
-import sys
 
 import numpy as np
 import pandas as pd
@@ -25,14 +25,17 @@ from matplotlib.lines import Line2D
 root = os.path.dirname(os.path.abspath(__file__))
 repo_root = os.path.abspath(os.path.join(root, ".."))
 data_csv = os.path.join(repo_root, "data", "raw", "lazyqsar_benchmark", "all_results.csv")
-output_dir = os.path.join(repo_root, "output", "xx_lazyqsar_benchmark")
+reference_csv = os.path.join(repo_root, "data", "raw", "lazyqsar_benchmark", "polaris_reference.csv")
+output_dir = os.path.join(repo_root, "output", "x03_lazyqsar_benchmark")
 os.makedirs(output_dir, exist_ok=True)
 
-sys.path.append(os.path.join(repo_root, "..", "ersilia-ml-benchmark", "src", "common"))
-from defaults import benchmarks, metrics
+for path in (data_csv, reference_csv):
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"{path} not found — run 00_download_data.py first.")
 
-if not os.path.exists(data_csv):
-    raise FileNotFoundError(f"{data_csv} not found — run 00_download_data.py first.")
+reference = pd.read_csv(reference_csv)
+benchmarks = dict(zip(reference["benchmark"], reference["leaderboard_best"]))
+metrics = dict(zip(reference["benchmark"], reference["metric"]))
 
 df = pd.read_csv(data_csv)
 

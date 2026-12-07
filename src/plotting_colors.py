@@ -116,9 +116,9 @@ def _subtask_colors():
 # a stacked bar keeps same-task shades adjacent.
 SUBTASK_COLORS = _subtask_colors()
 
-# Source Type -> colour (used for the Source Type bars, the treemap dots, and its legend).
-# Used ONLY by the two pathogen panels (circles and voronoi), so the hues are chosen against what a
-# reader sees there rather than against the hub-wide Source Type split. Ordered by dot count in those
+# Source Type -> colour, for the dots of the pathogen circles (step 04, Figure 2) and their legend.
+# Used ONLY by that panel, so the hues are chosen against what a reader sees there rather than against
+# the hub-wide Source Type split. Ordered by dot count in those
 # panels — Internal 33, External 16, Replicated 2 — with the smallest category taking lime, which reads
 # as an accent against the two heavier hues and keeps a 2-dot category from disappearing. Crimson is
 # deliberately NOT here any more: it is the Annotation task hue, and these panels sit near the
@@ -226,8 +226,9 @@ LICENSE_CLASS = {
 }
 
 # Licences in greys (2026-12-01): the darker the grey, the more open the terms, and the lightest for
-# unrecorded terms. Each of the three donuts has its own hue family (biomedical orange, licence grey,
-# architecture purple), none of them used by the Task colours in the neighbouring panels. The pale
+# unrecorded terms. Each of the four donuts has its own hue family (biomedical orange, antimicrobial
+# disease blue, licence grey, architecture purple), none of them used by the Task colours in the
+# neighbouring panels. The pale
 # wedges are small, so the legend is what tells a reader they are there.
 LICENSE_CLASS_COLORS = {
     "Permissive": "0.25",
@@ -246,38 +247,40 @@ LICENSE_CLASS_COLORS = {
 # are real build targets rather than one being a residual bucket — silver would have implied the
 # latter. Periwinkle rather than a warning hue so the panel does not read as flagging x86-only builds
 # as a problem, and it pairs with turquoise without competing.
-# Shortened from AMD64 / ARM64. As a donut legend row with its count, "AMD64+ARM64 129" is the widest
-# label of the three donut panels and squeezes its own axes: it left the ring 18.7 mm against the other
-# two panels' 19.8 mm, i.e. the ring's size was being set by the length of a word. Dropping the "64"
-# clears it with room to spare. The full names are the Docker platform identifiers (`linux/amd64`,
-# `linux/arm64`) and belong in a caption if precision matters there.
-ARCH_DISPLAY = {"AMD64,ARM64": "AMD + ARM", "AMD64": "AMD only"}
+# Full platform names (user decision 2026-12-05). They were once shortened to AMD / ARM because the
+# longer legend row squeezed the ring; the ring is now a fixed-size axes (DonutPlot._place_ring_axes),
+# so the label length no longer sets its size.
+ARCH_DISPLAY = {"AMD64,ARM64": "AMD64 + ARM64", "AMD64": "AMD64 only"}
 # A muted purple (softer than periwinkle, which was too bright for a ring): darker for the dual
 # build, which is what the panel exists to show, and a pale one for x86 only. A tint rather than grey, because x86-only is a real build target and
 # not a residual bucket.
 # Ordered base-capability first, so the ring reads "x86 only, then also ARM" rather than by size —
 # this dict's order is what drives the wedge and legend order.
 ARCH_COLORS = {
-    "AMD only": "#c9c0da",
-    "AMD + ARM": "#7d6b9e",
+    "AMD64 only": "#c9c0da",
+    "AMD64 + ARM64": "#7d6b9e",
 }
 
-# Biomedical Area groups (BIOAREA_GROUP in default.py) in three orange tones, darkest for
-# Antibacterial. Set explicitly from the ColorBrewer "Oranges" family: lightening one hue gave steps
-# too close to tell apart.
+# Biomedical Area groups (BIOAREA_GROUP in default.py) in four orange tones, no textures (2026-12-01;
+# four since Antifungal joined Other on 2026-12-05), darkest for the largest group and palest for the
+# catch-all. Set explicitly (from the ColorBrewer "Oranges" family, without its brownish dark end):
+# lightening one hue gave steps too close to tell apart.
 BIOAREA_GROUP_COLORS = {
-    "Antibacterial": "#e6550d",
-    "ADMET": "#fdae6b",
+    "Antimicrobial": "#e6550d",
+    "ADMET": "#fd8d3c",
+    "Antiviral": "#fdae6b",
     "Other": "#fee6d1",
 }
 
-# Publication Type, three shades of blue (cobalt, the timeline's family), darkest for peer reviewed.
-PUBLICATION_TYPE_ORDER = ["Peer reviewed", "Preprint", "Other"]
-PUBLICATION_TYPE_COLORS = dict(zip(PUBLICATION_TYPE_ORDER, shades("cobalt", 3)))
+# Antimicrobial diseases (the top ANTIMICROBIAL_TOP_N, then Other), in cobalt blues, the timeline's
+# family (taken over from the Publication Type donut, which it replaced and which was removed 2026-12-05). Darkest first, so wedges in count
+# order run from dark to pale and Other is always the palest. One colour per position, not per disease,
+# because which diseases make the top 3 is decided by the data.
+ANTIMICROBIAL_DISEASE_COLORS = shades("cobalt", 4)
 
 
 # ---------------------------------------------------------------------------
-# ChEMBL data-curation figures (02_chembl_data_curation.py)
+# ChEMBL data-curation figures (x01_chembl_data_curation.py)
 # ---------------------------------------------------------------------------
 # Semantic keys ported from ``../chembl-antimicrobial-tasks/src/plot_colors.py`` but anchored
 # to stylia ArticleColors and kept within the repo convention (turquoise default, silver for
@@ -385,7 +388,7 @@ INK = _AC.black
 
 
 # ---------------------------------------------------------------------------
-# Hub timeline (01b_community_stats.py)
+# Hub timeline (02_community_stats.py)
 # ---------------------------------------------------------------------------
 # One hue per track of the five-track shared-axis timeline. Here colour is DECORATIVE, not
 # semantic: each track is already named by its y label and no two tracks share a scale, so the
@@ -403,7 +406,6 @@ INK = _AC.black
 # pick order would have given to a fifth track. Turquoise is the repo's default/positive hue, and
 # spending it on a decorative track is only acceptable because no track here encodes a category —
 # see the note above.
-TIMELINE_TRACK_ORDER = ["Models", "People", "Commits", "Issues"]
 TIMELINE_HUES = {
     "Models": "cobalt",
     "People": "cobalt",
@@ -485,7 +487,7 @@ def count_shades(values, name="turquoise", *, log=False, headroom=0.15):
 
 
 # ---------------------------------------------------------------------------
-# Step 15b — E. coli endpoint map
+# Step 12 — E. coli endpoint map
 # ---------------------------------------------------------------------------
 # Ring of every dot: black, whatever the model (user-directed, 2026-12-02); the model is told by the marker
 # inside the dot.
@@ -499,3 +501,33 @@ ECOLI_MAP_EDGE_STRONG_COLOR = "dimgray"
 # Fill of a dot = share of the endpoint's top 1000 compounds that resemble a known antibiotic: blue
 # (few) through amber to red (many), in 0.1 bins.
 ECOLI_MAP_FILL_STOPS = (_AC.cobalt, _AC.amber, _AC.crimson)
+
+
+# ---------------------------------------------------------------------------
+# Endpoints atlas (steps 20-22). Moved here unchanged on 2026-12-05 from src/atlas_terrain.py,
+# src/plots_atlas_terrain.py and src/plots_atlas_molecules.py.
+# ---------------------------------------------------------------------------
+#: Terrain ramp, as (position, colour) stops on the stretched 0-1 scale: violet -> blue -> teal -> lime ->
+#: yellow -> orange -> red -> magenta -> white. White is reached at 0.975, just where the highest values
+#: peak (a 100th-percentile endpoint sits at about 0.96-0.97), so only the true summits glow pale while
+#: high ground stays vivid magenta (user decision, 2026-11-30: a magenta-only top lost the summit landmark
+#: that the white gave).
+ATLAS_TERRAIN_STOPS = [
+    (0.00, "#4B2C99"),
+    (0.14, "#2F55D4"),
+    (0.28, "#1FA2D8"),
+    (0.42, "#25C6A5"),
+    (0.55, "#9BD94A"),
+    (0.66, "#F5E050"),
+    (0.78, "#F59E2E"),
+    (0.88, "#E8472E"),
+    (0.95, "#D6249F"),
+    (0.975, "#FFFFFF"),
+    (1.00, "#FFFFFF"),
+]
+ATLAS_PAPER = "#F7F4EE"  # sheet background
+ATLAS_HATCH = "#D8CFBE"  # hatched out-of-bounds cells
+ATLAS_INK = "#50285A"  # Ersilia plum: borders, names, frame
+ATLAS_CONTOUR = "#5A3A2E"  # thin and index contour lines
+ATLAS_CONTOUR_MID = "#3E2418"  # the 0.5 contour
+ATLAS_NO_VALUE = "#E9E9EE"  # molecule x tile matrix: no value

@@ -1,6 +1,6 @@
 """Shared external-validation primitives, reused by both the EU OpenScreen and CoAdd steps.
 
-These are the dataset-agnostic building blocks — loading a step-04 prediction CSV, loading a
+These are the dataset-agnostic building blocks — loading a ChEMBL model prediction CSV, loading a
 model's ChEMBL training InChIKeys for leakage removal, and the raw/dedup merge + metric
 computation — that every external-validation analysis reuses. Dataset-specific loaders and
 analyses live in :mod:`eval_euopenscreen` and :mod:`eval_coadd`.
@@ -20,10 +20,10 @@ METRIC_KEYS = ["n_eval", "n_active", "prevalence",
 
 
 def prediction_file(pred_dir, library, eosid):
-    """Path of a step-04 prediction file: ``{pred_dir}/{library}/{eosid}_{vMajor}.csv``.
+    """Path of a ChEMBL model prediction file: ``{pred_dir}/{library}/{eosid}_{vMajor}.csv``.
 
-    The major version comes from the Airtable snapshot (``prediction_version``), the same one
-    step 04 checks the fetched model against, so a file from another version is never read.
+    The major version comes from the Airtable snapshot (``prediction_version``), so a file from
+    another version is never read.
     """
     return os.path.join(pred_dir, library, f"{eosid}_{prediction_version(eosid)}.csv")
 
@@ -31,7 +31,7 @@ def prediction_file(pred_dir, library, eosid):
 def load_predictions(pred_dir, library, eosid, score_col=SCORE_COL):
     """Load one model's predictions for a library as DataFrame[smiles, score].
 
-    ``library`` in {"euopenscreen", "coadd"}. The step-04 SMILES column is ``input``;
+    ``library`` in {"euopenscreen", "coadd"}. The SMILES column is ``input``;
     it is renamed to ``smiles`` for a uniform join key. The headline score is
     ``consensus_score`` when present; single-dataset pathogen models (e.g. campylobacter,
     hpylori, ngonorrhoeae) have no consensus to aggregate and expose their sole output

@@ -1,11 +1,10 @@
 """Re-measure the sizing constants for the two `*_by_subtask` stacked panels.
 
 `src/plots_metadata.py` sizes that pair to a physical page budget and solves for equal bar thickness
-(`_stack_axes_heights`), which needs three measured constants:
+(`_stack_axes_heights`), which needs two measured constants:
 
     _AXES_BAND_MM    figure height - axes height, per `show_xlabel`
     _PAGE_PAD_MM     saved page height - figure height
-    _PAGE_PAD_W_MM   saved page width  - figure width
 
 Run this whenever the font sizes, the axis labels or the tick-label strings change, and copy the
 printed values back into `plots_metadata.py`. The script's own run then verifies them: it prints the
@@ -36,7 +35,7 @@ import pandas as pd
 from plotting_base import CELL_MM, pdf_page_mm
 from plotting_colors import SUBTASK_COLORS
 from plots_metadata import (StackedFieldBarPlot, _AXES_BAND_MM, _LAYOUT_DPI, _PAGE_PAD_MM,
-                            _PAGE_PAD_W_MM, _SUBTASK_STACK_ORDER)
+                            _SUBTASK_STACK_ORDER)
 
 data_dir = os.path.join(root, "..", "output", "01_models_metadata")
 tmp_dir = os.path.join(root, "..", "tmp", "probe_stack_geometry")
@@ -99,11 +98,6 @@ def main():
               f"(currently {_AXES_BAND_MM[show]:.4f})")
     print(f"  _PAGE_PAD_MM         = {df['pad_h'].mean():.3f}    "
           f"spread {df['pad_h'].max() - df['pad_h'].min():.3f}    (currently {_PAGE_PAD_MM:g})")
-    for field, grp in df.groupby("field"):
-        print(f"  pad_w, {field:12s}  = {grp['pad_w'].mean():.3f}    "
-              f"spread {grp['pad_w'].max() - grp['pad_w'].min():.3f}")
-    print(f"  _PAGE_PAD_W_MM       = {df['pad_w'].max():.3f}    "
-          f"<- the WIDER panel's, so neither goes over budget (currently {_PAGE_PAD_W_MM:g})")
     print(f"\nWrote {len(rows)} probe panels to {tmp_dir} (not tracked; safe to delete).")
 
 

@@ -1,4 +1,4 @@
-"""Step 19 figures — the endpoints atlas drawn as a map: winding territories, borders, names, frame.
+"""Step 22 figures — the endpoints atlas drawn as a map: winding territories, borders, names, frame.
 
 Reads the geography built by ``atlas_geography.build_geography`` (fine territory rasters, border
 polylines, name placements). The base map tints each territory with its pale category colour; the
@@ -18,10 +18,12 @@ from matplotlib.patches import PathPatch, Rectangle
 from matplotlib.path import Path
 
 from plotting_base import BasePlot
+from plotting_colors import (ATLAS_CONTOUR, ATLAS_CONTOUR_MID, ATLAS_HATCH, ATLAS_INK,
+                             ATLAS_PAPER)
 
-PAPER = "#F7F4EE"
-HATCH = "#D8CFBE"
-INK = "#50285A"  # Ersilia plum: borders, names, frame
+PAPER = ATLAS_PAPER
+HATCH = ATLAS_HATCH
+INK = ATLAS_INK  # Ersilia plum: borders, names, frame
 MARGIN = 0.5  # sheet margin around the grid, in cells
 
 
@@ -256,7 +258,7 @@ class BaseMapPlot(BasePlot):
         if cells is None:
             cells = sheet_cells(geo)
         BasePlot.__init__(self, ax=ax, cells=cells)
-        self.name = "19_basemap"
+        self.name = "22_basemap"
         draw_sheet(self.ax, geo, tint)
 
 
@@ -285,13 +287,13 @@ def draw_terrain(ax, t, rgb, shape):
     thin = np.arange(CONTOUR_STEP, 1.0, CONTOUR_STEP)
     index = np.arange(INDEX_STEP, 1.0, INDEX_STEP)
     ax.contour(
-        xs, ys, t, levels=thin, colors="#5A3A2E", linewidths=0.12, alpha=0.30, zorder=2
+        xs, ys, t, levels=thin, colors=ATLAS_CONTOUR, linewidths=0.12, alpha=0.30, zorder=2
     )
     ax.contour(
-        xs, ys, t, levels=index, colors="#5A3A2E", linewidths=0.28, alpha=0.55, zorder=2
+        xs, ys, t, levels=index, colors=ATLAS_CONTOUR, linewidths=0.28, alpha=0.55, zorder=2
     )
     ax.contour(
-        xs, ys, t, levels=[0.5], colors="#3E2418", linewidths=0.55, alpha=0.85, zorder=2
+        xs, ys, t, levels=[0.5], colors=ATLAS_CONTOUR_MID, linewidths=0.55, alpha=0.85, zorder=2
     )
 
 

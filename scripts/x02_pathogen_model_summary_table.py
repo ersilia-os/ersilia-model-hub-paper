@@ -9,15 +9,15 @@ new download needed:
   config/pathogens_of_interest.csv                                    (git-committed)
       pathogen (full species name), code, eosid.
   data/raw/chembl_model_reports/10_reports/10_reports.csv             (staged by
-      00_download_data.py; same file xx_chembl_models_drugbank.py/reflib.py
-      use) — one row per retained sub-model: internal name (e.g. DR_0001),
+      00_download_data.py) — one row per retained sub-model: internal name (e.g. DR_0001),
       n_compounds (final, i.e. after augmentation), n_positives,
       n_added_negatives, n_added_decoys, auroc_mean. Row order (DR_ before
       SP_, size-descending within each) is the table's canonical order —
       preserved as-is, not re-sorted.
-  data/processed/isaura_preds_ref_library/{eosid}_reports.csv        (staged by
-      xx_chembl_models_reflib.py's fetch_internal_to_public_mapping())
-      used only for its internal-name -> public model_name mapping (e.g.
+  data/raw/chembl_model_reports/hub_reports/{eosid}_{release}_reports.csv (staged
+      by 00_download_data.py stage 4: the model's model/checkpoints/reports.csv
+      at the snapshot release) used only for its internal-name -> public
+      model_name mapping (e.g.
       DR_0001 -> chembl_dose_response_0) — its own row order differs from
       10_reports.csv's and is not used.
   data/raw/chembl_model_reports/09c_scaffold_vs_random/09c_delta_auroc.csv (staged
@@ -36,10 +36,10 @@ Verified row-for-row (193/193 rows, all 12 columns) against the hand-built
 table before this script was finalized.
 
 Usage:
-    python xx_pathogen_model_summary_table.py
+    python x02_pathogen_model_summary_table.py
 
 Outputs:
-    output/xx_pathogen_model_summary_table/pathogen_model_summary_table.csv
+    output/x02_pathogen_model_summary_table/pathogen_model_summary_table.csv
 """
 
 import os
@@ -50,15 +50,17 @@ import pandas as pd
 root = os.path.dirname(os.path.abspath(__file__))
 repo_root = os.path.abspath(os.path.join(root, ".."))
 sys.path.append(os.path.join(root, "..", "src"))
-from chembl_models_analyses_common import require
+from airtable_utils import load_airtable_metadata  # noqa: E402
+from chembl_models_analyses_common import require  # noqa: E402
+from default import HUB_REPORTS_SUBDIR  # noqa: E402
 
 PATHOGENS_CONFIG_PATH = os.path.join(repo_root, "config", "pathogens_of_interest.csv")
 REPORTS_10_PATH = os.path.join(repo_root, "data", "raw", "chembl_model_reports", "10_reports", "10_reports.csv")
-REFLIB_DIR = os.path.join(repo_root, "data", "processed", "isaura_preds_ref_library")
+HUB_REPORTS_DIR = os.path.join(repo_root, "data", "raw", "chembl_model_reports", HUB_REPORTS_SUBDIR)
 SCAFFOLD_PATH = os.path.join(repo_root, "data", "raw", "chembl_model_reports",
                               "09c_scaffold_vs_random", "09c_delta_auroc.csv")
 
-output_dir = os.path.join(repo_root, "output", "xx_pathogen_model_summary_table")
+output_dir = os.path.join(repo_root, "output", "x02_pathogen_model_summary_table")
 os.makedirs(output_dir, exist_ok=True)
 
 pathogens_df = pd.read_csv(PATHOGENS_CONFIG_PATH)
@@ -68,11 +70,13 @@ scaffold_lookup = {
     (row.pathogen, row.name): row.auroc_scaffold_mean for row in scaffold_df.itertuples()
 }
 
+release_of = load_airtable_metadata(verbose=False).set_index("Identifier")["Release"]
+
 rows = []
 for _, prow in pathogens_df.iterrows():
     reports_path = require(
-        os.path.join(REFLIB_DIR, f"{prow.eosid}_reports.csv"),
-        "Run xx_chembl_models_reflib.py first to fetch each eos repo's model/checkpoints/reports.csv.",
+        os.path.join(HUB_REPORTS_DIR, f"{prow.eosid}_{release_of[prow.eosid]}_reports.csv"),
+        "Run 00_download_data.py first (stage 4 fetches each model's reports.csv).",
     )
     name_to_public = pd.read_csv(reports_path).set_index("original_name")["model_name"].to_dict()
 

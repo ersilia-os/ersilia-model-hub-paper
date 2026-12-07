@@ -1,15 +1,15 @@
-"""Step 12 — the antibiotic-resemblance endpoints on the library UMAP, and their class enrichment.
+"""Step 14 — the antibiotic-resemblance endpoints on the library UMAP, and their class enrichment.
 
 Reads the ``abx`` block step 08 already built and cached (``config/antibiotic_resemblance.csv``,
 ``selected == Yes`` rows: 55 endpoints across 4 models) — no raw prediction file is read here, and no
 matrix is rebuilt. This step is the figure/statistics half of what used to be one script; the matrix-
 building half moved to :mod:`08_property_matrices` so it can be shared without pulling in this step's
-own dependency on step 11's chemical-space background (see that step's docstring and
+own dependency on step 13's chemical-space background (see that step's docstring and
 ``scripts/README.md`` for why that split matters — it is what breaks a real circular dependency this
 pipeline used to have).
 
 The figure: every endpoint's compounds on eos1klk's UMAP, silver full-library density behind,
-crimson highlights on top — reusing step 11's ``11_umap_background.csv`` rather than recomputing it,
+crimson highlights on top — reusing step 13's ``13_umap_background.csv`` rather than recomputing it,
 so the panels are directly comparable to the pathogen ones.
 
 **The highlight rule is not a rank cutoff.** 54 of the 55 endpoints are binary flags or small
@@ -25,7 +25,7 @@ Pathogen top-1000 x eos19mt antibiotic-class Fisher enrichment (replaces the for
 overlap analysis, 2026-09-01)
 --------------------------------------------------------------------------------------------------
 For every pathogen and every one of eos19mt's 38 antibiotic structural classes, tests whether being
-in the pathogen's top ``PROJECTION_TOP_N`` (by ``consensus_score``, from step 11) is associated with
+in the pathogen's top ``PROJECTION_TOP_N`` (by ``consensus_score``, from step 13) is associated with
 belonging to that class (value > 0), via a one-sided Fisher exact test over the full reference
 library. Scoped to eos19mt only — not the mixed multi-model set the earlier overlap version used —
 because "belonging to specific antibiotic classes as defined by eos19mt" is the question asked.
@@ -38,25 +38,26 @@ degenerate constant-zero classes report ``NaN``, not a misleading computed value
 
 Drawn twice: the heatmap (:func:`plots_abx_enrichment.save_enrichment_figure`) and a more compact
 bubble-grid alternative encoding the same odds ratio/significance as size/edge style instead of
-in-cell text (:func:`plots_abx_enrichment.save_enrichment_bubble_figure`) — both land in this step's
+in-cell text; bubble size is |log2(odds ratio)|, so depleted cells are sized like enriched ones
+(2026-12-06; the triangle variant was removed the same day) (:func:`plots_abx_enrichment.save_enrichment_bubble_figure`) — both land in this step's
 output directory so the two can be compared.
 
     python 08_property_matrices.py
-    python 11_reference_library_projection.py
-    python 12_abx_projection.py
+    python 13_reference_library_projection.py
+    python 14_abx_projection.py
 
 Outputs
 -------
-    output/12_abx_projection/12_abx_endpoint_stats.csv
-    output/12_abx_projection/12_abx_umap_highlights.csv
-    output/12_abx_projection/12_abx_enrichment_long.csv        (570 rows: 15 pathogens x 38 classes)
-    output/12_abx_projection/12_abx_enrichment_odds_ratio.csv  (38 x 15 wide matrix)
-    output/12_abx_projection/12_abx_enrichment_pvalue.csv      (38 x 15 wide matrix)
-    output/12_abx_projection/png|pdf/12_umap_abx_endpoints_max1000.*
-    output/12_abx_projection/png|pdf/12_abx_enrichment_matrix.*
-    output/12_abx_projection/png|pdf/12_abx_enrichment_bubbles.*
-    output/12_abx_projection/png|pdf/12_abx_enrichment_bubbles_key.*
-    output/12_abx_projection/figure_cells.json
+    output/14_abx_projection/14_abx_endpoint_stats.csv
+    output/14_abx_projection/14_abx_umap_highlights.csv
+    output/14_abx_projection/14_abx_enrichment_long.csv        (570 rows: 15 pathogens x 38 classes)
+    output/14_abx_projection/14_abx_enrichment_odds_ratio.csv  (38 x 15 wide matrix)
+    output/14_abx_projection/14_abx_enrichment_pvalue.csv      (38 x 15 wide matrix)
+    output/14_abx_projection/png|pdf/14_umap_abx_endpoints_max1000.*
+    output/14_abx_projection/png|pdf/14_abx_enrichment_matrix.*
+    output/14_abx_projection/png|pdf/14_abx_enrichment_bubbles.*
+    output/14_abx_projection/png|pdf/14_abx_enrichment_bubbles_key.*
+    output/14_abx_projection/figure_cells.json
 """
 
 import os
@@ -84,29 +85,29 @@ from plots_abx_enrichment import (  # noqa: E402
 from plots_abx_projection import save_abx_projection_figure  # noqa: E402
 
 config_dir = os.path.join(root, "..", "config")
-output_dir = os.path.join(root, "..", "output", "12_abx_projection")
+output_dir = os.path.join(root, "..", "output", "14_abx_projection")
 property_matrices_dir = os.path.join(root, "..", "output", "08_property_matrices")
-projection_output_dir = os.path.join(root, "..", "output", "11_reference_library_projection")
+projection_output_dir = os.path.join(root, "..", "output", "13_reference_library_projection")
 os.makedirs(output_dir, exist_ok=True)
 
 selection_path = os.path.join(config_dir, "antibiotic_resemblance.csv")
 pathogens_csv = os.path.join(config_dir, "pathogens_of_interest.csv")
-endpoint_selection_csv = os.path.join(config_dir, "08_endpoint_selection.csv")
+endpoint_selection_csv = os.path.join(config_dir, "endpoint_selection.csv")
 taxonomy_csv = os.path.join(config_dir, "organism_taxonomy.csv")
 projection_file = os.path.join(
     root, "..", "data", "processed", ISAURA_PREDS_SUBDIR,
     f"{PROJECTION_MODEL_ID}_{prediction_version(PROJECTION_MODEL_ID)}.csv",
 )
 pathogen_top_csv = os.path.join(
-    projection_output_dir, f"11_top{PROJECTION_TOP_N}_per_pathogen.csv")
+    projection_output_dir, f"13_top{PROJECTION_TOP_N}_per_pathogen.csv")
 abx_named_path = os.path.join(property_matrices_dir, "08_abx_matrix_named.csv")
-stats_path = os.path.join(output_dir, "12_abx_endpoint_stats.csv")
-highlights_path = os.path.join(output_dir, "12_abx_umap_highlights.csv")
-background_path = os.path.join(projection_output_dir, "11_umap_background.csv")
+stats_path = os.path.join(output_dir, "14_abx_endpoint_stats.csv")
+highlights_path = os.path.join(output_dir, "14_abx_umap_highlights.csv")
+background_path = os.path.join(projection_output_dir, "13_umap_background.csv")
 
 for path, step in [(abx_named_path, "08_property_matrices.py"),
-                   (pathogen_top_csv, "11_reference_library_projection.py"),
-                   (background_path, "11_reference_library_projection.py"),
+                   (pathogen_top_csv, "13_reference_library_projection.py"),
+                   (background_path, "13_reference_library_projection.py"),
                    (projection_file, "00_download_data.py")]:
     if not os.path.exists(path):
         sys.exit(f"Missing {path}. Run `python {step}` first.")

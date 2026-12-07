@@ -2,7 +2,7 @@
 
 Mirrors ``zairachem/report/plots.py`` (one class per plot type, all subclassing
 :class:`plotting_base.BasePlot`). ``save_metadata_figures`` renders each Figure 1 panel as its own
-figure and saves it as both PNG and vector PDF; ``tools/assemble_figure1.py`` lays them out.
+figure and saves it as both PNG and vector PDF; the figure is assembled in Illustrator.
 """
 
 import json
@@ -12,46 +12,65 @@ import os
 import numpy as np
 import matplotlib
 import matplotlib.patches as mpatches
-import stylia
 
 from plotting_base import BasePlot, CELL_MM
 from plotting_colors import (TASK_COLORS, SUBTASK_COLORS, BIOAREA_GROUP_COLORS,
-                             PUBLICATION_TYPE_ORDER, PUBLICATION_TYPE_COLORS,
+                             ANTIMICROBIAL_DISEASE_COLORS,
                              ARCH_COLORS, ARCH_DISPLAY, LICENSE_CLASS_COLORS, REFERENCE_LINE)
 from plotting_utils import box_with_jitter, stacked_hbar
-from default import RANDOM_SEED, RUNTIME_BATCH, RUNTIME_COLUMN
+from default import (RANDOM_SEED, RUNTIME_BATCH, RUNTIME_COLUMN, BIOAREA_GROUP_OTHER,
+                     ANTIMICROBIAL_DISEASE_DISPLAY)
 
 # --------------------------------------------------------------------------------------
-# Figure 1 sizes. Each panel is saved at its true size; tools/assemble_figure1.py lays them out on a
-# 180 mm page in two columns: a (schematic) over f (technical row) on the left, and b (waffle) beside
-# c over d (subtask bars), then e (four donuts), over g (timeline, step 01b) on the right. Defined
+# Figure 1 sizes: b (waffle), c over d (subtask bars), e (four donuts), f (technical row); g (timeline)
+# is step 02. Each panel is saved at its true size and the figure is assembled in Illustrator. Defined
 # above the classes because some are default arguments, which are evaluated at import time.
 # --------------------------------------------------------------------------------------
 # Default footprint of a single technical panel: 45 mm (1.5 cells) square.
 SMALL_SQUARE = (1.5, 1.5)
 
-FIG1_WAFFLE_COLS = 16           # 244 models in 16 rows: a square grid
+# Every text in Figure 1 is Arial 6 pt (user rule, 2026-12-05). Ticks, axis labels and legends get it
+# from stylia's print defaults; plain ax.text defaults to font.size (5 pt), so text drawn here passes
+# this size explicitly.
+FIG1_FONTSIZE = 6
+
+FIG1_WAFFLE_COLS = 18           # 244 models in 14 rows (18 x 14, 8 blank), wider than the square 16 x 16
+                                # so the 6 pt legend fits under the grid (2026-12-05; 17 left it 2.5 mm over)
 FIG1_WAFFLE_LEGEND_COLS = 2
-FIG1_WAFFLE_WIDTH_MM = 43.0     # saved page width of the waffle (b); it saves at 43.0 x 50.5 mm
+FIG1_WAFFLE_WIDTH_MM = 48.4     # saved page width of the waffle (b): 43.0 x 18/16, so the squares keep
+                                # their 2.3 mm size with the extra column
 FIG1_WAFFLE_HEIGHT_MM = 53.0    # its figure height budget
 FIG1_STACK_WIDTH_MM = 42.25     # c and d: wide enough to reach left to just right of their letters
-FIG1_STACK_HEIGHT_MM = 50.1     # c and d together: c's frame at b's top, d's x axis at b's last
-                                # row of squares, ~5 mm between them
-FIG1_TECH_ROW_WIDTH_MM = 81.5   # f: leaves room for the letter and names of g, whose left axis line
-                                # is aligned with b and e
-FIG1_BOTTOM_ROW_HEIGHT_MM = 30.0
-FIG1_RANGE_TICKS_EXTRA_MM = 4.0  # depth the tilted output-dimension range labels add
-# f's plots are ~19 mm wide, narrower than the longest metric names, so those are shortened (the
-# 100-molecule runtime batch goes in the caption).
+FIG1_STACK_FRAME_WIDTH_MM = 25.0  # c and d: the same plot-frame width in both (2026-12-05)
+FIG1_STACK_FRAME_LEFT_MM = 15.3   # c and d: frame's left edge from the page's left edge, the same in both
+                                  # so the frames line up when the pages are placed flush left
+FIG1_STACK_HEIGHT_MM = 50.83    # c and d pages together. Sets the bar pitch: 50.83 gives 3.9 mm from bar
+                                # to bar and 3.1 mm bars (0.8 of the pitch, matplotlib's bar height) in
+                                # both panels (2026-12-05; 50.1 gave 3.8 / 3.0)
+# Fixed count axes for c and d. Source Type runs to 200 so its last tick sits on the right spine
+# (user request 2026-12-05); Output keeps the default (longest bar + 5%).
+FIG1_STACK_XLIM = {"Source Type": (0, 200)}
+# f's metric names are short so they fit under a 24 mm axis (the 100-molecule runtime batch goes in
+# the caption).
 FIG1_TECH_LABELS = {f"runtime_{RUNTIME_BATCH}": "Runtime (s)", "image_size": "Image size (MB)"}
+# f's fixed geometry (2026-12-05), in mm. Every panel has the same plot frame, FIG1_TECH_FRAME_MM =
+# (width, height), placed FIG1_TECH_FRAME_BOTTOM_MM above the page bottom (room for tick labels and the
+# metric name under the axis) and FIG1_TECH_FRAME_TOP_MM below its top. The left margin is
+# FIG1_TECH_LEFT_MM[True] on the first panel, which carries the task names, and [False] on the other
+# two; FIG1_TECH_RIGHT_MM on all. The frames were ~19 mm wide before; now 25 mm, as c and d.
+FIG1_TECH_FRAME_MM = (25.0, 20.0)
+FIG1_TECH_FRAME_BOTTOM_MM = 8.0
+FIG1_TECH_FRAME_TOP_MM = 1.0
+FIG1_TECH_LEFT_MM = {True: 9.1, False: 2.0}
+FIG1_TECH_RIGHT_MM = 2.0
+FIG1_TECH_XLABEL_DEPTH_MM = 5.4   # top of the metric name, below the frame's bottom edge
+# Task names on the shared task axis of f, shortened so the label column takes less width.
+FIG1_TASK_SHORT = {"Annotation": "Ann.", "Representation": "Rep.", "Sampling": "Sampl."}
 
 _SAVE_PAD_MM = 1.3              # margin saving adds around a figure
 _PLACED_AXES_PAD_MM = 5.08      # same, for an axes placed by hand to fill the figure (0.1 inch a side)
 # The donuts' rings fill their axes, so they use a smaller save margin than matplotlib's 0.1 inch.
 _TIGHT_PAD_IN = 0.03
-# What a panel saved with _TIGHT_PAD_IN instead of matplotlib's 0.1 inch loses on each axis, in mm.
-# The technical row (f) is declared this much larger per panel, so it still saves at its size.
-_TIGHT_PAD_LOSS_MM = 2 * (0.1 - _TIGHT_PAD_IN) * 25.4
 
 # The four donut panels are one family: same ring, same legend-beneath treatment, same total in the
 # hole. The ring is the widest thing in each panel, so the crop width is the ring's own diameter plus
@@ -150,6 +169,42 @@ class StackedFieldBarPlot(BasePlot):
         self.show_xlabel = show_xlabel
         self.bar_mm = self.pitch_mm = self.axes_h_mm = self.fig_h_mm = None
 
+    def save(self, output_dir, pdf=True):
+        """Save with the frame at a fixed width and left offset, so c and d line up exactly.
+
+        ``tight_layout`` places each frame after its own tick labels, so a panel with shorter category
+        names got a frame that started further left and ran wider (c 24.4 mm, d 24.8 mm). Here the
+        vertical layout still comes from ``tight_layout`` (it is what the equal-bar-thickness sizing is
+        calibrated on), but the frame is then moved to ``FIG1_STACK_FRAME_LEFT_MM`` and given
+        ``FIG1_STACK_FRAME_WIDTH_MM``, and the page is cut at a fixed ``FIG1_STACK_WIDTH_MM`` wide
+        instead of to its content. Raises if a label would fall outside that page.
+        """
+        import matplotlib.pyplot as plt
+        from matplotlib.transforms import Bbox
+
+        plt.figure(self.fig.number)
+        plt.tight_layout()
+        # Then switch the figure's tight-layout engine off, or it moves the frame back on save.
+        self.fig.set_layout_engine("none")
+        fig_w_mm, fig_h_mm = (v * 25.4 for v in self.fig.get_size_inches())
+        pos = self.ax.get_position()
+        self.ax.set_position([FIG1_STACK_FRAME_LEFT_MM / fig_w_mm, pos.y0,
+                              FIG1_STACK_FRAME_WIDTH_MM / fig_w_mm, pos.height])
+        renderer = self.fig.canvas.get_renderer()
+        tight = self.fig.get_tightbbox(renderer)           # inches, content only
+        pad = matplotlib.rcParams["savefig.pad_inches"]
+        page = Bbox([[0, tight.y0 - pad], [FIG1_STACK_WIDTH_MM / 25.4, tight.y1 + pad]])
+        if tight.x0 < page.x0 or tight.x1 > page.x1:
+            raise ValueError(f"{self.name}: labels run {max(page.x0 - tight.x0, tight.x1 - page.x1) * 25.4:.1f} "
+                             "mm outside the fixed page width; change FIG1_STACK_FRAME_LEFT_MM / _WIDTH_MM")
+        os.makedirs(os.path.join(output_dir, "png"), exist_ok=True)
+        if pdf:
+            os.makedirs(os.path.join(output_dir, "pdf"), exist_ok=True)
+        self.fig.savefig(os.path.join(output_dir, "png", self.name + ".png"), dpi=600, bbox_inches=page)
+        if pdf:
+            self.fig.savefig(os.path.join(output_dir, "pdf", self.name + ".pdf"), bbox_inches=page)
+        plt.close(self.fig)
+
     def measure_geometry(self):
         """Drawn bar thickness, row pitch and axes height in mm. Call BEFORE ``save`` closes the figure.
 
@@ -182,7 +237,7 @@ class StackedFieldBarPlot(BasePlot):
 
 
 class _HorizontalTaskPanel(BasePlot):
-    """Shared scaffolding for a panel in the horizontal task row (see ``_box_row_cells``).
+    """Shared scaffolding for a panel in the horizontal task row (sizes: ``FIG1_TECH_*``).
 
     Owns the two things every panel in that row must do identically, so a panel cannot drift out of
     register with its neighbours: the **task axis** (tasks down the y axis, first on top, tick labels
@@ -198,41 +253,48 @@ class _HorizontalTaskPanel(BasePlot):
             ax.set_xscale("log")
         ax.set_ylim(len(tasks) - 0.5, -0.5)      # inverted: first task on top
         ax.set_yticks(range(len(tasks)))
-        ax.set_yticklabels(tasks if show_y else [""] * len(tasks))
-        if getattr(self, "xlabel_as_title", False):
-            # The metric name goes above the axes instead of below, at the size an axis label would
-            # have.
-            self.label(xlabel="", ylabel="", title=self.name)
-            ax.set_title(xlabel, fontsize=ax.xaxis.label.get_size())
-        else:
-            self.label(xlabel=xlabel, ylabel="", title=self.name)
+        ax.set_yticklabels([FIG1_TASK_SHORT.get(t, t) for t in tasks] if show_y
+                           else [""] * len(tasks))
+        self.show_y = show_y
+        self.label(xlabel=xlabel, ylabel="", title=self.name)
 
-    def save(self, output_dir):
-        # Panels of one row butt against each other, so matplotlib's 0.1 inch margin on each side
-        # shows up as blank space between the plots; the donuts use the same smaller margin.
-        with matplotlib.rc_context({"savefig.pad_inches": _TIGHT_PAD_IN}):
-            super().save(output_dir)
+    def save(self, output_dir, pdf=True):
+        """Save at a fixed page size with the plot frame at a fixed place (``FIG1_TECH_*``).
 
-    def measure_fit(self):
-        """Measure the drawn axes and xlabel widths in mm; call BEFORE ``save`` closes the figure.
-
-        The metric label is centred under the axes, so one wider than the axes overhangs it and
-        *sets* the tight-crop width — silently blowing the row's width budget, which is split on the
-        assumption that the axes is the widest thing in each panel. Sets ``self.axes_mm`` and
-        ``self.xlabel_mm`` so the entry point can report the margin and the check stays visible on
-        every run instead of being rediscovered from a broken layout.
+        The three panels then have identical frames, and the two without task names identical pages,
+        whatever their tick labels. The page is the figure itself (no tight crop); raises if any
+        label would fall outside it.
         """
         import matplotlib.pyplot as plt
 
-        plt.figure(self.fig.number)
-        plt.tight_layout()
+        fw, fh = FIG1_TECH_FRAME_MM
+        left = FIG1_TECH_LEFT_MM[self.show_y]
+        page_w = left + fw + FIG1_TECH_RIGHT_MM
+        page_h = FIG1_TECH_FRAME_BOTTOM_MM + fh + FIG1_TECH_FRAME_TOP_MM
+        # stylia figures carry a tight-layout engine, which would move the frame again on every draw.
+        self.fig.set_layout_engine("none")
+        self.fig.set_size_inches(page_w / 25.4, page_h / 25.4)
+        self.ax.set_position([left / page_w, FIG1_TECH_FRAME_BOTTOM_MM / page_h,
+                              fw / page_w, fh / page_h])
+        # The metric name sits at the same depth under every frame. Left to matplotlib it hangs under
+        # each panel's own tick labels, and 10^2-style labels are taller than plain numbers, so the
+        # three names came out at different heights.
+        self.ax.xaxis.set_label_coords(0.5, -FIG1_TECH_XLABEL_DEPTH_MM / fh)
+        self.cells = (page_h / CELL_MM, page_w / CELL_MM)
         self.fig.canvas.draw()
-        r = self.fig.canvas.get_renderer()
-        self.axes_mm = self.ax.get_window_extent().width / self.fig.dpi * 25.4
-        label = (self.ax.title if getattr(self, "xlabel_as_title", False)
-                 else self.ax.xaxis.get_label())
-        self.xlabel_mm = label.get_window_extent(r).width / self.fig.dpi * 25.4
-        return self.axes_mm, self.xlabel_mm
+        tight = self.fig.get_tightbbox(self.fig.canvas.get_renderer())   # inches
+        sides = {"left": -tight.x0, "bottom": -tight.y0, "right": tight.x1 - page_w / 25.4,
+                 "top": tight.y1 - page_h / 25.4}
+        over = {k: round(v * 25.4, 2) for k, v in sides.items() if v > 1e-3}
+        if over:
+            raise ValueError(f"{self.name}: labels run outside the page by {over} mm; widen the "
+                             "matching FIG1_TECH_LEFT_MM / _RIGHT_MM / _FRAME_BOTTOM_MM / _FRAME_TOP_MM")
+        for sub, ext in (("png", ".png"), ("pdf", ".pdf")):
+            if sub == "pdf" and not pdf:
+                continue
+            os.makedirs(os.path.join(output_dir, sub), exist_ok=True)
+            self.fig.savefig(os.path.join(output_dir, sub, self.name + ext), dpi=600)
+        plt.close(self.fig)
 
 
 class TaskMetricBoxPlot(_HorizontalTaskPanel):
@@ -241,7 +303,7 @@ class TaskMetricBoxPlot(_HorizontalTaskPanel):
     Tasks run down the y axis (first on top, as everywhere else in the repo) and the metric runs
     along a log x axis. Three of these sit side by side as one row — runtime, image size and output
     dimension — sharing the task axis, so only the leftmost panel draws its tick labels
-    (``show_y``). See ``_box_row_cells`` for how the row's widths are split.
+    (``show_y``). Page and frame sizes are fixed by ``FIG1_TECH_*`` (see ``_HorizontalTaskPanel.save``).
 
     Values ``<= 0`` are treated as NOT MEASURED, because Airtable stores a ``-1`` sentinel for a
     benchmark that was never run. They are skipped rather than imputed. ``self.coverage`` records
@@ -282,10 +344,9 @@ class TaskMetricBoxPlot(_HorizontalTaskPanel):
     _JITTER = 0.20
 
     def __init__(self, ax=None, df=None, column=None, name="task_metric", xlabel="",
-                 log=True, show_y=True, cells=SMALL_SQUARE, xlabel_as_title=False):
+                 log=True, show_y=True, cells=SMALL_SQUARE):
         BasePlot.__init__(self, ax=ax, cells=cells)
         self.name = name
-        self.xlabel_as_title = xlabel_as_title
         ax = self.ax
         rng = np.random.default_rng(RANDOM_SEED)
 
@@ -303,18 +364,20 @@ class TaskMetricBoxPlot(_HorizontalTaskPanel):
                 # Keep the slot. Placed mid-width in axes coordinates (get_yaxis_transform: axes x,
                 # data y) so it sits where the box would have been, needing no x value on a log scale.
                 ax.text(0.5, i, "not measured", ha="center", va="center",
-                        transform=ax.get_yaxis_transform(), fontsize=stylia.FONTSIZE_SMALL,
+                        transform=ax.get_yaxis_transform(), fontsize=FIG1_FONTSIZE,
                         color=REFERENCE_LINE)
 
         self._task_axis(tasks, show_y, xlabel, log=log)
 
 
-def _decade_range_label(k):
-    """Compact range of the decade bin [10^k, 10^(k+1)): "1–9", "10–99", "100–999", "1k–10k"."""
-    lo, hi = 10 ** k, 10 ** (k + 1)
-    if lo >= 1000:
-        return f"{lo // 1000:,}k–{hi // 1000:,}k"
-    return f"{lo:,}–{hi - 1:,}"
+def _decade_start_label(k):
+    """Open-ended bin label for the decade [10^k, 10^(k+1)): "1+", "10+", "100+", "1k+".
+
+    Only the bin's start is written (user choice 2026-12-06): full ranges ("100-999") at the
+    figure's 6 pt are too wide for a 6.25 mm bin and run into their neighbours.
+    """
+    v = 10 ** k
+    return f"{v // 1000:,}k+" if v >= 1000 else f"{v:,}+"
 
 
 class TaskOutputDimensionCirclesPlot(_HorizontalTaskPanel):
@@ -356,11 +419,9 @@ class TaskOutputDimensionCirclesPlot(_HorizontalTaskPanel):
     _MAX_DIAMETER_MM = 4.6
 
     def __init__(self, ax=None, df=None, column="Output Dimension", name="output_dimension",
-                 xlabel="Output dimension", show_y=True, cells=SMALL_SQUARE, range_ticks=False,
-                 xlabel_as_title=False):
+                 xlabel="Output dimension", show_y=True, cells=SMALL_SQUARE):
         BasePlot.__init__(self, ax=ax, cells=cells)
         self.name = name
-        self.xlabel_as_title = xlabel_as_title
         ax = self.ax
 
         tasks = [t for t in TASK_COLORS if (df["Task"] == t).any()]
@@ -398,16 +459,14 @@ class TaskOutputDimensionCirclesPlot(_HorizontalTaskPanel):
         # any ticks set before it. Then ticks on the decade EDGES, so the circles visibly sit inside
         # the intervals they summarise rather than on the boundaries.
         self._task_axis(tasks, show_y, xlabel, log=True)
-        ax.set_xlim(10.0 ** (lo - 0.15), 10.0 ** (hi + 1.15))
-        if range_ticks:
-            # One tick per bin, at the circles, labelled with the bin's range (1-9, 10-99, ...).
-            # The labels are wider than a bin, so they are tilted 45 degrees, ending at the tick.
-            ax.set_xticks([10.0 ** (k + 0.5) for k in range(lo, hi + 1)])
-            ax.set_xticklabels([_decade_range_label(k) for k in range(lo, hi + 1)],
-                               rotation=45, ha="right", rotation_mode="anchor")
-            ax.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
-        else:
-            ax.set_xticks([10.0 ** k for k in range(lo, hi + 2)])
+        # No margin past the outer decade edges: every millimetre goes to the bins (6.25 mm each at
+        # 25 mm over four decades), so the range labels can sit flat.
+        ax.set_xlim(10.0 ** lo, 10.0 ** (hi + 1))
+        # Bin starts (1+, 10+, 100+, 1k+) centred under each bin, horizontal at 6 pt, with the tick
+        # mark and grid line on the same bin centre (user choice 2026-12-06, replacing the
+        # decade-edge numbers of 2026-12-05). Nothing marks the decade edges.
+        ax.set_xticks([10.0 ** (k + 0.5) for k in range(lo, hi + 1)])
+        ax.set_xticklabels([_decade_start_label(k) for k in range(lo, hi + 1)])
 
 
 def _donut(ax, labels, values, colors, *, ring=0.42, center_value=None, hatches=None):
@@ -443,15 +502,15 @@ def _donut(ax, labels, values, colors, *, ring=0.42, center_value=None, hatches=
         # The bare total, centred. No unit word beneath it: at this ring size a second line crowds the
         # hole, and every legend row underneath already says what is being counted.
         ax.text(0, 0, f"{int(center_value):,}", ha="center", va="center",
-                fontsize=stylia.FONTSIZE_SMALL + 2)
+                fontsize=FIG1_FONTSIZE)
     return wedges
 
 
 class DonutPlot(BasePlot):
     """A composition as a ring with its key beneath — the shared base for Figure 1's four donuts.
 
-    One implementation for `biomedical_area_donut`, `publication_type_donut`, `license_class_donut`
-    and `docker_architecture`, so the four read as a set: same ring, same legend treatment, same total
+    One implementation for `donut_biomedical_area`, `donut_antimicrobial_disease`, `donut_license_class`
+    and `donut_docker_architecture`, so the four read as a set: same ring, same legend treatment, same total
     in the hole. A subclass only prepares ``(labels, values, colors)``.
 
     **Why a legend rather than labels around the ring.** At 25 mm, labelling around the circle is
@@ -558,7 +617,7 @@ class LicenseClassDonutPlot(DonutPlot):
                     .sort_values(ascending=False))
         DonutPlot.__init__(self, list(by_class.index), by_class.to_numpy(dtype=float),
                            [LICENSE_CLASS_COLORS[k] for k in by_class.index],
-                           name="license_class_donut", ax=ax, cells=cells)
+                           name="donut_license_class", ax=ax, cells=cells)
 
 
 class ArchitectureDonutPlot(DonutPlot):
@@ -585,14 +644,15 @@ class ArchitectureDonutPlot(DonutPlot):
                   .dropna())
         DonutPlot.__init__(self, list(counts.index), counts.to_numpy(dtype=float),
                            [ARCH_COLORS[k] for k in counts.index],
-                           name="docker_architecture", ax=ax, cells=cells)
+                           name="donut_docker_architecture", ax=ax, cells=cells)
 
 
 class BiomedicalAreaDonutPlot(DonutPlot):
     """Biomedical Area groups of the Activity prediction models as a donut, in orange tones.
 
-    The three groups (Antibacterial, ADMET, Other) and the rule for a model in more than one group
-    live in ``BIOAREA_GROUP`` / ``BIOAREA_GROUP_PRIORITY`` (default.py); the script does the counting.
+    The four groups (Antimicrobial, ADMET, Antiviral, Other) live in ``BIOAREA_GROUP``
+    (default.py); the script does the counting. A model whose areas fall in two groups is counted in
+    both, so the segments can add up to more than the number of models in the centre.
 
     Parameters
     ----------
@@ -605,26 +665,34 @@ class BiomedicalAreaDonutPlot(DonutPlot):
         DonutPlot.__init__(self, labels, counts["count"].to_numpy(dtype=float),
                            [BIOAREA_GROUP_COLORS[l] for l in labels],
                            total=counts.attrs.get("n_models"),
-                           name="biomedical_area_donut", ax=ax, cells=cells)
+                           name="donut_biomedical_area", ax=ax, cells=cells)
 
 
-class PublicationTypeDonutPlot(DonutPlot):
-    """Publication Type (peer reviewed, preprint, other) of every model, as a donut.
+class AntimicrobialDiseaseDonutPlot(DonutPlot):
+    """The Antimicrobial group's diseases as a donut: the top three by models, then Other.
+
+    Took the Publication Type donut's place in Figure 1 (2026-12-05) and its blues. Colours go by position (darkest
+    first, Other palest), since which diseases make the top three is decided by the data. A model with
+    two diseases is counted in both, so the segments can add up to more than the number in the centre.
 
     Parameters
     ----------
-    counts : the Publication Type counts DataFrame (``value``, ``count``) from the script.
+    counts : the Antimicrobial disease DataFrame (``value``, ``count``) from the script, in wedge
+             order with Other last, and the group's model count in ``counts.attrs["n_models"]``.
     """
 
     def __init__(self, ax=None, counts=None, cells=None):
-        by_type = counts.set_index("value")["count"]
-        unknown = sorted(set(by_type.index) - set(PUBLICATION_TYPE_ORDER))
-        if unknown:
-            raise KeyError(f"Publication types with no PUBLICATION_TYPE_COLORS entry: {unknown}")
-        labels = [t for t in PUBLICATION_TYPE_ORDER if t in by_type.index]
-        DonutPlot.__init__(self, labels, by_type[labels].to_numpy(dtype=float),
-                           [PUBLICATION_TYPE_COLORS[t] for t in labels],
-                           name="publication_type_donut", ax=ax, cells=cells)
+        if len(counts) > len(ANTIMICROBIAL_DISEASE_COLORS):
+            raise ValueError(f"{len(counts)} wedges but {len(ANTIMICROBIAL_DISEASE_COLORS)} colours "
+                             "in ANTIMICROBIAL_DISEASE_COLORS")
+        labels = [ANTIMICROBIAL_DISEASE_DISPLAY.get(v, v) for v in counts["value"]]
+        colors = list(ANTIMICROBIAL_DISEASE_COLORS[:len(counts)])
+        if counts["value"].iloc[-1] == BIOAREA_GROUP_OTHER:
+            colors[-1] = ANTIMICROBIAL_DISEASE_COLORS[-1]
+        DonutPlot.__init__(self, labels, counts["count"].to_numpy(dtype=float), colors,
+                           total=counts.attrs.get("n_models"),
+                           name="donut_antimicrobial_disease", ax=ax, cells=cells)
+
 
 
 class TaskSubtaskWafflePlot(BasePlot):
@@ -641,7 +709,7 @@ class TaskSubtaskWafflePlot(BasePlot):
     the grid: the grid, not the legend, then sets the panel width.
 
     ``self.blank`` records how many trailing cells of the grid went unfilled, so a caller can flag a
-    ragged last row (244 models on a 16-wide grid leave 12).
+    ragged last row (244 models on an 18-wide grid leave 8).
 
     Parameters
     ----------
@@ -709,7 +777,7 @@ class TaskSubtaskWafflePlot(BasePlot):
                      for v, c in zip(sub["value"], sub["count"])},
                     ncol=legend_ncol, loc="upper left", bbox_to_anchor=(0.0, 0.0),
                     handlelength=1.1, handletextpad=0.5, labelspacing=0.35,
-                    columnspacing=1.0, borderpad=0.1)
+                    columnspacing=0.7, borderpad=0.1)
         self.label(title="Tasks & subtasks")
 
 
@@ -731,12 +799,9 @@ _SUBTASK_STACK_ORDER = ("Output", "Source Type")
 #: the font sizes or the axis labels change. Dropping the axis title is worth 3.40 mm of it.
 _AXES_BAND_MM = {True: 11.6634, False: 8.2659}
 
-#: Saved page size minus FIGURE size, in mm — savefig's tight-bbox pad, measured with the same probe.
-#: Height is the same either way. Width differs by 0.03 mm between the two panels because
-#: ``tight_layout`` sizes each one's y tick-label column to its own content; the value here is the
-#: WIDER panel's, so sizing on it keeps NEITHER over the width budget.
+#: Saved page height minus FIGURE height, in mm — the save pad, measured with the same probe. (The
+#: page width is fixed at save, ``StackedFieldBarPlot.save``, so there is no width counterpart.)
 _PAGE_PAD_MM = 1.271
-_PAGE_PAD_W_MM = 1.247
 
 #: One canvas pixel, in mm — the finest size difference the layout can express (see ``_LAYOUT_DPI``).
 #: The figure size is the requested footprint rounded to the NEAREST pixel, not floored, so a panel can
@@ -802,49 +867,16 @@ def _stack_cells(n_top, n_bot, width_mm=_SUBTASK_STACK_WIDTH_MM,
 
     The solved axes heights (:func:`_stack_axes_heights`) plus each panel's own band give the figure
     height, which is what ``cells`` expresses — so the footprint is not a fudge factor here, it is the
-    figure. Width is the page budget less the wider panel's measured pad, the same value for both so
-    their axes frames stay registered.
+    figure. Width is the page width itself: ``StackedFieldBarPlot.save`` places the frame and cuts the
+    page at a fixed width, so the figure width only has to be the same for both.
 
     Returns fractional cells — the documented off-grid exception, unavoidable here since the sizes
     are physical millimetres rather than grid multiples.
     """
-    cols = (width_mm - _PAGE_PAD_W_MM - _PIXEL_MM / 2) / CELL_MM
+    cols = width_mm / CELL_MM
     return tuple(((axes_mm + _AXES_BAND_MM[show_xlabel]) / CELL_MM, cols)
                  for axes_mm, show_xlabel in zip(_stack_axes_heights(n_top, n_bot, height_mm),
                                                  (False, True)))
-
-
-# Measured WIDTH furniture for a horizontal TaskMetricBoxPlot (mm), the counterpart of the height
-# constants above: the task tick-label column costs 14.2 mm, and it is fixed in points, so it does not
-# scale with the footprint. Verified linear to within 0.5 mm over declared widths of 33-54 mm.
-_BOX_FURN_Y_MM = 19.43            # with task tick labels (show_y=True)
-_BOX_FURN_NO_Y_MM = 5.24          # without (show_y=False)
-# Crop pad differs between the two: the labelled panel's tick-label column sits slightly outside what
-# tight_layout reserves for it, so its tight bbox runs ~1.4 mm wider than a bare panel's.
-_BOX_CROP_PAD_Y_MM = 2.57
-_BOX_CROP_PAD_MM = 1.15
-
-
-def _box_row_cells(total_mm, n_panels, height_cells):
-    """Footprints for a row of ``n_panels`` horizontal box panels sharing one category axis.
-
-    Sized so the panels' tight crops **sum to** ``total_mm`` and every panel gets the **same drawn
-    axes width**, which is the point of the exercise: the leftmost panel has to be wider than the
-    others by exactly its tick-label column, or the three metric axes come out different lengths and
-    the row reads as though the metrics had been scaled differently.
-
-    Returns ``(footprints, axes_width_mm)``. The second value is what the caller checks its axis
-    labels against — an xlabel wider than the axes overhangs it and *sets* the crop width, silently
-    blowing the row's budget (the runtime label is 26.2 mm against a 28.9 mm axes, the tightest of
-    the three).
-    """
-    furniture = (_BOX_FURN_Y_MM + _BOX_CROP_PAD_Y_MM
-                 + (n_panels - 1) * (_BOX_FURN_NO_Y_MM + _BOX_CROP_PAD_MM))
-    axes_w = (total_mm - furniture) / n_panels
-    first = (axes_w + _BOX_FURN_Y_MM) / CELL_MM
-    rest = (axes_w + _BOX_FURN_NO_Y_MM) / CELL_MM
-    return ([(height_cells, first)]
-            + [(height_cells, rest)] * (n_panels - 1)), axes_w
 
 
 def save_metadata_figures(counts, df, output_dir, cross_tabs):
@@ -854,8 +886,7 @@ def save_metadata_figures(counts, df, output_dir, cross_tabs):
     (3 cm square grid; see ``plotting_base``) and is written as both a raster PNG
     (``output_dir/png/<name>.png``) and a vector PDF (``output_dir/pdf/<name>.pdf``) ready for
     Illustrator. Panel footprints are also recorded in ``output_dir/figure_cells.json``. Panels carry
-    no letters: ``tools/assemble_figure1.py`` lays them out with letters as a preview, and the
-    publication figure is assembled in Illustrator.
+    no letters; the publication figure is assembled in Illustrator.
 
     Parameters
     ----------
@@ -870,14 +901,14 @@ def save_metadata_figures(counts, df, output_dir, cross_tabs):
     # e: the four donuts, in their left-to-right order.
     plots = [
         BiomedicalAreaDonutPlot(counts=counts["Biomedical Area grouped"]),
-        PublicationTypeDonutPlot(counts=counts["Publication Type"]),
+        AntimicrobialDiseaseDonutPlot(counts=counts["Antimicrobial disease"]),
         LicenseClassDonutPlot(counts=counts["License grouped"]),
         ArchitectureDonutPlot(df=df),
     ]
 
     # f: three HORIZONTAL panels sharing one task axis. Only the first draws the task tick labels, so
     # it is wider than the other two by exactly its label column and all three metric axes come out
-    # the same length; the metric names are titles above the plots. Names and labels derive from
+    # the same length (fixed geometry, FIG1_TECH_*); metric names are x-axis titles. Names and labels derive from
     # RUNTIME_BATCH so they cannot drift from the column plotted. The -1 sentinels are skipped, never
     # imputed, and any task left with nothing keeps a "not measured" slot (the class reports coverage,
     # which is printed). The third panel is decade-binned circles rather than a box: Output Dimension
@@ -889,39 +920,29 @@ def save_metadata_figures(counts, df, output_dir, cross_tabs):
         (TaskOutputDimensionCirclesPlot, "Output Dimension", "output_dimension",
          "Output dimension"),
     ]
-    box_cells, _ = _box_row_cells(
-        FIG1_TECH_ROW_WIDTH_MM + len(box_row) * _TIGHT_PAD_LOSS_MM, len(box_row),
-        height_cells=(FIG1_BOTTOM_ROW_HEIGHT_MM - _SAVE_PAD_MM + _TIGHT_PAD_LOSS_MM) / CELL_MM)
-    for (cls, column, name, xlabel), cells in zip(box_row, box_cells):
-        extra = {"xlabel_as_title": True}
-        if cls is TaskOutputDimensionCirclesPlot:
-            # Tilted range labels are deeper than plain tick labels: extra figure height, so that
-            # its axes stay as tall as those of the other two panels.
-            extra["range_ticks"] = True
-            cells = (cells[0] + FIG1_RANGE_TICKS_EXTRA_MM / CELL_MM, cells[1])
+    # Page and frame sizes are fixed at save (FIG1_TECH_*), so no footprint is passed here.
+    for cls, column, name, xlabel in box_row:
         plots.append(cls(df=df, column=column, name=name,
                          xlabel=FIG1_TECH_LABELS.get(name, xlabel),
-                         show_y=name == box_row[0][2], cells=cells, **extra))
+                         show_y=name == box_row[0][2]))
 
     # b: the subtask waffle, which is also the colour key for c and d.
     plots.append(TaskSubtaskWafflePlot(sub=counts["Subtask"]))
 
     # c and d: one bar per field value, segmented by subtask, stacked as one unit (c over d) with
     # bars of equal thickness; only d carries the axis title. 5% headroom past the longest bar, which
-    # otherwise ends exactly on the right spine.
+    # otherwise ends exactly on the right spine, unless FIG1_STACK_XLIM fixes the axis.
     stack = list(_SUBTASK_STACK_ORDER)
     stack_cells = _stack_cells(len(cross_tabs[stack[0]]), len(cross_tabs[stack[1]]))
     for field, cells, show_xlabel in zip(stack, stack_cells, (False, True)):
         plots.append(StackedFieldBarPlot(
             table=cross_tabs[field], colors=SUBTASK_COLORS, legend_kw=None, cells=cells,
             show_xlabel=show_xlabel,
-            xlim=(0, cross_tabs[field].sum(axis=1).max() * 1.05),
+            xlim=FIG1_STACK_XLIM.get(field, (0, cross_tabs[field].sum(axis=1).max() * 1.05)),
             name=f"{field.lower().replace(' ', '_')}_by_subtask"))
 
     footprints = {}
     for p in plots:
-        if isinstance(p, _HorizontalTaskPanel):
-            p.measure_fit()          # must happen before save() closes the figure
         p.save(output_dir)
         footprints[p.name] = list(p.cells)
         if isinstance(p, TaskSubtaskWafflePlot):
@@ -940,11 +961,6 @@ def save_metadata_figures(counts, df, output_dir, cross_tabs):
             if p.n_skipped:
                 print(f"{'':{len(p.name) + 3}}{p.n_skipped} non-positive values skipped "
                       f"(no decade), NOT imputed")
-        if isinstance(p, _HorizontalTaskPanel):
-            fits = p.xlabel_mm <= p.axes_mm
-            print(f"{'':{len(p.name) + 3}}axes {p.axes_mm:.2f} mm wide vs xlabel {p.xlabel_mm:.2f} mm"
-                  + ("" if fits else "  <-- xlabel OVERHANGS: it now sets the crop width, so the "
-                                     "box row no longer sums to its budget. Shorten it."))
         if isinstance(p, ArchitectureDonutPlot):
             print(f"{'':{len(p.name) + 3}}{p.counts} — snapshot, not a trend "
                   f"(45% dual-arch among 2021 models vs 77% among 2026)")

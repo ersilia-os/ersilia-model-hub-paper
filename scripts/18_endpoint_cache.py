@@ -33,9 +33,9 @@ a date (e.g. the ones carried over from an earlier download). Downloads are dele
 
 Usage
 -----
-    python xx_endpoint_cache.py                                   # table and .npy files
-    python xx_endpoint_cache.py --models eos7eos,eos3b5e          # cache only these models
-    python xx_endpoint_cache.py --spot-check 12 --written-before 2026-12-01
+    python 18_endpoint_cache.py                                   # table and .npy files
+    python 18_endpoint_cache.py --models eos7eos,eos3b5e          # cache only these models
+    python 18_endpoint_cache.py --spot-check 12 --written-before 2026-12-01
 
 Output
 ------

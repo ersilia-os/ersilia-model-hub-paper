@@ -1,4 +1,4 @@
-"""Computation behind the E. coli endpoint map (step 15b): top-N sets, overlap and a 2-D layout.
+"""Computation behind the E. coli endpoint map (step 12): top-N sets, overlap and a 2-D layout.
 
 Everything here works on a plain compounds x endpoints score matrix, so it does not depend on any
 earlier step's output apart from the matrix itself (step 07's parquet).

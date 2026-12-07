@@ -1,6 +1,6 @@
 """Pair statistics of every pair of cached endpoints on the reference library, for a job array.
 
-Second stage of the endpoint-correlation analysis, after xx_endpoint_cache.py. Every unordered
+Second stage of the endpoint-correlation analysis, after 18_endpoint_cache.py. Every unordered
 pair of cached endpoints is compared once (never an endpoint with itself; pairs within one model
 included). Only compounds with a value in both endpoints count; no endpoint and no compound is
 filtered out. "Top" always means the largest values. For each pair:
@@ -28,6 +28,7 @@ Steps
 plan       lists the pairs that have no result yet and splits them into batches of --batch-size
            pairs (the last one may be smaller): one array task each, at most MAX_BATCHES
 run        computes one batch and writes one CSV for it
+slim       writes endpoint_pairs_slim.csv.gz (the columns step 20 reads) from the merged matrix
 validate   checks random and edge-case pairs against a plain reference implementation
 
 Running ``plan`` again after a failure, or after new endpoints are cached, schedules only the
@@ -35,23 +36,23 @@ pairs that are in no result CSV. A pair is identified by model, model version an
 If the values of a model change without a new version, delete its result CSVs.
 
 All result CSVs have the same header and no pair is in two of them, so they are joined by keeping
-one header, e.g.  awk 'FNR > 1 || NR == 1' output/xx_endpoint_pairs/*.csv > pairs.csv
+one header, e.g.  awk 'FNR > 1 || NR == 1' output/19_endpoint_pairs/*.csv > pairs.csv
 
 The script is self-contained (numpy and pandas; scipy and scikit-learn only for ``validate``), so
 it can be copied to a cluster together with the endpoint cache.
 
 Usage
 -----
-    python xx_endpoint_pairs.py validate --n 10
-    python xx_endpoint_pairs.py plan
-    python xx_endpoint_pairs.py run --batch 0 --workers 8
+    python 19_endpoint_pairs.py validate --n 10
+    python 19_endpoint_pairs.py plan
+    python 19_endpoint_pairs.py run --batch 0 --workers 8
 
 All steps accept --cache-dir; plan and run also --work-dir and --output-dir.
 
 Output
 ------
 tmp/endpoint_pairs/plan/                            (batches still to compute)
-output/xx_endpoint_pairs/pairs_<plan>_<batch>.csv   (one per batch, one row per pair)
+output/19_endpoint_pairs/pairs_<plan>_<batch>.csv   (one per batch, one row per pair)
 """
 
 import os
@@ -91,7 +92,7 @@ default_cache_dir = os.path.join(
     root, "..", "data", "processed", "isaura_endpoint_cache"
 )
 default_work_dir = os.path.join(root, "..", "tmp", "endpoint_pairs")
-default_output_dir = os.path.join(root, "..", "output", "xx_endpoint_pairs")
+default_output_dir = os.path.join(root, "..", "output", "19_endpoint_pairs")
 
 
 def result_columns() -> list[str]:
@@ -302,12 +303,12 @@ def endpoint_table(cache_dir: str) -> pd.DataFrame:
     """The cached endpoints, indexed by ``<model>_<version>:<endpoint>`` and sorted by it."""
     path = os.path.join(cache_dir, "endpoints_all.csv")
     if not os.path.exists(path):
-        sys.exit(f"ERROR: {path} not found. Run xx_endpoint_cache.py first.")
+        sys.exit(f"ERROR: {path} not found. Run 18_endpoint_cache.py first.")
     table = pd.read_csv(path, keep_default_na=False, na_values=[""])
     table = table[table["use"].astype(str) == "True"].copy()
     if "file" not in table or table["file"].isna().any():
         sys.exit(
-            "ERROR: some used endpoints are not cached. Run xx_endpoint_cache.py first."
+            "ERROR: some used endpoints are not cached. Run 18_endpoint_cache.py first."
         )
     table["id"] = table["model_id"] + "_" + table["version"] + ":" + table["endpoint"]
     if table["id"].duplicated().any():
@@ -621,6 +622,39 @@ def validate(args) -> None:
     sys.exit(0 if worst < 1e-9 else 1)
 
 
+#: Columns of the full matrix kept in the slim file that step 20 reads (|Spearman| and the top-10,000
+#: enrichment), plus the pair keys, the model versions and the constant-endpoint flags. Nothing is filtered.
+#: (The versions were dropped by the first slim file, 2026-12-01; kept since 2026-12-05.)
+SLIM_COLUMNS = [
+    "endpoint_a", "model_a", "version_a", "endpoint_b", "model_b", "version_b", "constant_a", "constant_b",
+    "spearman", "prevalence_k10000", "enrich_a_top_in_b_top_k10000", "enrich_b_top_in_a_top_k10000",
+]
+
+
+def slim(args) -> None:
+    """Write endpoint_pairs_slim.csv.gz (the columns step 20 reads) from endpoint_pairs_all.csv.gz.
+
+    Folded in from tools/slim_endpoint_pairs.py (2026-12-05); run by the ``merge`` job after the join.
+    Every pair is kept. A constant ``kind`` of ``original`` is written on both sides, so step 20's loader
+    reads this file like the earlier one that told PCA components from original outputs.
+    """
+    src = os.path.join(args.output_dir, "endpoint_pairs_all.csv.gz")
+    dst = os.path.join(args.output_dir, "endpoint_pairs_slim.csv.gz")
+    df = pd.read_csv(src, usecols=SLIM_COLUMNS)
+    df.insert(2, "kind_a", "original")
+    df.insert(5, "kind_b", "original")
+    df.to_csv(dst, index=False, float_format="%.6g")
+    endpoints = len(set(df["endpoint_a"]) | set(df["endpoint_b"]))
+    print(f"{len(df)} pairs, {endpoints} endpoints -> {dst}")
+
+
+def available_cpus() -> int:
+    """CPUs this process may use: the affinity set on Linux (a SLURM task), else the machine's count."""
+    if hasattr(os, "sched_getaffinity"):
+        return len(os.sched_getaffinity(0))
+    return os.cpu_count() or 1
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Pair statistics of cached endpoints.")
     common = argparse.ArgumentParser(add_help=False)
@@ -633,11 +667,12 @@ def main() -> None:
     p.add_argument("--batch-size", type=int, default=BATCH_SIZE)
     p = steps.add_parser("run", parents=[common, folders])
     p.add_argument("--batch", type=int, required=True)
-    p.add_argument("--workers", type=int, default=len(os.sched_getaffinity(0)))
+    p.add_argument("--workers", type=int, default=available_cpus())
     p = steps.add_parser("validate", parents=[common])
     p.add_argument("--n", type=int, default=10)
+    steps.add_parser("slim", parents=[folders])
     args = parser.parse_args()
-    {"plan": plan, "run": run, "validate": validate}[args.step](args)
+    {"plan": plan, "run": run, "validate": validate, "slim": slim}[args.step](args)
 
 
 if __name__ == "__main__":

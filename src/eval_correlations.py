@@ -7,7 +7,7 @@ columns. Because every file is aligned on ``key`` this is a clean rectangular ma
 alignment needed.
 
 Which endpoints enter the analysis is decided by ONE file: the manually curated
-``config/08_endpoint_selection.csv``, ``selected == Yes`` rows only. That is the single source of
+``config/endpoint_selection.csv``, ``selected == Yes`` rows only. That is the single source of
 truth — there is no automatic organism/model filter.
 
 What this module provides, at the **output-column** level (each output column is a node):

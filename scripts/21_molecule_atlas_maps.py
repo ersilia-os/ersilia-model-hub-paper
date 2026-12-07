@@ -1,8 +1,8 @@
-"""Step 18 — the molecule x tile matrix for the example molecules.
+"""Step 21 — the molecule x tile matrix for the example molecules.
 
 Takes the example molecules in ``config/atlas_molecules.csv`` (ChEMBL approved drugs found in the
 reference library; see ``tools/select_atlas_molecules.py``) and, for each, looks up its value in every
-endpoint column of the atlas (the columns of the tiles of step 17), then turns it into a percentile
+endpoint column of the atlas (the columns of the tiles of step 20), then turns it into a percentile
 against the whole 1.35M-compound background. The reference library is only read; molecules are matched
 by their library key. Raw percentile: no direction flip, no threshold.
 
@@ -10,23 +10,23 @@ A tile's percentile for a molecule is the mean percentile of its member columns 
 are ignored; a tile with no value at all is left empty and listed). The per-column table is written too.
 
 Coverage: columns in step 07's matrix are read from it; the others are read from the model's own raw
-prediction file in ``data/processed/isaura_preds_ref_library`` (only the needed columns). Models
-without a prediction file (``eos2b6f``, ``eos531m``, ``eos7eos``, ``eos7s53``, ``eos8bpb`` on 2026-12-01)
-have no per-molecule value; their tiles are flat until the file is staged.
+prediction file in ``data/processed/isaura_preds_ref_library`` (only the needed columns). A model
+without a prediction file has no per-molecule value and its tiles are flat (none on 2026-12-05: all 686
+tile columns have values; the script prints any that are missing).
 
 Chemical space: one province per reference space (``ATLAS_CHEM_PROVINCES``), each the lattice of a
 self-organizing map trained on the 2D projections of one Hub projection model; each molecule gets, per cell,
-the share of the library farther from the cell's weight than itself. The maps themselves are drawn in step 19.
+the share of the library farther from the cell's weight than itself. The maps themselves are drawn in step 22.
 
-    python 17_molecule_atlas_map.py && python 18_molecule_atlas_maps.py
+    python 20_endpoint_atlas_layout.py && python 21_molecule_atlas_maps.py
 
-Outputs (output/18_molecule_atlas_maps/)
-    18_molecules.csv             the molecules (key, name, role, group, ...)
-    18_percentiles.csv           molecule key x tile (and Chemical space cell): background percentile (0-1)
-    18_column_percentiles.csv    molecule key x endpoint column: background percentile of the column
-    18_column_values.csv         molecule key x endpoint column: raw model value
-    18_column_map.csv            endpoint column -> prediction-file column, and how it was matched
-    18_som_cells_<model>.csv     the SOM of each Chemical space province: cell, row, col, weights, library compounds per cell
+Outputs (output/21_molecule_atlas_maps/)
+    21_molecules.csv             the molecules (key, name, role, group, ...)
+    21_percentiles.csv           molecule key x tile (and Chemical space cell): background percentile (0-1)
+    21_column_percentiles.csv    molecule key x endpoint column: background percentile of the column
+    21_column_values.csv         molecule key x endpoint column: raw model value
+    21_column_map.csv            endpoint column -> prediction-file column, and how it was matched
+    21_som_cells_<model>.csv     the SOM of each Chemical space province: cell, row, col, weights, library compounds per cell
 """
 
 import os
@@ -65,12 +65,12 @@ from eval_correlations import latest_version_files  # noqa: E402
 from eval_projection import load_chem_blocks  # noqa: E402
 
 config_dir = os.path.join(root, "..", "config")
-atlas_dir = os.path.join(root, "..", "output", "17_molecule_atlas_maps")
+atlas_dir = os.path.join(root, "..", "output", "20_endpoint_atlas_layout")
 pred_dir = os.path.join(root, "..", "data", "processed", ISAURA_PREDS_SUBDIR)
 matrix_path = os.path.join(
     root, "..", "output", "07_score_matrices", "07_score_matrix_full.parquet"
 )
-output_dir = os.path.join(root, "..", "output", "18_molecule_atlas_maps")
+output_dir = os.path.join(root, "..", "output", "21_molecule_atlas_maps")
 os.makedirs(output_dir, exist_ok=True)
 
 
@@ -80,7 +80,7 @@ def chemical_space(keys):
     Each province is a reference space (``ATLAS_CHEM_PROVINCES``: natural products, the Ersilia reference
     library, the Enamine Hit Locator, ChEMBL) and its cells are the lattice (``ATLAS_CHEM_LATTICE`` squared,
     row-major) of a SOM trained on the 2D projections of that model alone (each projection centred and scaled
-    to unit spread, so every projection counts equally). Step 19 draws the lattice inside the province's area. Writes ``18_som_cells_<model>.csv`` (cell, row,
+    to unit spread, so every projection counts equally). Step 22 draws the lattice inside the province's area. Writes ``21_som_cells_<model>.csv`` (cell, row,
     col, weights in each projection, number of library compounds whose best cell it is).
 
     Parameters
@@ -118,7 +118,7 @@ def chemical_space(keys):
         for j, c in enumerate(coord_cols):
             table["weight_" + c.replace(":", "_")] = weights[:, j].round(5)
         table["n_compounds"] = counts
-        table.to_csv(os.path.join(output_dir, f"18_som_cells_{model}.csv"), index=False)
+        table.to_csv(os.path.join(output_dir, f"21_som_cells_{model}.csv"), index=False)
         pos = pd.Series(range(len(library)), index=library["key"])
         missing = [k for k in keys if k not in pos.index]
         if missing:
@@ -153,24 +153,24 @@ def column_percentiles(keys, endpoints):
     if no_file:
         print("no prediction file for:", no_file)
     table = pd.DataFrame(matched, columns=["endpoint", "file", "file_column", "match"])
-    table.to_csv(os.path.join(output_dir, "18_column_map.csv"), index=False)
+    table.to_csv(os.path.join(output_dir, "21_column_map.csv"), index=False)
     renamed = table[table["match"] != "exact"]
-    print(f"{len(renamed)} of {len(table)} columns read from a file column with another name (18_column_map.csv)")
+    print(f"{len(renamed)} of {len(table)} columns read from a file column with another name (21_column_map.csv)")
     print(renamed["match"].value_counts().to_string())
     return values, pct
 
 
 def main():
     mols = pd.read_csv(os.path.join(config_dir, ATLAS_MOLECULES_FILE), comment="#")
-    members = pd.read_csv(os.path.join(atlas_dir, "17_tile_members.csv"))
-    tiles = pd.read_csv(os.path.join(atlas_dir, "17_tiles.csv"))
+    members = pd.read_csv(os.path.join(atlas_dir, "20_tile_members.csv"))
+    tiles = pd.read_csv(os.path.join(atlas_dir, "20_tiles.csv"))
     endpoints = list(members["endpoint"])
     values, pct = column_percentiles(mols["key"], endpoints)
     have = pct.notna().any(axis=0)
     print(f"{len(mols)} molecules; {int(have.sum())} of {len(have)} tile columns have values")
     print(f"molecules with no value at all: {int((~pct.notna().any(axis=1)).sum())}")
-    values.to_csv(os.path.join(output_dir, "18_column_values.csv"))
-    pct.round(4).to_csv(os.path.join(output_dir, "18_column_percentiles.csv"))
+    values.to_csv(os.path.join(output_dir, "21_column_values.csv"))
+    pct.round(4).to_csv(os.path.join(output_dir, "21_column_percentiles.csv"))
 
     # Tile percentile: the mean over the member columns that have a value.
     tile_of = members.set_index("endpoint")["tile"]
@@ -184,8 +184,8 @@ def main():
             print("  ", t, eps[:3], "..." if len(eps) > 3 else "")
 
     chem_pct = chemical_space(mols["key"])
-    mols.to_csv(os.path.join(output_dir, "18_molecules.csv"), index=False)
-    tile_pct.join(chem_pct).round(4).to_csv(os.path.join(output_dir, "18_percentiles.csv"))
+    mols.to_csv(os.path.join(output_dir, "21_molecules.csv"), index=False)
+    tile_pct.join(chem_pct).round(4).to_csv(os.path.join(output_dir, "21_percentiles.csv"))
 
 
 if __name__ == "__main__":
