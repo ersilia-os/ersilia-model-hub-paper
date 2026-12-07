@@ -170,7 +170,12 @@ def atlas_layout(tiles, tile_aff):
     for a, b in ATLAS_CELL_SWAPS:
         ia = np.flatnonzero((pos == a).all(axis=1))
         ib = np.flatnonzero((pos == b).all(axis=1))
-        assert len(ia) == 1 and len(ib) == 1, f"cell swap {a} <-> {b}: cell not found"
+        # Swaps are picked by eye on one layout; when the tiles change (e.g. the v1 re-release), a picked
+        # cell can be empty, so the swap is skipped with a warning instead of stopping the step.
+        if len(ia) != 1 or len(ib) != 1:
+            print(f"WARNING cell swap {a} <-> {b} skipped: cell not in this layout")
+            continue
+        print(f"cell swap {a} <-> {b} applied")
         pos[ia[0]], pos[ib[0]] = b, a
     layout = pd.DataFrame(
         {
