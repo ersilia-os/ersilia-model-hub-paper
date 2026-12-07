@@ -2850,19 +2850,23 @@ endpoint cells.
 **Environment:** needs `stylia` (in the `paper` env).
 
 ## 21_molecule_atlas_maps.py
-Builds the molecule x tile matrix for the 214 example molecules in `config/atlas_molecules.csv`: each column's value
+Builds the molecule x tile matrix for the 217 example molecules in `config/atlas_molecules.csv`: each column's value
 is read from the local per-model prediction files (fetched from Isaura by step 00) and converted to a percentile
 against the full 1.35M-compound library; a tile's percentile is the mean of its member columns' percentiles. The
 per-column tables are written too.
 **Molecules:** ChEMBL 37 (2026-05-01) approved small molecules found in the library by exact flat-SMILES match
 (the library is only read): all 154 anti-infectives (WHO ATC J01, J04, P01, J02/D01, P02), plus 30 random
 withdrawn-or-black-box and 30 random other approved drugs (seed 42). Built by `tools/select_atlas_molecules.py`.
+Three more were added by hand on 2026-12-07 for step 24's panel: Terfenadine (CHEMBL17157, withdrawn), Fexofenadine
+(CHEMBL914) and Nilotinib (CHEMBL255863, black box). All three are in the library, matched by exact flat SMILES as
+the tool does; no new predictions were needed. Re-running the tool would drop them (they are not random picks).
 **Percentile:** raw (no direction flip, no threshold). Columns in step 07's matrix are read from it, the others from
-the model's own prediction file. The pair matrix was computed from newer releases of some models than the local
-files, so 56 columns have another name in the file: matched by case (20), by dropping `rank` / `proba` /
-`probability` and reading Roman numerals as digits (35), or as the only unmatched column of a one-column model (1);
-every match is listed in `21_column_map.csv`. **Assumption:** a `*_rank` column is a monotone transform of the file's
-score, so its percentile against the library is the same; not checked against the newer release.
+the model's own prediction file; every column read from a file is listed in `21_column_map.csv`. **Versions:** on
+2026-12-07 every input is on the Airtable snapshot 2026-12-06: the 120 prediction files (116 atlas + 4 chemical-space
+models) carry the snapshot version; step 07's matrix equals those files (all 58 of its models, checked on 3,000
+compounds); and the step 18 cache and step 19 pairs record snapshot versions for every model. All 285 file columns
+now match by exact name. (An earlier run, with step 19 computed from newer releases than the local files, needed 56
+renamed matches and assumed `*_rank` columns were monotone in the file's score; neither applies now.)
 **Missing models:** `eos2b6f`, `eos531m`, `eos7eos`, `eos7s53` and `eos8bpb` had no local prediction file on
 2026-12-01 (37 columns, 21 flat tiles). They were fetched from Isaura the same day with
 `00_download_data.py --annotation-only` (now `--only`; 1,355,109 compounds each; NaN in `eos2b6f` 3.6%, `eos8bpb` 0.9%, none in the others), and
@@ -2981,9 +2985,12 @@ and edge points move together, so tile outlines and borders still coincide; bord
 
 
 ## 24_atlas_compound_panel.py
-Panel B of the atlas figure: nine compound terrain maps (percentile mode) in a 3 x 3 grid, 120 x 90 mm (4 x 3 cells), each captioned with name, class and ATC code, and the province where the compound's mean tile percentile is highest. Maps come from `22_atlas_terrain_maps.py --mode percentile --export-arrays`.
-**Compounds:** the four step 22 review drugs plus five placeholders (Linezolid, Meropenem, Rifamycin, Terbinafine, Praziquantel); the list is `COMPOUNDS` in the script, to be replaced.
-**"Highest in" line:** unweighted mean of tile percentiles per province. It is a descriptive reading only; it often names ADMET or drug-likeness provinces, so its use as a caption needs sign-off.
+Panel B of the atlas figure: fifteen compound terrain maps (percentile mode) in a 5 x 3 grid, 120 x 90 mm (4 x 3 cells), each captioned with the compound name and its class. Run step 22 first with the same fifteen names:
+`22_atlas_terrain_maps.py --names <the fifteen> --mode percentile --export-arrays`.
+**Compounds** (`COMPOUNDS` in the script, user selection 2026-12-05): Fluconazole, Linezolid, Pretomanid,
+Triclabendazole, Chloroquine, Cloxacillin, Piperacillin, Terfenadine, Fexofenadine, Ciprofloxacin, Miltefosine,
+Nilotinib, Artesunate, Zafirlukast, Emetine. All fifteen are in `config/atlas_molecules.csv` since 2026-12-07 (see
+step 21), so no `--molecule-dir` run is needed. Rebuilt 2026-12-07 on the 2026-12-06 snapshot.
 
 ## Layout compactness and geography (2026-12-05)
 Step 20 adds a capacity-constrained Lloyd iteration to the country and province splits (`ATLAS_COMPACT_PULL = 0.25`, `ATLAS_COMPACT_ITERS = 12`). It removed the Mycobacteria exclave (province contiguity 0.997 to 1.000) and raised neighbour affinity (0.232 to 0.240). Step 22 uses the smooth border style with `ATLAS_GEO_SEED = 1`, chosen by eye (seed 42 folded the Chemical space edge). Country names on the maps and in the legend are bold title case, never all capitals.

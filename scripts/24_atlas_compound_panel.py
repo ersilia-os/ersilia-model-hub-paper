@@ -4,8 +4,9 @@ A 4 x 3 cell panel (120 x 90 mm, two thirds of the page width, the height of the
 square terrain maps (percentile mode), each captioned with the compound name and its class.
 
 The fifteen compounds are listed in ``COMPOUNDS`` below: the "grid of fifteen" of the parallel selection of molecules with a story
-(user, 2026-12-05). Terfenadine, fexofenadine and nilotinib are not in ``config/atlas_molecules.csv``; their percentiles come from the
-extended step 21 run (``--molecule-dir``). The maps themselves are exported by
+(user, 2026-12-05). Terfenadine, fexofenadine and nilotinib were added to ``config/atlas_molecules.csv`` by hand on 2026-12-07 (all
+three are in the reference library, matched by exact flat SMILES as in tools/select_atlas_molecules.py), so the default step 21
+run covers all fifteen; ``--molecule-dir`` is no longer needed. The maps themselves are exported by
 ``22_atlas_terrain_maps.py --names ... --mode percentile --export-arrays``.
 
 Outputs
