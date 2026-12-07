@@ -44,16 +44,16 @@ Details per script, with the decisions behind them: [`scripts/README.md`](script
 
 ## MolPort compound selection (steps 25–26)
 
-Steps 25 and 26 select candidate compounds from the 5.3M-compound MolPort screen run on the AI2050 cluster, using fourteen antibacterial "recipes": declarative combinations of Model Hub endpoints, each with a stated purpose. Step 25 reads the precalculations from a **private S3 bucket in a second AWS account**, so it needs an `ai2050` profile:
+Steps 25 and 26 select candidate compounds from the 5.3M-compound MolPort screen, using fourteen antibacterial "recipes": declarative combinations of Model Hub endpoints, each with a stated purpose. The per-model predictions and the catalogue IDs are in this repo's eosvc:
 
 ```bash
-aws configure --profile ai2050              # account 240359167062
-eosvc download --path data/raw/molport      # MolPort SMILES -> catalogue IDs
-AWS_PROFILE=ai2050 python scripts/25_molport_condense.py
-python scripts/26_molport_recipes.py        # -> output/26_molport_recipes/
+eosvc download --path data/raw/molport                    # predictions and catalogue IDs
+eosvc download --path data/raw/chembl_predictions/molport  # the 15 ChEMBL models
+python scripts/25_molport_condense.py                      # -> tmp/molport_condensed/
+python scripts/26_molport_recipes.py                       # -> output/26_molport_recipes/
 ```
 
-Design note and per-recipe rationale: [`docs/2026-12-05_molport_recipes.md`](docs/2026-12-05_molport_recipes.md). The recipes are config, not code: `config/molport_recipe_blocks.csv` (what each scores) and `config/molport_recipe_stories.csv` (what each is for), with `config/molport_endpoints.csv` deciding only what gets downloaded.
+Design note and per-recipe rationale: [`docs/2026-12-05_molport_recipes.md`](docs/2026-12-05_molport_recipes.md). The recipes are config, not code: `config/molport_recipe_blocks.csv` (what each scores) and `config/molport_recipe_stories.csv` (what each is for), with `config/molport_endpoints.csv` deciding which model columns step 25 condenses.
 
 ## About the Ersilia Open Source Initiative
 

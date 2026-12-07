@@ -2998,62 +2998,32 @@ Step 20 adds a capacity-constrained Lloyd iteration to the country and province 
 **Terrain saturation:** `ATLAS_TERRAIN_SATURATION = 1.0` (`src/default.py`), the palette signed off on 2026-11-30. On 2026-12-05 70% saturation and three alternative palettes (muted hypsometric, even-lightness, cool-to-warm earth with lighter blues) were compared by eye and rejected; the setting stays available for lower values.
 
 ## 25_molport_condense.py
-Streams the AI2050 MolPort precalculations (5.3M compounds × 70 model snapshots, 694 GB in a
-private S3 bucket) down to one queryable table: one parquet part per chunk under
-`tmp/molport_condensed/`. Only the models listed in `config/molport_endpoints.csv` are read —
-30 endpoint models, 372 columns, ~25 GB. The six featurizers (`eos4u6p`, `eos8aa5`, `eos3l5f`,
-`eos82v1`, `eos4ex3`, `eos5axz`) are 626 GB of embeddings and are never fetched.
-Final table: **533 parts, 5.5 GB, 5,322,799 compounds.**
-**AWS:** this is the only data source in the repo that needs credentials — the named `ai2050`
-profile (account 240359167062). Everything else is anonymous HTTPS or baked into `isaura`. The
-MolPort SMILES -> catalogue-ID map that step 26 reads is in this repo's eosvc
-(`eosvc download --path data/raw/molport`).
-**Row alignment is asserted, not assumed.** Every model's chunk N row M is the same molecule, which
-is what allows columns to be concatenated positionally instead of joined on a key. Each chunk
-compares the shared `input` column of all 30 models and refuses to write on any mismatch. This
-caught `eos4k4f`, which was run on the *raw* library while every other model was run on the
-*standardized* one — same molecules and same order, different SMILES spelling in 8,708 of 10,000
-sampled rows. It is excluded rather than special-cased; step 26 computes Murcko scaffolds with
-rdkit instead.
-**Output location:** `tmp/`, deliberately **not** `data/processed/`. `data/` is eosvc-tracked
-against the *public* bucket (`access.json`), and this table is derived from the commercial MolPort
-catalogue. Whether it may be republished is an open question for the team.
-**Excluded for incomplete coverage:** `eos7ike` (eNTRy rules) has only 417 of 533 chunks, so 22% of
-the library would have no value; a gap silently removes compounds from a rank rather than ranking
-them low. Models at 532/533 chunks are listed in `MOLPORT_INCOMPLETE` in `src/default.py`.
-
-**`eos7d58` (ADMET) is excluded at the user's request.** Its intended replacement, `eos7m30`, was
-never run on this library — it is absent from `output/Molport_Screening_Compounds_5.3M/` in the
-cluster bucket. Until `eos7m30` is screened, the `malaria` recipe carries no ADMET annotation and
-its developability signal rests on `eos7dg4` (NTD chemistry rules) alone. Dropping `eos7d58`
-changed no score: it contributed 98 annotation columns and 0 scored ones.
-
-**Three S3 objects were written with a variant header**, found only because one of them aborted a
-run. The script now resolves the identifier column by name and degrades a bad object to a reported
-per-chunk failure instead of killing the executor.
-- `eos42ez_v1` chunk 189 names the standardized SMILES column `smiles` instead of `input`.
-  Accepted as an alias after verifying it is identical, row for row and in order, to the reference
-  model's `input` for that chunk. `ID_COLUMN_ALIASES` records the two accepted names.
-- `eos7d58_v1` chunks 2 and 4 were written with **no identifier column at all** — just the 98
-  prediction columns, 10,000 rows. Alignment there could only have been assumed, never verified.
-  Moot now that `eos7d58` is out.
-
-**Missing objects become NaN, by decision.** Chunk 528 has no object for six models
-(`eos3lyd`, `eos4n4d`, `eos4r1g`, `eos5bsw`, `eos7l5m`, and `eos7d58` which is excluded anyway).
-The chunk is written with those columns filled with NaN rather than dropped, so no compound is lost
-and every part shares one schema. A genuinely absent object (`NoSuchKey`) is the *only* read error
-treated this way — a credentials, throttling or network fault still fails loudly, so a transient
-problem can never quietly become missing data.
-**Caveat this carries into step 26:** five of the six are gram-negative accumulation/efflux gates
-supplying 6 of the 16 scored `gramneg` columns, so those 10,000 compounds (0.19% of the library)
-are ranked for `gramneg` on 10 endpoints rather than 16. `mtb`, `eskape` and `malaria` are
-unaffected.
-**Chunk row counts are not uniform** — a few chunks yield fewer rows than the raw library holds,
-because standardization dropped molecules. That is a property of the library, not of a model: all
-30 models agree on the shorter count, which is itself evidence the alignment assertion is working.
-It matters only for catalogue IDs; see step 26.
-**Environment:** the `eosquality` conda env (pandas, pyarrow, boto3, rdkit). The `emhpaper` env is
-eosvc tooling and has no pandas.
+Condenses the MolPort predictions into one queryable table: one parquet part per chunk under
+`tmp/molport_condensed/`, with the columns listed in `config/molport_endpoints.csv` side by side. Runs in
+about a minute (15 ChEMBL models: 533 parts, 3.4 GB, 5,322,799 compounds).
+**Inputs (rewritten 2026-12-07):** one CSV per model in this repo's eosvc, `key, input, <outputs>`, every
+compound in the standardized library order: `data/raw/molport/{model}_{vMajor}.csv`, then
+`data/raw/chembl_predictions/molport/` (the 15 ChEMBL models). No S3 credentials are needed any more; the
+step used to stream the AI2050 chunk files from a private bucket.
+**Versions come from the Airtable snapshot**, not from the config's `version` column: a config row at
+another version is reported and the snapshot version is read; a model absent from the snapshot is skipped.
+Columns are named `{model}_{vMajor}__{column}`. On 2026-12-07, 26 of the 44 configured models were behind
+the snapshot (the 15 ChEMBL models v5/v6 -> v1, and 11 others), so step 26's hard-coded column names and
+the config need updating once all files are uploaded.
+**Missing files stop the step** unless `--allow-missing` is given, which condenses the models present and
+lists the rest (also written to `_manifest.json`). A configured column absent from a file always stops it.
+**Row alignment is asserted, not assumed.** Every chunk compares the `input` column of all models and
+writes nothing on a mismatch, and every file must hold exactly the library's rows.
+**Chunk boundaries:** the per-model files carry none, but step 26 needs them to assign catalogue IDs.
+`config/molport_chunk_sizes.csv` holds the rows per standardized chunk, taken from the table the earlier
+S3 version of this step built with the same alignment check. **22 of the 533 chunks are short** (standardization
+dropped molecules), not only chunks 12 and 34. Checked 2026-12-07: the rewritten step reproduces that table's
+`input` column in all 533 chunks, and the ChEMBL sub-model columns are identical to the v5/v6 values (only
+`consensus_score` changed with v1).
+**Model choices kept from the S3 version:** `eos4k4f` is excluded (run on the raw, not the standardized,
+library); `eos7ike` (eNTRy rules) is excluded for incomplete coverage (417 of 533 chunks); `eos7m30` (ADMET)
+replaces `eos7d58`, which is no longer in the snapshot (same 49 columns).
+**Output location:** `tmp/`, a derived cache rebuilt from `data/raw` in a minute.
 
 ## 26_molport_recipes.py
 Applies **fourteen** selection recipes to the condensed table and writes ~100 scaffold-diverse
@@ -3660,9 +3630,10 @@ These are recorded here rather than chosen in code, per the sign-off rule in `CL
    was precalculated on this library. `eos6m2k` (~30 gut commensals) would turn `narrow_selective`
    into a real *spares-the-microbiome* story; `eos3dys` (CoADD, 5 organisms) would roughly double
    the organisms eligible for `orthogonal` scoring. These are the two highest-value additions.
-6. **`eos7m30`** (ADMET), wanted in place of the excluded `eos7d58`, was never run on this library.
-   `eos9cvt` (Caco-2/MDCK) now partly covers the gap in the `developable` recipe.
-7. **Publishing** the condensed table and the MolPort catalogue IDs to the public eosvc bucket.
+6. **`eos7m30`** (ADMET) replaces `eos7d58` in `config/molport_endpoints.csv` (2026-12-07); its MolPort
+   predictions still have to be uploaded to `data/raw/molport/`.
+7. **Publishing:** the MolPort catalogue IDs and per-model predictions are in the public eosvc bucket
+   (`data/raw/molport/`, 2026-12-07); the condensed table stays in `tmp/`.
 
 `eos0h1a` and `eos0p1a` are **not to be used** (instruction of 2026-12-05) and are absent from
 `config/molport_endpoints.csv` and from `SPECS` in `tools/build_molport_endpoint_config.py`.
