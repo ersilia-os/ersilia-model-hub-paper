@@ -2982,3 +2982,10 @@ from `docs/figure_conventions.md` on purpose.
 the Polaris data (`data_source = polaris`), published on 2026-12-07; it replaced `v3.4.2` on the same day. The
 `v3.9.0-eosbench` run (same benchmarks, `data_source = eosbench`) is not used. The Polaris reference lines are unchanged:
 the pinned `defaults.py` best scores equal the rank-1 scores of v3.9.0's `leaderboard_reference.csv`.
+
+## x03_lazyqsar_benchmark_v2.py
+Draft (2026-12-07) of the x03 figure with panel a restyled in the look of the Ersilia Model Hub infographic: light
+grey tiles, one colour per step (stylia npg palette) with a numbered square and an underlined title, italic names on
+thin tree lines, and the flow (training data, fit, model, predict, compound library) drawn as coloured pipes ending in
+a funnel of selected compounds. The content of the scheme is the same as v1; panels b and c, the alignment and the
+assembly are shared with `x03_lazyqsar_benchmark.py`. Writes `output/x03_lazyqsar_benchmark_v2/`.
