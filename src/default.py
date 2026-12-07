@@ -1,5 +1,7 @@
 # Project-wide random seed for any stochastic step (sampling, jitter, splits).
 RANDOM_SEED = 42
+# Label shuffles behind permutation chance baselines (e.g. the step-05 exclusive-hit own-model rank).
+CHANCE_PERMUTATIONS = 1000
 
 AIRTABLE_SHARE_URL = (
     "https://airtable.com/appR6ZwgLgG8RTdoU/shr7scXQV3UYqnM6Q/tblAfOWRbA7bI1VTB"
@@ -9,9 +11,11 @@ AIRTABLE_VIEW_ID = "viwy0inGR1xv2Tpfe"
 
 # The Airtable metadata is FROZEN at this snapshot. Every consumer loads the dated file named by
 # AIRTABLE_METADATA_FILE (via airtable_utils.load_airtable_metadata), so the analysis cannot drift
-# when the live base changes. To refresh: bump the date here BY HAND and re-run
-# 00_download_data.py, which downloads data/raw/airtable_metadata_{YYYYMMDD}.csv if it is missing.
-# Older dated files are kept on disk as history and are not read by any script.
+# when the live base changes. The snapshot is committed to git in config/, so every clone has it.
+# To refresh: set the date here BY HAND to TODAY and re-run 00_download_data.py, which downloads
+# config/airtable_metadata_{YYYYMMDD}.csv. Script 00 refuses to download a snapshot for any other
+# date, so a missing file can never be silently replaced by a later state of Airtable. Older
+# snapshots are kept outside the repo.
 #
 # The shared view excludes models with Status "Archived", so an archived model disappears from the
 # export entirely rather than showing up with a changed Status.
@@ -25,10 +29,11 @@ AIRTABLE_VIEW_ID = "viwy0inGR1xv2Tpfe"
 #               since been synced back to Airtable.
 #   2026-10-01  fresh pull (237 models), kept as a reference copy.
 #   2026-11-09  fresh pull; the manual file is retired and the filename is derived from the date again.
-AIRTABLE_SNAPSHOT_DATE = "2026-11-09"
-AIRTABLE_METADATA_FILE = (
-    f"airtable_metadata_{AIRTABLE_SNAPSHOT_DATE.replace('-', '')}.csv"
-)
+#   2026-11-30  fresh pull for the clean re-run from scratch (eosvc data/ and output/ emptied, Isaura
+#               updated).
+#   2026-12-06  fresh pull. Source of truth from here on; older snapshots are kept outside the repo.
+AIRTABLE_SNAPSHOT_DATE = "2026-12-06"
+AIRTABLE_METADATA_FILE = f"airtable_metadata_{AIRTABLE_SNAPSHOT_DATE.replace('-', '')}.csv"
 
 # Status values treated as another status when the snapshot is LOADED (the raw file keeps
 # Airtable's value). "In maintenance" models are counted as Ready because they are being fixed as
@@ -43,6 +48,34 @@ REFERENCE_LIBRARY_URL = (
 DRUGBANK_URL = (
     "https://raw.githubusercontent.com/ersilia-os/"
     "sars-cov-2-chemspace/refs/heads/main/data/drugbank_smiles.csv"
+)
+
+# Each model's output-column table (name, type, direction, description of every endpoint), read
+# from its GitHub repo at the exact release tag the Airtable snapshot lists.
+RUN_COLUMNS_URL = (
+    "https://raw.githubusercontent.com/ersilia-os/"
+    "{model_id}/{tag}/model/framework/columns/run_columns.csv"
+)
+RUN_COLUMNS_HEADER = ["name", "type", "direction", "description"]
+
+# Each ChEMBL/PubChem pathogen model (config/pathogens_of_interest.csv) publishes model/checkpoints/reports.csv:
+# one row per sub-model, mapping its internal training name (original_name, e.g. SP_0002) to its public output
+# column (model_name, e.g. chembl_single_point_3) with its training sizes and cross-validation AUROC. The public
+# numbering is NOT the internal one (chembl-antimicrobial-models 18b_update_ersilia_model.assign_public_names),
+# so any join between the two goes through this file. Staged by 00_download_data.py at the snapshot release.
+HUB_REPORTS_URL = (
+    "https://raw.githubusercontent.com/ersilia-os/"
+    "{model_id}/{tag}/model/checkpoints/reports.csv"
+)
+HUB_REPORTS_SUBDIR = "hub_reports"  # under data/raw/chembl_model_reports/
+
+# Polaris leaderboard reference scores (best score and official metric per benchmark) for the LazyQSAR
+# benchmark plot, taken from ersilia-ml-benchmark's src/common/defaults.py at a pinned commit (the last one
+# that changed it, 2026-08-06). 00_download_data.py parses its `benchmarks` and `metrics` dictionaries as
+# literals (nothing is executed) into data/raw/lazyqsar_benchmark/polaris_reference.csv.
+MLB_DEFAULTS_URL = (
+    "https://raw.githubusercontent.com/ersilia-os/ersilia-ml-benchmark/"
+    "6ae8112c61095e72ca6d95dc8fb499d383ed2143/src/common/defaults.py"
 )
 
 # Public eosvc bucket, read over HTTPS by 00_download_data.py (Section 1). Each companion repo's
@@ -72,7 +105,6 @@ RUNTIME_COLUMNS = {
     1_000: "Computational Performance 4",
     10_000: "Computational Performance 5",
 }
-RUNTIME_NOT_MEASURED = -1
 #: Batch size reported in the paper figure. Changing this changes which models the runtime panel can
 #: show at all, because coverage collapses as the batch grows: at 100 molecules it is 131/133
 #: Annotation, 59/60 Representation and 13/25 Sampling; at 1,000 it is 125/133, 58/60 and **1/25**.
@@ -102,7 +134,7 @@ GITHUB_BOT_ACCOUNTS = {
 #                        contributor's other five (2023-08 to 2024-02) by a single character.
 # The Airtable record should be corrected upstream; this mapping is the interim fix.
 # NOTE (2026-08-04): no current consumer. Script 01 stopped counting Airtable contributors when the
-# contributors-over-time panel was dropped, and step 08 counts people from the GitHub API instead.
+# contributors-over-time panel was dropped, and step 02 counts people from the GitHub API instead.
 # Kept as the record of the upstream duplicate, which is still uncorrected; re-apply it in any script
 # that counts the Airtable ``Contributor`` field.
 CONTRIBUTOR_ALIASES = {
@@ -113,20 +145,16 @@ CONTRIBUTOR_ALIASES = {
 SUBTASK_DISPLAY = {
     "Property calculation or prediction": "Property prediction",
 }
-BIOAREA_DISPLAY = {
-    "Antimicrobial resistance": "AMR",
-    "Diarrheal diseases": "Diarrhoea",
-}
 
-# The Annotation subtask the grouped Biomedical Area panel is built from. Restricting to it is what
-# keeps the "Other" bucket honest: `Any` (no disease area) is 22 of the 40 "Property calculation or
-# prediction" models but only 6 of the 93 Activity prediction ones, because generic property
+# The Annotation subtask the grouped Biomedical Area donut is built from. Restricting to it is what
+# keeps the "Other" bucket honest: `Any` (no disease area) is 26 of the 46 "Property calculation or
+# prediction" models but only 6 of the 95 Activity prediction ones (2026-11-30 snapshot), because generic property
 # predictors (logP, solubility) have no area to declare.
 ACTIVITY_SUBTASK = "Activity prediction"
 
-# Biomedical Area -> one of five groups, for the compact grouped panel. Signed off 2026-08-02,
-# revised 2026-08-07 when the fungal areas were split out of Antimicrobial (see below), extended
-# 2026-08-14 with `Leishmaniasis`.
+# Biomedical Area -> one of four groups, for the Figure 1 donut. Signed off 2026-08-02,
+# revised 2026-08-07 when the fungal areas were split out of Antimicrobial, extended 2026-08-14 with
+# `Leishmaniasis`, and cut to four groups on 2026-12-05 when Antifungal was folded into Other.
 #
 # Every raw Airtable value must appear here: the counting step raises on an unmapped value rather than
 # dropping it, so a new area added upstream fails loudly instead of vanishing from the figure. That
@@ -137,11 +165,10 @@ ACTIVITY_SUBTASK = "Activity prediction"
 #   Peptic ulcer disease  -> eos9eyo, Helicobacter pylori (bacterial, not the NSAID aetiology)
 #   Diarrheal diseases    -> all Campylobacter / E. coli, i.e. Gram-negative bacteria
 #
-# ANTIFUNGAL IS ITS OWN GROUP (2026-08-07). Candidiasis and Mycetoma previously sat inside
-# Antimicrobial; `Fungal infections` (eos3f8h) made the fungal set large enough to name explicitly,
-# so all three moved out together. Organisms behind it: Candida albicans (eos3f8h, eos8jx6) and
-# Madurella mycetomatis (eos4f95). It is the smallest group (3 models) and is NOT the catch-all —
-# that is still `Other` (10 models).
+# ANTIFUNGAL IS IN OTHER (user decision 2026-12-05). Candidiasis, Mycetoma and Fungal infections
+# (Candida albicans: eos3f8h, eos8jx6; Madurella mycetomatis: eos4f95) were their own group from
+# 2026-08-07, the smallest at 3 models. They now sit in Other so the donut has four groups. They are
+# still NOT in Antimicrobial, so a caption saying "antimicrobial" does not cover antifungal activity.
 #
 # THREE DELIBERATE STRETCHES, kept because Ersilia's own naming already treats them this way (the
 # S. mansoni model's slug is literally `antimicrobial-activity-smansoni`):
@@ -152,13 +179,15 @@ ACTIVITY_SUBTASK = "Activity prediction"
 #                      COVID-19). Grouped with Malaria for exactly the same reason, so the two
 #                      protozoal diseases are never split across groups.
 #   Schistosomiasis -> Schistosoma mansoni is a multicellular HELMINTH, not a microorganism at all.
-# With the fungal split, a caption saying "antimicrobial" now covers antibacterial, antiprotozoal and
-# antihelminthic activity — NOT antifungal, which is reported separately. Rename the group to
-# "Anti-infective" if that still overclaims for a given venue.
+# So "antimicrobial" here covers antibacterial, antiprotozoal and antihelminthic activity. Rename the
+# group to "Anti-infective" if that still overclaims for a given venue.
 #
-# `Any` (no area declared) goes to Other rather than being dropped, so the five groups account for
-# every Activity prediction model. At this subtask it is only 6 models, so Other stays a genuine
-# residual (10 models) instead of the catch-all it would be across all of Annotation.
+# KEPT OVER THE THREE-GROUP VERSION (user decision 2026-12-05). PR #8 replaced this with three groups
+# (Antibacterial, ADMET, Other) and counted a model spanning groups only once; this definition, with
+# a model counted in every group it spans, was restored instead.
+#
+# `Any` (no area declared) goes to Other rather than being dropped, so the four groups account for
+# every Activity prediction model.
 BIOAREA_GROUP = {
     "ADMET": "ADMET",
     "Antimicrobial resistance": "Antimicrobial",
@@ -170,9 +199,9 @@ BIOAREA_GROUP = {
     "Gonorrhea": "Antimicrobial",
     "Schistosomiasis": "Antimicrobial",
     "Peptic ulcer disease": "Antimicrobial",
-    "Candidiasis": "Antifungal",
-    "Mycetoma": "Antifungal",
-    "Fungal infections": "Antifungal",
+    "Candidiasis": "Other",
+    "Mycetoma": "Other",
+    "Fungal infections": "Other",
     "COVID-19": "Antiviral",
     "AIDS": "Antiviral",
     "Hepatitis B": "Antiviral",
@@ -183,6 +212,17 @@ BIOAREA_GROUP = {
 
 #: Catch-all group, pinned last in the panel however large it gets.
 BIOAREA_GROUP_OTHER = "Other"
+
+# The second Biomedical Area donut breaks the Antimicrobial group down by disease (user request
+# 2026-12-05): the ANTIMICROBIAL_TOP_N diseases with the most models, by name, and every other
+# disease of the group in Other. Counted as the group donut is: distinct models per disease, and a
+# model with two diseases is counted in both (17 of 53 models on the 2026-11-30 snapshot, 15 of them
+# "Antimicrobial resistance" plus a named disease), so the slices add up to more than the centre.
+BIOAREA_ANTIMICROBIAL = "Antimicrobial"
+ANTIMICROBIAL_TOP_N = 3
+# Legend label for the wedge: "Antimicrobial resistance 35" is wider than the ring the legend has to
+# fit under (see DonutPlot in plots_metadata.py). The CSV keeps the full Airtable name.
+ANTIMICROBIAL_DISEASE_DISPLAY = {"Antimicrobial resistance": "AMR"}
 
 ERSILIA_MODEL_IDS = {
     "abaumannii": "eos21dr",
@@ -205,7 +245,7 @@ ERSILIA_MODEL_IDS = {
 # ---------------------------------------------------------------------------
 # External-validation step (05): EU OpenScreen + CoAdd
 # ---------------------------------------------------------------------------
-# Headline prediction column shared by every step-04 Ersilia model output CSV.
+# Headline prediction column shared by every ChEMBL model prediction CSV.
 SCORE_COL = "consensus_score"
 
 # "Shared" organisms = the intersection of our ChEMBL pathogen models with the
@@ -246,11 +286,9 @@ HIT_CLASSES = ["inactive", "exclusive", "narrow", "broad"]
 # The same compounds collapsed to plain activity: active = a hit in one or more of the 7 assays.
 ACTIVITY_CLASSES = ["inactive", "active"]
 
-# Step-05 output layout. Results are filed by leakage status so the two are never confused:
-# FULL keeps the compounds the models were trained on, DEDUP removes every compound present in any
-# of the 7 models' ChEMBL training sets. Outputs with no leakage dimension (label-only tables, the
-# leakage audit) stay at the top level of the step's output dir.
-FULL_SUBDIR = "full"
+# Step-05 output layout. Every model-based result is leakage-filtered: DEDUP removes every compound
+# present in any of the 7 models' ChEMBL training sets. Outputs with no leakage dimension (label-only
+# tables, the leakage audit) stay at the top level of the step's output dir.
 DEDUP_SUBDIR = "deduplicated"
 
 # CoAdd reference strain per organism that has both a ChEMBL model and CoAdd data — the CoAdd
@@ -292,10 +330,18 @@ COADD_HITSET_ENDPOINT = "inhib_50"
 # ---------------------------------------------------------------------------
 # Score matrices and their analyses (steps 07-09)
 # ---------------------------------------------------------------------------
-# Annotation-model predictions on the shared reference library, staged by
-# 00_download_data.py as data/processed/<subdir>/{model_id}_{version}.csv. Every file shares the
-# join columns `key` (compound hash) and `input` (SMILES); output columns are model-specific.
-ANNOTATION_PREDS_SUBDIR = "annotation_preds_ref_library"
+# Isaura predictions on the shared reference library, staged by 00_download_data.py as
+# data/processed/<subdir>/{model_id}_{vMajor}.csv: every Ready Annotation model plus
+# EXTRA_ISAURA_MODELS. Every file shares the join columns `key` (compound hash) and `input`
+# (SMILES); output columns are model-specific.
+ISAURA_PREDS_SUBDIR = "isaura_preds_ref_library"
+
+# Endpoint-correlation analysis. Each endpoint of the numeric Annotation and Projection models is
+# cached as one .npy file (reference-library order) under data/processed/<subdir>/. Only
+# endpoints whose run_columns `type` is one of ENDPOINT_NUMERIC_TYPES are used; text endpoints
+# have no numerical correlation.
+ISAURA_ENDPOINT_CACHE_SUBDIR = "isaura_endpoint_cache"
+ENDPOINT_NUMERIC_TYPES = ("float", "integer")
 
 # Rows read per chunk when filtering the large prediction files (one is 15.9 GB / 619 columns).
 CORR_CHUNK_SIZE = 200_000
@@ -306,7 +352,7 @@ CORR_CHUNK_SIZE = 200_000
 ROW_NORM_EPS = 1e-12
 
 # Endpoint-type classification used by tools/build_endpoint_selection_template.py when generating
-# the reviewable template for config/08_endpoint_selection.csv, stratifying by whether an output
+# the reviewable template for config/endpoint_selection.csv, stratifying by whether an output
 # column measures membrane PERMEABILITY/uptake/efflux/accumulation rather than direct
 # antimicrobial/antiparasitic ACTIVITY (potency). The Airtable "Permeability" Tag alone under-counts
 # this (only 5 of 11 permeability-type models carry that exact tag — e.g. "Efflux susceptibility in
@@ -322,10 +368,9 @@ ENDPOINT_TYPE_REGEX = r"permea|retain|accumulat|entry|efflux"
 # ---------------------------------------------------------------------------
 # eos1klk (Task=Representation, Subtask=Projection) computes four 2D layouts of the SAME
 # ~1.35M-compound reference library staged by 00_download_data.py — one output column pair
-# ({method}_x, {method}_y) per method. Its Task is not "Annotation", so it is invisible to
-# 00_download_data.py's automatic Section 4 loop and is fetched by an explicit call instead.
+# ({method}_x, {method}_y) per method. Its Task is not "Annotation", so it is listed in
+# EXTRA_ISAURA_MODELS below for 00_download_data.py to fetch.
 PROJECTION_MODEL_ID = "eos1klk"
-PROJECTION_PREDS_SUBDIR = "eos1klk_projection"
 PROJECTION_METHODS = ["pca", "umap", "tsne", "tmap"]
 
 # ---------------------------------------------------------------------------
@@ -335,11 +380,31 @@ PROJECTION_METHODS = ["pca", "umap", "tsne", "tmap"]
 # basic descriptors — molecular weight, cLogP, H-bond donors/acceptors, ring and atom counts —
 # over the same reference library. These are deterministic RDKit-family calculations wrapped in
 # the Datamol API, not predictions, so they carry no training set and no leakage dimension.
-# Like PROJECTION_MODEL_ID above, its Task is not "Annotation", so 00_download_data.py's
-# automatic Section 4 loop never sees it and it is fetched by an explicit call instead. Its
-# predictions are nonetheless filed alongside the annotation models, since step 08 reads them
-# from that one folder.
+# Like PROJECTION_MODEL_ID above, its Task is not "Annotation", so it is listed in
+# EXTRA_ISAURA_MODELS below.
 PHYSCHEM_MODEL_ID = "eos4djh"
+
+# The other six Ready Projection models of the 2026-11-30 snapshot (Task=Representation, so
+# 00_download_data.py would otherwise skip them). Together with PROJECTION_MODEL_ID they are all
+# seven Projection models; the endpoint-correlation analysis uses their output columns. Listed
+# explicitly, not derived from the snapshot: re-check this list whenever AIRTABLE_SNAPSHOT_DATE
+# is moved.
+OTHER_PROJECTION_MODEL_IDS = [
+    "eos19dk",
+    "eos26a4",
+    "eos2db3",
+    "eos45di",
+    "eos8ub5",
+    "eos9gg2",
+]
+
+# Non-Annotation models whose Isaura predictions the pipeline also needs. 00_download_data.py
+# fetches them together with the Ready Annotation models, version taken from the snapshot.
+EXTRA_ISAURA_MODELS = [
+    PHYSCHEM_MODEL_ID,
+    PROJECTION_MODEL_ID,
+    *OTHER_PROJECTION_MODEL_IDS,
+]
 
 # Grid resolution (bins x bins) each projection is reduced to before plotting — a display
 # resolution, not a data filter. 60 keeps a 15-pathogen small-multiples panel (~30x30 mm each)
@@ -352,28 +417,14 @@ PROJECTION_BINS = 60
 # threshold — so it never needs a threshold sign-off, only a count.
 PROJECTION_TOP_N = 1000
 
-# Second step-11 figure family: the same projection, but highlighted by COADD_MODEL_ID (eos3dys,
-# CoAdd-trained) instead of the per-pathogen ChEMBL models — an independent predictor over 9 of the
-# same organisms, so agreement between the two families is evidence and disagreement is a finding.
-#
-# Only UMAP of the four PROJECTION_METHODS is drawn, for the same reason as TOX_PROJECTION_METHOD
-# below: 9 organism panels at four methods each is 4x the panels for no added insight, and UMAP is
-# the layout the pathogen figures are read from. Revisable — the engine takes the method as an
-# argument.
-#
-# Note eos3dys publishes NO CONSENSUS_COLUMN (its 22 outputs are independent per-strain, per-assay
-# endpoints), so its top PROJECTION_TOP_N is ranked PER ENDPOINT by that endpoint's own score, not
-# per organism. Still a pure rank cutoff — no threshold.
-COADD_PROJECTION_METHOD = "umap"
-
 # ---------------------------------------------------------------------------
-# Step 13 — toxicity endpoints projected onto the same reference-library layout.
+# Step 16 — toxicity endpoints projected onto the same reference-library layout.
 # Only UMAP of the four PROJECTION_METHODS is drawn: 24 endpoint panels at four methods each
 # would be 96 panels for no added insight, and UMAP is the layout the pathogen figures are read
-# from. Revisable — the step-13 engine takes the method as an argument.
+# from. Revisable — the step-16 engine takes the method as an argument.
 TOX_PROJECTION_METHOD = "umap"
 
-# Column-name prefix for the step-13 cytotoxicity table, matching the
+# Column-name prefix for the step-16 cytotoxicity table, matching the
 # {prefix}__{model_id}__{column_name} convention shared with the bioactivity matrix
 # (build_named_library_matrix in eval_correlations) and antibiotic resemblance.
 TOX_PREFIX = "cytotox"
@@ -390,7 +441,7 @@ TOX_PREFIX = "cytotox"
 TOX_RANK_DESCENDING = True
 
 # ---------------------------------------------------------------------------
-# Step 14 — which physchem descriptors get a UMAP panel
+# Step 11 — which physchem descriptors get a UMAP panel
 # ---------------------------------------------------------------------------
 # Three of the 22 descriptors are drawn on the shared library UMAP (user-directed, 2026-08-07). The
 # other 19 are summarised by their distributions only.
@@ -409,10 +460,10 @@ PHYSCHEM_PROJECTION_ENDPOINTS = ("mw", "tpsa", "clogp")
 PHYSCHEM_PREFIX = "physchem"
 
 # ---------------------------------------------------------------------------
-# Step 12 — pathogen top-1000 x eos19mt antibiotic-class Fisher enrichment.
+# Step 14 — pathogen top-1000 x eos19mt antibiotic-class Fisher enrichment.
 #
 # For each pathogen and each of eos19mt's antibiotic structural classes, tests whether being in
-# the pathogen's top PROJECTION_TOP_N (by consensus_score, from step 11) is associated with
+# the pathogen's top PROJECTION_TOP_N (by consensus_score, from step 13) is associated with
 # belonging to that class (value > 0), via scipy.stats.fisher_exact over the full reference
 # library. Scoped to eos19mt only (config/antibiotic_resemblance.csv's model_id == eos19mt rows,
 # 38 classes) rather than the mixed multi-model set the earlier Jaccard-overlap version used.
@@ -435,20 +486,10 @@ ABX_ENRICHMENT_LOG2OR_CAP = 10
 # accounted for. The long-format CSV also carries a Benjamini-Hochberg-adjusted column for that.
 ABX_ENRICHMENT_SIG_THRESHOLDS = (0.05, 0.01, 0.001)
 
-# Bubble-size cap (RAW odds ratio, not log2) for the bubble-grid variant of the enrichment figure
-# (plots_abx_enrichment.AbxEnrichmentBubblePlot): bubble AREA scales linearly from 0 up to this
-# value, then clips — chosen against the real long-format distribution (509 finite cells: median 0,
-# 99th pct ~865, 99.5th pct ~6,149, max ~13,678, one +inf value). Sits just above the 99th
-# percentile (user-directed, 2026-09-03: "let some of the bubbles be bigger", accepting that a
-# handful of standout classes/pathogens then draw large enough to spill into neighbouring cells —
-# see MAX_DIAM_FRAC and the zorder handling in AbxEnrichmentBubblePlot). Independent of
-# ABX_ENRICHMENT_LOG2OR_CAP, which caps the COLOUR encoding in log2-space: this one caps the SIZE
-# encoding in raw-odds-ratio space.
-ABX_ENRICHMENT_OR_SIZE_CAP = 1000
 # ---------------------------------------------------------------------------
-# Step 14 — property/resemblance columns as predictors of pathogen activity.
+# Step 11 — property/resemblance columns as predictors of pathogen activity.
 #
-# Each activity endpoint (the selected == "Yes" rows of config/08_endpoint_selection.csv, all of
+# Each activity endpoint (the selected == "Yes" rows of config/endpoint_selection.csv, all of
 # them direction == "higher") is binarized into a two-class target: its ACTIVITY_BINARIZE_TOP_N
 # highest-scoring compounds are the positive class, every remaining compound is negative. A
 # user-directed RANK cutoff on a fixed count, not a score threshold — so no score value is ever
@@ -460,7 +501,7 @@ ABX_ENRICHMENT_OR_SIZE_CAP = 1000
 ACTIVITY_BINARIZE_TOP_N = 1000
 
 # The three predictor blocks, in figure order. Each is one column-name prefix of the
-# {family}__{model_id}__{column_name} convention, and each gets its own step-14 figure — 101
+# {family}__{model_id}__{column_name} convention, and each gets its own step-11 figure — 101
 # predictors on a single shared x-axis would leave ~1.8 mm per category at the 180 mm print width.
 PREDICTOR_FAMILIES = ["physchem", "cytotox", "abx"]
 
@@ -474,7 +515,7 @@ PREDICTOR_METRICS = {"continuous": "auroc", "binary": "balanced_accuracy"}
 PREDICTOR_CHANCE_LEVEL = 0.5
 
 # ---------------------------------------------------------------------------
-# Steps 09/14, pathogen-subset variant — the activity endpoints of the 15 pathogens of interest only,
+# Steps 09/12, pathogen-subset variant — the activity endpoints of the 15 pathogens of interest only,
 # with each ChEMBL antimicrobial model reduced to its single consensus column.
 #
 # Those models contribute up to 52 highly correlated sub-endpoints each (one per source ChEMBL/
@@ -487,7 +528,7 @@ PREDICTOR_CHANCE_LEVEL = 0.5
 CONSENSUS_COLUMN = "consensus_score"
 
 # NOTE (2026-08-07): PATHOGEN_ORGANISM_ALIASES removed. It existed because
-# config/pathogens_of_interest.csv and config/08_endpoint_selection.csv spelled two organisms
+# config/pathogens_of_interest.csv and config/endpoint_selection.csv spelled two organisms
 # differently ("Campylobacter" vs "Campylobacter spp", likewise Enterobacter), which also made those
 # two fall through _pathogen_code's fallback and be coded `cspp`/`espp` instead of
 # `campylobacter`/`enterobacter`. The selection config was aligned to the pathogen config (7 rows),
@@ -496,7 +537,7 @@ CONSENSUS_COLUMN = "consensus_score"
 # capture "Candida glabrata", and "Streptococcus pneumoniae" would capture S. parasanguinis and
 # S. salivarius — all distinct organisms in the curation. Fix the spelling instead.
 
-# The curated 12-predictor subset scored against the pathogen-subset targets (step 14's sixth
+# The curated 12-predictor subset scored against the pathogen-subset targets (step 11's sixth
 # figure): a hand-picked, user-directed shortlist of the 101 property columns, three families in one
 # panel. All twelve are continuous, so the whole panel is AUROC on one scale — unlike the per-family
 # figures, where the abx block mixes AUROC and balanced accuracy.
@@ -507,14 +548,8 @@ CONSENSUS_COLUMN = "consensus_score"
 # the {family}__{model_id}__{column_name} names at read time so a model version bump needs no edit.
 CURATED_PREDICTORS = {
     "physchem": ["mw", "tpsa", "clogp"],
-    "cytotox": [
-        "cytotoxicity_hepg2",
-        "cytotoxicity_hskmc",
-        "cytotoxicity_imr90",
-        "cytotoxicity_ic50",
-        "ic50_hepg2_72h_5um",
-        "ic50_hepg2_72h_10um",
-    ],
+    "cytotox": ["cytotoxicity_hepg2", "cytotoxicity_hskmc", "cytotoxicity_imr90",
+                "cytotoxicity_ic50", "ic50_hepg2_72h_5um_rank", "ic50_hepg2_72h_10um_rank"],
     "abx": ["abx_score", "num_sim_0_5_all", "num_sim_0_5_subset"],
 }
 
@@ -541,10 +576,10 @@ ORGANISM_CLASS_ORDER = [
 
 # Discrete AUROC bins, 0.1 wide, running 0.2 -> 1.0 and CENTRED ON 0.5.
 #
-# AUROC has a principled neutral: 0.5 is chance. 44 of the 405 cells (10.9%) fall below it, down to
-# 0.262 — those predictors rank actives BELOW inactives, which is real signal with a direction, not
+# AUROC has a principled neutral: 0.5 is chance. 15 of the 255 cells (5.9%) fall below it, down to
+# 0.405 — those predictors rank actives BELOW inactives, which is real signal with a direction, not
 # absence of signal. An earlier version clipped everything under 0.5 into one grey bin, which erased
-# that. The floor is 0.2 because the matrix minimum is 0.262, so nothing is actually clipped.
+# that. The floor of 0.2 was set when the matrix minimum was 0.262; nothing is clipped.
 AUROC_MATRIX_BINS = [0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]
 
 # The value the diverging colour scale pivots on. Cells near it render near-white, so "no better than
@@ -558,7 +593,7 @@ AUROC_MATRIX_CENTER = 0.5
 #
 # This replaced, in order: a SpectralColormap("npg") ramp (hues carry no rank — magenta vs blue vs
 # red gives a reader no way to tell high from low) and a monotonic ContinuousColormap("plum") ramp
-# (correctly ordered but visually poor). The arms are asymmetric (0.24 below chance, 0.50 above), so
+# (correctly ordered but visually poor). The arms are asymmetric (0.2-0.5 below chance, 0.5-1.0 above), so
 # the bins are mapped through a two-slope normalisation that pins 0.5 to the colormap's centre —
 # without it the white point would drift off chance and the figure would imply a neutral at 0.6.
 AUROC_MATRIX_CMAP = "crimson_cobalt"
@@ -569,14 +604,9 @@ AUROC_MATRIX_CMAP = "crimson_cobalt"
 # library, or the row-masked subset for step 10's non-abx section) and sums them per compound.
 # `physchem` (mw/clogp/tpsa) is not here — it was dropped from the matrix entirely, not merged.
 MERGED_PREDICTOR_GROUPS = {
-    "cytotox": [
-        "cytotoxicity_ic50",  # eos3dys
-        "ic50_hepg2_72h_5um",
-        "ic50_hepg2_72h_10um",  # eos3le9
-        "cytotoxicity_hepg2",
-        "cytotoxicity_hskmc",
-        "cytotoxicity_imr90",
-    ],  # eos42ez
+    "cytotox": ["cytotoxicity_ic50",                              # eos3dys
+                "ic50_hepg2_72h_5um_rank", "ic50_hepg2_72h_10um_rank",       # eos3le9
+                "cytotoxicity_hepg2", "cytotoxicity_hskmc", "cytotoxicity_imr90"],  # eos42ez
     "abx": ["abx_score", "num_sim_0_5_all", "num_sim_0_5_subset"],
 }
 
@@ -660,11 +690,11 @@ OVERLAP_MATRIX_SPECTRUM = ("amber", "turquoise", "cobalt", "periwinkle")
 
 # The self-overlap diagonal is 1000/1000 by construction while the largest real value is 724, so it is
 # BLANKED in the figure (dashed cell) and excluded from the column means. Follows the convention in
-# step 08 and ActiveOverlapHeatmapPlot. True values stay in the CSV — blanking is a display choice.
+# step 08. True values stay in the CSV — blanking is a display choice.
 OVERLAP_BLANK_DIAGONAL = True
 
 # ---------------------------------------------------------------------------
-# Step 16 — eosquality TRAINING-data scores of the reference library
+# Step 17 — eosquality TRAINING-data scores of the reference library
 # ---------------------------------------------------------------------------
 # Training sets of the annotation models, placed manually from the Ersilia Drive
 # (`training_data_annotation`, generated 2026-10-05) under data/raw/. One folder per model, one
@@ -680,7 +710,7 @@ EQ_ARTIFACTS_VERSION = "0.4.0"
 # Models whose pathogen columns were all trained on ONE compound library (user-directed, 2026-12-01): EU OpenScreen
 # (eos3f8h, ~100,000 compounds screened against every pathogen) and CO-ADD (eos3dys). Their per-pathogen groups
 # have near-identical similarity to training (E. coli / K. pneumoniae / P. aeruginosa of eos3f8h share one
-# identical training set), so the step-16 dumbbell shows ONE pooled row per model instead of one per pathogen.
+# identical training set), so the step-17 dumbbell shows ONE pooled row per model instead of one per pathogen.
 EQ_POOLED_MODELS = ("eos3f8h", "eos3dys")
 
 # Size of the seeded random sample of the reference library that is scored against each training set.
@@ -690,14 +720,42 @@ EQ_POOLED_MODELS = ("eos3f8h", "eos3dys")
 EQ_TRAINING_QUERY_N = 10_000
 
 # ---------------------------------------------------------------------------
-# Step 17 — endpoints atlas (layout of every endpoint on a square grid)
+# Step 12 — E. coli endpoint map (PCoA of the top-1000 overlap between endpoints)
 # ---------------------------------------------------------------------------
-# Pairwise endpoint statistics over the reference library for 2,159 Model Hub endpoints, received
-# 2026-12-01 and slimmed by tools/slim_endpoint_pairs.py (no automated source yet; see the NOTE in
-# 00_download_data.py). The earlier file, endpoints_correlations.csv (460 endpoints), is no longer read.
+# Grey lines join two endpoints that share more than this many of their top ACTIVITY_BINARIZE_TOP_N
+# compounds. Two random sets of 1,000 out of 1,355,109 share about 0.7 by chance, so this is far above
+# chance (user-directed, 2026-12-02; earlier thresholds were 10, 100 and 300).
+ECOLI_MAP_EDGE_MIN = 250
+# Two tiers (user-directed): a light grey line above ECOLI_MAP_EDGE_MIN and a darker, slightly heavier one
+# above ECOLI_MAP_EDGE_STRONG_MIN. (A third, faint tier above 150 was drawn until 2026-12-02.)
+ECOLI_MAP_EDGE_STRONG_MIN = 500
+# The lines are gentle arcs, as if drawn by hand: each bows to a random side by a random fraction of its
+# length in this range (drawn with RANDOM_SEED, so the figure is reproducible).
+ECOLI_MAP_EDGE_BOW = (0.06, 0.22)
+
+# Dot area (points**2) grows with log10(training set size)**ECOLI_MAP_AREA_POWER between
+# 10**ECOLI_MAP_LOG_MIN and 10**ECOLI_MAP_LOG_MAX compounds (the data span 814 to 1,981,993). The
+# power is above 1 so small training sets read clearly smaller; the size key shows the decades.
+ECOLI_MAP_AREA_MIN = 38.0
+ECOLI_MAP_AREA_MAX = 1000.0
+ECOLI_MAP_LOG_MIN = 2.0
+ECOLI_MAP_LOG_MAX = 6.3
+ECOLI_MAP_AREA_POWER = 2.0
+ECOLI_MAP_SIZE_KEY = (100, 1_000_000)
+# The map panel is 45 x 45 mm. Dot diameters, ring widths and gaps are the ones drawn for a 96 mm map
+# (the first version of this figure) times this factor, so the 25 dots keep their relative sizes but
+# fit the smaller axes.
+ECOLI_MAP_DOT_SCALE = 0.5
+
+# ---------------------------------------------------------------------------
+# Step 20 — endpoints atlas (layout of every endpoint on a square grid)
+# ---------------------------------------------------------------------------
+# Pairwise endpoint statistics over the reference library for 2,159 Model Hub endpoints, the slim file of
+# step 16c (output/19_endpoint_pairs/). The earlier file, endpoints_correlations.csv (460 endpoints), is no
+# longer read.
 ATLAS_CORRELATIONS_FILE = "endpoint_pairs_slim.csv.gz"
 
-# Endpoint affinities compared in step 17 (how strongly two endpoints agree across the reference
+# Endpoint affinities compared in step 20 (how strongly two endpoints agree across the reference
 # library). "spearman" = |Spearman| (global rank agreement); "tail_k<K>" = symmetrised log enrichment
 # of the top-K compounds of one endpoint inside the top-K of the other (see
 # eval_atlas_layout.load_tail_affinity). K = 1,000 / 10,000 / 100,000 of 1,355,109 compounds.
@@ -752,7 +810,7 @@ ATLAS_REDUNDANCY_AFFINITY = 0.7
 # least one cell), so the map covers the whole square with no sea (user decision 2026-12-01).
 
 # ---------------------------------------------------------------------------
-# Step 18 — example molecules drawn on the endpoints atlas
+# Step 21 — example molecules drawn on the endpoints atlas
 # ---------------------------------------------------------------------------
 # Curated example molecules (ChEMBL approved drugs found in the reference library), built by
 # tools/select_atlas_molecules.py; committed because it is small and has no automated source.
@@ -769,7 +827,7 @@ ATLAS_EXCLUDED_KINDS = ("pca",)
 # (layout-independent reference).
 ATLAS_CONTRAST_SIGMAS = (0.0, 1.0, 2.0)
 
-# Step 19 — terrain: Gaussian smoothing scale (in grid cells) turning endpoint values into a landscape.
+# Step 22 — terrain: Gaussian smoothing scale (in grid cells) turning endpoint values into a landscape.
 ATLAS_TERRAIN_SIGMA = 0.9  # only for ATLAS_TERRAIN_METHOD = "average"
 
 # How endpoint values become a landscape. "average" = Gaussian-weighted mean, which flattens
@@ -783,7 +841,7 @@ ATLAS_TERRAIN_METHOD = "average"
 # "soft" = soft maximum of the hills and pits (98% hard maximum, 71-78% soft; see
 # eval of 2026-11-30), which keeps high percentiles strong while staying smooth.
 ATLAS_TERRAIN_METHOD = "soft"
-# Pixels per grid cell of the fine raster the map geography and the terrain are drawn on (step 19).
+# Pixels per grid cell of the fine raster the map geography and the terrain are drawn on (step 22).
 ATLAS_GEO_RES = 40
 ATLAS_TERRAIN_SOFT_SIGMA = 1.4  # cells; 0.8 for the 15x15 cell atlas; 1.4 chosen on 2026-12-01 by eye (0.8 gave one spot per small tile, 2.0 blurred the detail)
 ATLAS_TERRAIN_SOFT_P = 3
@@ -801,7 +859,7 @@ ATLAS_TERRAIN_ADAPT = (
     2.0,
 )  # hill width = 0.6 x tile diameter, clipped to 0.7-2.0 cells: sharp over small tiles
 
-# Step 17/18/19 — the "Chemical space" country: one more country of the square map, made of
+# Steps 20–22 — the "Chemical space" country: one more country of the square map, made of
 # ATLAS_CHEM_AREA_CELLS grid cells anchored at ATLAS_CHEM_ANCHOR (a fraction of the grid, (0.5, 0.5) = the
 # middle, so it borders many countries) and shaped by the same layout machinery as every other country.
 # Its cells are the lattice of a self-organizing map trained on the 2D projections of several Hub
@@ -819,9 +877,11 @@ ATLAS_CHEM_COUNTRY = "Chemical space"
 ATLAS_CHEM_AREA_CELLS = 100
 ATLAS_CHEM_LATTICE = 8
 ATLAS_CHEM_SIGMA = 0.8
-# Projection models whose reference-library outputs (staged by 00_download_data.py from Isaura, release v1)
-# train the SOM: model id -> {"subdir": folder under data/processed, "blocks": {block name: (x column,
-# y column)}}. All are Task = Representation, Subtask = Projection in the Hub (Airtable snapshot 2026-11-09):
+# Projection models whose reference-library outputs train the SOM: model id -> {"blocks": {block name:
+# (x column, y column)}}. Their files are staged by 00_download_data.py (all four are in EXTRA_ISAURA_MODELS)
+# as ISAURA_PREDS_SUBDIR/{model}_{vMajor}.csv, the major version taken from the Airtable snapshot (2026-12-05:
+# eos1klk v3, eos26a4 v2, eos45di v3, eos19dk v1; the atlas was first built on v1 of all four, same column
+# names). All are Task = Representation, Subtask = Projection in the Hub (Airtable snapshot 2026-11-09):
 #   eos1klk  lazychemvis-reference-library  PCA/UMAP/t-SNE/TMAP against the Ersilia reference library (1.3M)
 #   eos26a4  lazychemvis-coconut            the same four against COCONUT natural products (~715k)
 #   eos45di  lazychemvis-enamine-hl         the same four against the Enamine Hit Locator (~416k)
@@ -833,10 +893,10 @@ ATLAS_CHEM_SIGMA = 0.8
 # t-SNE 0.47 to 0.61), and a SOM without it scores the same as with it (docs/2026-12-03_atlas_tile_size_and_chemical_space_trials.md).
 _LAZYCHEMVIS_BLOCKS = {m: (f"{m}_x", f"{m}_y") for m in ("umap", "tsne", "tmap")}
 ATLAS_CHEM_MODELS = {
-    "eos1klk": {"subdir": PROJECTION_PREDS_SUBDIR, "blocks": _LAZYCHEMVIS_BLOCKS},
-    "eos26a4": {"subdir": "eos26a4_projection", "blocks": _LAZYCHEMVIS_BLOCKS},
-    "eos45di": {"subdir": "eos45di_projection", "blocks": _LAZYCHEMVIS_BLOCKS},
-    "eos19dk": {"subdir": "eos19dk_projection", "blocks": {"molcompass": ("x", "y")}},
+    "eos1klk": {"blocks": _LAZYCHEMVIS_BLOCKS},
+    "eos26a4": {"blocks": _LAZYCHEMVIS_BLOCKS},
+    "eos45di": {"blocks": _LAZYCHEMVIS_BLOCKS},
+    "eos19dk": {"blocks": {"molcompass": ("x", "y")}},
 }
 # Chemical space has one province per reference space (user decision 2026-12-01), each a SOM trained on the 2D
 # projections of one model: (province, model id). Equal areas, ATLAS_CHEM_AREA_CELLS split between
@@ -870,7 +930,7 @@ ATLAS_SOM_TRAIN_N = 200_000
 ATLAS_SOM_EPOCHS = 40
 ATLAS_SOM_SIGMA = (3.0, 1.0)
 
-#: Compactness of countries and provinces in the atlas grid (step 17). Each region's slots drift to the
+#: Compactness of countries and provinces in the atlas grid (step 20). Each region's slots drift to the
 #: centroid of its own cells for ``ATLAS_COMPACT_ITERS`` rounds; ``ATLAS_COMPACT_PULL`` is the weight kept
 #: on the correlation embedding (1 = off, 0 = pure compactness).
 ATLAS_COMPACT_PULL = 0.25
@@ -880,10 +940,10 @@ ATLAS_COMPACT_ITERS = 12
 #: with no self-crossing loops or hooks at thin necks (seed 42 folds Chemical space's edge on itself).
 ATLAS_GEO_SEED = 6
 
-#: Gaussian smoothing (cells) of every territory's cell mask in the atlas geography (step 19): rounds acute tips
+#: Gaussian smoothing (cells) of every territory's cell mask in the atlas geography (step 22): rounds acute tips
 #: and thin slivers of the grid layout (0.55 left a two-cell tip on Helminths and a sliver of Toxicity).
 ATLAS_GEO_SMOOTH = 0.9
 
-#: Opening radius (cells) of every territory in the atlas geography (step 19): spikes, slivers and peninsulas
+#: Opening radius (cells) of every territory in the atlas geography (step 22): spikes, slivers and peninsulas
 #: narrower than twice this are cut and wedge tips are rounded. 0 = off (2026-12-05: spikes left by the border noise).
 ATLAS_GEO_OPEN = 0.7

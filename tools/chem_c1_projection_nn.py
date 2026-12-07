@@ -26,7 +26,7 @@ from eval_projection import load_chem_blocks  # noqa: E402
 
 lib_path = os.path.join(root, "..", "data", "raw", "compound_lists", "reference_library_smiles.csv")
 processed_dir = os.path.join(root, "..", "data", "processed")
-atlas_dir = os.path.join(root, "..", "output", "18_molecule_atlas_maps")
+atlas_dir = os.path.join(root, "..", "output", "21_molecule_atlas_maps")
 cache_dir = os.path.join(root, "..", "tmp", "19_trials", "B2_cache")
 out_path = os.path.join(root, "..", "tmp", "19_trials", "C1_projection_nn.csv")
 POPCOUNT = np.array([bin(i).count("1") for i in range(256)], dtype=np.uint8)
@@ -49,7 +49,7 @@ def main():
     lib = pd.read_csv(lib_path)
     smi_keys = lib["input"].map(lambda s: hashlib.md5(str(s).encode()).hexdigest()).to_numpy()
     pos = pd.Series(np.arange(len(smi_keys)), index=smi_keys)
-    mols = pd.read_csv(os.path.join(atlas_dir, "18_molecules.csv"))
+    mols = pd.read_csv(os.path.join(atlas_dir, "21_molecules.csv"))
     nb = np.load(os.path.join(cache_dir, "neighbours_k1000.npz"), allow_pickle=True)
     fp_ceiling = nb["sim"].astype(float)[:, : args.k].mean(axis=1)
     rows = []
@@ -62,7 +62,7 @@ def main():
         if len(blocks) > 1:
             spaces["joint"] = joint_frame([library[[x, y]].to_numpy(float) for _, x, y in blocks])
         trees = {b: cKDTree(v) for b, v in spaces.items()}
-        cw = pd.read_csv(os.path.join(atlas_dir, f"18_som_cells_{model}.csv"))
+        cw = pd.read_csv(os.path.join(atlas_dir, f"21_som_cells_{model}.csv"))
         w = cw[[c for c in cw.columns if c.startswith("weight_")]].to_numpy(float)
         joint_key = "joint" if "joint" in spaces else next(iter(spaces))
         cell = cKDTree(w).query(spaces[joint_key])[1]

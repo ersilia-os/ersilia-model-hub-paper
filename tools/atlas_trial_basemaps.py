@@ -2,7 +2,7 @@
 
 Rebuilds the step-17 layout (same affinity, tiers, clusters and territory layout code) with the tile weights of
 a scheme from ``atlas_weight_schemes.py``, then the step-19 geography and the tinted base map with the tile
-outlines, into ``tmp/19_trials/A_weights/<scheme>/``. S0 must reproduce ``17_atlas_layout.csv``: that is
+outlines, into ``tmp/19_trials/A_weights/<scheme>/``. S0 must reproduce ``20_atlas_layout.csv``: that is
 checked first. Nothing canonical is written.
 
     python tools/atlas_trial_basemaps.py [--schemes S0 S4 ...]
@@ -40,7 +40,7 @@ from plots_atlas import category_colors  # noqa: E402
 from plots_atlas_terrain import draw_sheet, sheet_cells  # noqa: E402
 from plotting_base import BasePlot  # noqa: E402
 
-spec = importlib.util.spec_from_file_location("step17", os.path.join(root, "..", "scripts", "17_molecule_atlas_map.py"))
+spec = importlib.util.spec_from_file_location("step17", os.path.join(root, "..", "scripts", "20_endpoint_atlas_layout.py"))
 step17 = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(step17)
 
@@ -71,15 +71,15 @@ def main():
     cats = assign_categories(info, pd.read_csv(os.path.join(cfg, ATLAS_CATEGORIES_FILE)))
     tiers = pd.read_csv(os.path.join(cfg, ATLAS_TIERS_FILE))
     tiles0, _, tile_aff = build_tiles(aff, tiers, cats, ATLAS_REDUNDANCY_AFFINITY, ATLAS_TIER_WEIGHTS)
-    mem = pd.read_csv(os.path.join(atlas_dir, "17_tile_members.csv")).set_index("endpoint")
+    mem = pd.read_csv(os.path.join(atlas_dir, "20_tile_members.csv")).set_index("endpoint")
     ev = load_evidence()
     mult = column_multipliers(ev)
     fp = pd.read_csv(os.path.join(cfg, "atlas_model_footprint.csv")).set_index("model_id")["steps"].to_dict()
-    stored = pd.read_csv(os.path.join(atlas_dir, "17_atlas_layout.csv"))
+    stored = pd.read_csv(os.path.join(atlas_dir, "20_atlas_layout.csv"))
     lattices = {
         (ATLAS_CHEM_COUNTRY, p): [f"chem:{m}:{i}" for i in range(ATLAS_CHEM_LATTICE**2)] for p, m in ATLAS_CHEM_PROVINCES
     }
-    total = int(pd.read_csv(os.path.join(atlas_dir, "17_tiles.csv"))["cells"].sum())
+    total = int(pd.read_csv(os.path.join(atlas_dir, "20_tiles.csv"))["cells"].sum())
     for s in args.schemes:
         sd = os.path.join(out_dir, s)
         os.makedirs(sd, exist_ok=True)
@@ -98,7 +98,7 @@ def main():
         tiles.to_csv(os.path.join(sd, "tiles.csv"), index=False)
         if s == "S0":
             same = layout[["tile", "row", "col"]].reset_index(drop=True).equals(stored[["tile", "row", "col"]].reset_index(drop=True))
-            print(f"S0 layout identical to 17_atlas_layout.csv: {same}")
+            print(f"S0 layout identical to 20_atlas_layout.csv: {same}")
         colors = category_colors(layout)
         weights = dict(zip(tiles["tile"], tiles["weight"]))
         weights.update({t: 1.0 for t in layout["tile"] if t.startswith("chem:")})

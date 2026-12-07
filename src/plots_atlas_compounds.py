@@ -2,7 +2,7 @@
 
 The panel is 4 x 3 cells (120 x 90 mm: two thirds of the 180 mm page width, the height of the legend panel).
 It is a 3 x 3 grid; every map is a square, with the compound name (bold), its class and its highest-scoring
-province underneath. Relief and contours are those of the step 19 terrain maps; the territory borders are
+province underneath. Relief and contours are those of the step 22 terrain maps; the territory borders are
 drawn thinner than on the full-size map so that they do not swamp a 22 mm square.
 """
 
@@ -45,7 +45,7 @@ class CompoundPanelPlot(BasePlot):
 
     def __init__(self, geo, items, stretch, ax=None, cells=(3, 4)):
         BasePlot.__init__(self, ax=ax, cells=cells)
-        self.name = "21_atlas_compounds"
+        self.name = "24_atlas_compounds"
         self.is_available = bool(geo) and len(items) == COLS * ROWS
         canvas = self.ax
         canvas.set_position([0, 0, 1, 1])
@@ -95,7 +95,7 @@ class CompoundPanelPlot(BasePlot):
     def _colour_key(self, canvas, stretch):
         """Terrain palette with percentile marks, centred along the bottom of the panel.
 
-        The map colour is a logistic stretch of the percentile (``stretch`` = centre, scale of step 19), so
+        The map colour is a logistic stretch of the percentile (``stretch`` = centre, scale of step 22), so
         the marks sit where each percentile falls on the palette, not at even spacing.
         """
         from atlas_terrain import TERRAIN_CMAP, stretch as logistic

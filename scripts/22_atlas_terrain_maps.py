@@ -1,31 +1,31 @@
-"""Step 19 — the endpoints atlas drawn as a map: the base map and one terrain per molecule.
+"""Step 22 — the endpoints atlas drawn as a map: the base map and one terrain per molecule.
 
-Rebuilds the step-17 territory layout as a map: every country and province becomes a smoothed,
+Rebuilds the step-20 territory layout as a map: every country and province becomes a smoothed,
 noise-perturbed territory on a fine raster so that borders wind like real ones, borders are traced
 once per pair of neighbours, and names are set along each territory's main axis
 (``src/atlas_geography.py``). The sheet follows the molecular-map session's style: white-cased
 dash-dot country borders, dotted provinces, spaced-capital names, hatched out-of-bounds cells, a
 double neat line with graticule ticks (``src/plots_atlas_terrain.py``).
 
-**Tiles.** Inside a province every tile (a cluster of near-duplicate endpoint columns, step 17) is an
+**Tiles.** Inside a province every tile (a cluster of near-duplicate endpoint columns, step 20) is an
 organic region whose area is proportional to its weight: the province's pixels are divided among its tiles
 by an area-weighted Voronoi diagram around the tiles' grid positions. A molecule's value in a tile is the
-mean percentile of the tile's columns (step 18), and its hill is flat over the tile and falls off outside it
+mean percentile of the tile's columns (step 21), and its hill is flat over the tile and falls off outside it
 (``src/atlas_terrain.py``: soft maximum of the hills and pits, as before).
 
-Chemical space is one more country, laid out in step 17 in the middle of the map. Its cells (``chem:som:<i>``)
-are the lattice of a self-organizing map of the 2D projections (step 18, ``src/atlas_som.py``) and carry a
+Chemical space is one more country, laid out in step 20 in the middle of the map. Its cells (``chem:som:<i>``)
+are the lattice of a self-organizing map of the 2D projections (step 21, ``src/atlas_som.py``) and carry a
 value per molecule like any tile: the share of the library farther from the cell than the molecule is.
 
-    python 17_molecule_atlas_map.py && python 18_molecule_atlas_maps.py
-    python 19_atlas_terrain_maps.py [--names Ciprofloxacin ...] [--all] [--mode percentile|relative|both] [--tiles] [--out DIR]
+    python 20_endpoint_atlas_layout.py && python 21_molecule_atlas_maps.py
+    python 22_atlas_terrain_maps.py [--names Ciprofloxacin ...] [--all] [--mode percentile|relative|both] [--tiles] [--out DIR]
 
 Border noise and tile seeds are seeded with ``RANDOM_SEED``.
 
-Outputs (output/19_atlas_terrain_maps/)
-    19_geography.json      border polylines, name placements and tile outlines (cell units), for other renderers
+Outputs (output/22_atlas_terrain_maps/)
+    22_geography.json      border polylines, name placements and tile outlines (cell units), for other renderers
     png/, pdf/, figure_cells.json   the base map and colour keys (PNG + PDF), and per molecule
-                           19_terrain_<mode>_<ChEMBL id> (PNG only)
+                           22_terrain_<mode>_<ChEMBL id> (PNG only)
 """
 
 import argparse
@@ -67,9 +67,9 @@ from plots_atlas import category_colors  # noqa: E402
 from plots_atlas_terrain import BaseMapPlot, TerrainKeyPlot, TerrainMapPlot  # noqa: E402
 from plotting_utils import merge_figure_cells  # noqa: E402
 
-atlas_dir = os.path.join(root, "..", "output", "17_molecule_atlas_maps")
-molecule_dir = os.path.join(root, "..", "output", "18_molecule_atlas_maps")
-output_dir = os.path.join(root, "..", "output", "19_atlas_terrain_maps")
+atlas_dir = os.path.join(root, "..", "output", "20_endpoint_atlas_layout")
+molecule_dir = os.path.join(root, "..", "output", "21_molecule_atlas_maps")
+output_dir = os.path.join(root, "..", "output", "22_atlas_terrain_maps")
 os.makedirs(output_dir, exist_ok=True)
 
 
@@ -111,7 +111,7 @@ parser.add_argument(
     "--raw",
     action="store_true",
     help="Unsmoothed maps: every tile in the colour of its own value, with tile outlines, no hills, relief or contours "
-    "(files 19_tiles_<mode>_<molecule>.png).",
+    "(files 22_tiles_<mode>_<molecule>.png).",
 )
 parser.add_argument(
     "--surface",
@@ -129,18 +129,18 @@ parser.add_argument(
 parser.add_argument(
     "--molecule-dir",
     default=None,
-    help="Folder with 18_percentiles.csv and 18_molecules.csv instead of output/18_molecule_atlas_maps (trials).",
+    help="Folder with 21_percentiles.csv and 21_molecules.csv instead of output/21_molecule_atlas_maps (trials).",
 )
 parser.add_argument(
     "--export-arrays",
     action="store_true",
     help="Also save the stretched field and lit colours of the selected molecules, every 2nd pixel, to "
-    "19_terrain_arrays_<mode>.npz (input of step 21's compound panel).",
+    "22_terrain_arrays_<mode>.npz (input of step 24's compound panel).",
 )
 parser.add_argument(
     "--out",
     default=None,
-    help="Write to this folder instead of output/19_atlas_terrain_maps (e.g. tmp/19_trials for trials).",
+    help="Write to this folder instead of output/22_atlas_terrain_maps (e.g. tmp/22_trials for trials).",
 )
 args = parser.parse_args()
 if args.out:
@@ -155,8 +155,8 @@ NEUTRAL = {"percentile": 0.5, "relative": 0.0}  # value drawn as flat ground, pe
 
 def terrain_maps(geo, colors):
     """Draw the selected molecules in the requested value modes; returns {name: cells}."""
-    pct = pd.read_csv(os.path.join(molecule_dir, "18_percentiles.csv"), index_col=0)
-    mols = pd.read_csv(os.path.join(molecule_dir, "18_molecules.csv")).set_index("key")
+    pct = pd.read_csv(os.path.join(molecule_dir, "21_percentiles.csv"), index_col=0)
+    mols = pd.read_csv(os.path.join(molecule_dir, "21_molecules.csv")).set_index("key")
     pct = pct.loc[mols.index].reindex(columns=geo["tile_names"])
     # Hill of every tile, once: at full resolution for the maps and on a coarse raster for the stretch.
     label = geo["label_tile"]
@@ -247,7 +247,7 @@ def terrain_maps(geo, colors):
                     geo,
                     t,
                     TERRAIN_CMAP(t)[..., :3],
-                    f"19_tiles_{mode}_{m['chembl_id']}",
+                    f"22_tiles_{mode}_{m['chembl_id']}",
                     colors=colors,
                     tiles=True,
                     border=BORDER_TRIALS.get(args.border),
@@ -264,7 +264,7 @@ def terrain_maps(geo, colors):
                 geo,
                 t,
                 rgb,
-                f"19_terrain_{mode}_{m['chembl_id']}",
+                f"22_terrain_{mode}_{m['chembl_id']}",
                 colors=colors,
                 tiles=args.tiles,
                 border=BORDER_TRIALS.get(args.border),
@@ -280,13 +280,13 @@ def terrain_maps(geo, colors):
         )
         if arrays:
             np.savez_compressed(
-                os.path.join(output_dir, f"19_terrain_arrays_{mode}.npz"), **arrays
+                os.path.join(output_dir, f"22_terrain_arrays_{mode}.npz"), **arrays
             )
             arrays = {}
-        keyplot = TerrainKeyPlot(low, high, f"19_terrain_key_{mode}")
+        keyplot = TerrainKeyPlot(low, high, f"22_terrain_key_{mode}")
         keyplot.save(output_dir)
         footprints[keyplot.name] = list(keyplot.cells)
-    with open(os.path.join(output_dir, "19_terrain_params.json"), "w") as f:
+    with open(os.path.join(output_dir, "22_terrain_params.json"), "w") as f:
         json.dump(
             {
                 "method": "soft, tile hills",
@@ -306,8 +306,8 @@ def terrain_maps(geo, colors):
 
 
 def main():
-    layout = pd.read_csv(os.path.join(atlas_dir, "17_atlas_layout.csv"))
-    tiles = pd.read_csv(os.path.join(atlas_dir, "17_tiles.csv"))
+    layout = pd.read_csv(os.path.join(atlas_dir, "20_atlas_layout.csv"))
+    tiles = pd.read_csv(os.path.join(atlas_dir, "20_tiles.csv"))
     weights = dict(zip(tiles["tile"], tiles["weight"]))
     weights.update({t: 1.0 for t in layout["tile"] if t.startswith("chem:")})
     lattices = {
@@ -363,7 +363,7 @@ def main():
         np.base_repr(int(v), 36).lower() for v in coarse.ravel()
     )
     keep["label_raster_shape"] = [n_rows, n_cols]
-    with open(os.path.join(output_dir, "19_geography.json"), "w") as f:
+    with open(os.path.join(output_dir, "22_geography.json"), "w") as f:
         json.dump(keep, f, separators=(",", ":"))
 
     plot = BaseMapPlot(geo, colors)

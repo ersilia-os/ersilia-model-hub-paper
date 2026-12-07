@@ -24,15 +24,15 @@ from default import ATLAS_CHEM_MODELS, ATLAS_CHEM_PROVINCES  # noqa: E402
 from eval_projection import load_chem_blocks  # noqa: E402
 
 processed_dir = os.path.join(root, "..", "data", "processed")
-atlas_dir = os.path.join(root, "..", "output", "18_molecule_atlas_maps")
+atlas_dir = os.path.join(root, "..", "output", "21_molecule_atlas_maps")
 base = os.path.join(root, "..", "tmp", "19_trials", "B3_terrain", "inputs_clip")
 som_dir = os.path.join(root, "..", "tmp", "19_trials", "C5_som")
 out = os.path.join(root, "..", "tmp", "19_trials", "C6_terrain")
 
 
 def main():
-    mols = pd.read_csv(os.path.join(atlas_dir, "18_molecules.csv"))
-    pct = pd.read_csv(os.path.join(base, "18_percentiles.csv"), index_col=0)
+    mols = pd.read_csv(os.path.join(atlas_dir, "21_molecules.csv"))
+    pct = pd.read_csv(os.path.join(base, "21_percentiles.csv"), index_col=0)
     variants = {"rank": pct.copy(), "minmax": pct.copy()}
     for _, model in ATLAS_CHEM_PROVINCES:
         library, blocks = load_chem_blocks(processed_dir, {model: ATLAS_CHEM_MODELS[model]})
@@ -47,7 +47,7 @@ def main():
     for name, df in variants.items():
         folder = os.path.join(out, f"inputs_{name}")
         shutil.copytree(base, folder, dirs_exist_ok=True)
-        df.to_csv(os.path.join(folder, "18_percentiles.csv"))
+        df.to_csv(os.path.join(folder, "21_percentiles.csv"))
         print("wrote", folder)
 
 

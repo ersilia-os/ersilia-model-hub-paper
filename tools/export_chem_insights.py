@@ -27,7 +27,7 @@ from eval_projection import load_chem_blocks  # noqa: E402
 
 lib_path = os.path.join(root, "..", "data", "raw", "compound_lists", "reference_library_smiles.csv")
 processed_dir = os.path.join(root, "..", "data", "processed")
-atlas_dir = os.path.join(root, "..", "output", "18_molecule_atlas_maps")
+atlas_dir = os.path.join(root, "..", "output", "21_molecule_atlas_maps")
 cache_dir = os.path.join(root, "..", "tmp", "19_trials", "B2_cache")
 som_dir = os.path.join(root, "..", "tmp", "19_trials", "B2b_som")
 out_path = os.path.join(root, "..", "tmp", "19_trials", "artifact", "partC.json")
@@ -91,7 +91,7 @@ def cell_assignments():
     for _, model in ATLAS_CHEM_PROVINCES:
         library, bl = load_chem_blocks(processed_dir, {model: ATLAS_CHEM_MODELS[model]})
         xy = joint_frame([library[[x, y]].to_numpy(float) for _, x, y in bl])
-        cw = pd.read_csv(os.path.join(atlas_dir, f"18_som_cells_{model}.csv"))
+        cw = pd.read_csv(os.path.join(atlas_dir, f"21_som_cells_{model}.csv"))
         w = cw[[c for c in cw.columns if c.startswith("weight_")]].to_numpy(float)
         best = pd.Series(cKDTree(w).query(xy)[1], index=library["key"]).reindex(keys).to_numpy()
         cells.append((best.astype(float), 64))
@@ -100,11 +100,11 @@ def cell_assignments():
 
 
 def main():
-    mols = pd.read_csv(os.path.join(atlas_dir, "18_molecules.csv"))
+    mols = pd.read_csv(os.path.join(atlas_dir, "21_molecules.csv"))
     nb = np.load(os.path.join(cache_dir, "neighbours_k1000.npz"), allow_pickle=True)
     assert list(nb["keys"]) == list(mols["key"])
     idx, sim = nb["idx"], nb["sim"].astype(float)
-    pct = pd.read_csv(os.path.join(atlas_dir, "18_percentiles.csv"), index_col=0).loc[mols["key"]]
+    pct = pd.read_csv(os.path.join(atlas_dir, "21_percentiles.csv"), index_col=0).loc[mols["key"]]
     prov_names = [p for p, _ in ATLAS_CHEM_PROVINCES]
     cols = [f"chem:{m}:{i}" for _, m in ATLAS_CHEM_PROVINCES for i in range(64)]
     blocks = {"v0": pct[cols].to_numpy()}

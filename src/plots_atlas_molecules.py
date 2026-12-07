@@ -1,6 +1,6 @@
-"""Step 18 figures — one molecule drawn on the endpoints atlas, cells coloured by percentile.
+"""Step 21 figures — one molecule drawn on the endpoints atlas, cells coloured by percentile.
 
-Reads only the small tables written by ``scripts/18_molecule_atlas_maps.py`` (the territory layout
+Reads only the small tables written by ``scripts/21_molecule_atlas_maps.py`` (the territory layout
 and the molecule x endpoint percentile table), never the 1.35M-row score matrix.
 
 Colour: blue = low percentile, white = median, red = high, as in the earlier molecular maps. Cells
@@ -11,13 +11,13 @@ import numpy as np
 from matplotlib.colors import LinearSegmentedColormap, to_rgb
 
 from plotting_base import BasePlot
-from plotting_colors import hue
+from plotting_colors import ATLAS_NO_VALUE, hue
 
 #: Percentile colour ramp (diverging), built from the project palette.
 PERCENTILE_CMAP = LinearSegmentedColormap.from_list(
-    "percentile", [hue("cobalt"), "#FFFFFF", hue("crimson")]
+    "percentile", [hue("cobalt"), "white", hue("crimson")]
 )
-NO_VALUE = to_rgb("#E9E9EE")
+NO_VALUE = to_rgb(ATLAS_NO_VALUE)
 
 
 def percentile_image(layout, pct, grid):
@@ -47,7 +47,7 @@ class PercentileKeyPlot(BasePlot):
 
     def __init__(self, ax=None, cells=(1, 3)):
         BasePlot.__init__(self, ax=ax, cells=cells)
-        self.name = "18_percentile_key"
+        self.name = "21_percentile_key"
         ramp = PERCENTILE_CMAP(np.linspace(0, 1, 256))[None, :, :3]
         self.ax.imshow(ramp, aspect="auto", extent=(0, 100, 0, 1))
         self.ax.set_yticks([])

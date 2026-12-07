@@ -1,18 +1,18 @@
 """Step 21 - panel B of the atlas figure: fifteen compounds on the atlas.
 
-A 4 x 3 cell panel (120 x 90 mm, two thirds of the page width, the height of the step 20 legend): a 5 x 3 grid of
+A 4 x 3 cell panel (120 x 90 mm, two thirds of the page width, the height of the step 23 legend): a 5 x 3 grid of
 square terrain maps (percentile mode), each captioned with the compound name and its class.
 
 The fifteen compounds are listed in ``COMPOUNDS`` below: the "grid of fifteen" of the parallel selection of molecules with a story
 (user, 2026-12-05). Terfenadine, fexofenadine and nilotinib are not in ``config/atlas_molecules.csv``; their percentiles come from the
-extended step 18 run (``--molecule-dir``). The maps themselves are exported by
-``19_atlas_terrain_maps.py --names ... --mode percentile --export-arrays``.
+extended step 21 run (``--molecule-dir``). The maps themselves are exported by
+``22_atlas_terrain_maps.py --names ... --mode percentile --export-arrays``.
 
 Outputs
 -------
-output/21_atlas_compound_panel/png/21_atlas_compounds.png
-output/21_atlas_compound_panel/pdf/21_atlas_compounds.pdf
-output/21_atlas_compound_panel/figure_cells.json
+output/24_atlas_compound_panel/png/24_atlas_compounds.png
+output/24_atlas_compound_panel/pdf/24_atlas_compounds.pdf
+output/24_atlas_compound_panel/figure_cells.json
 """
 
 import argparse
@@ -58,23 +58,23 @@ parser = argparse.ArgumentParser()
 parser.add_argument(
     "--terrain-dir",
     default=None,
-    help="Folder of the step 19 export (default output/19_atlas_terrain_maps).",
+    help="Folder of the step 22 export (default output/22_atlas_terrain_maps).",
 )
 parser.add_argument(
     "--molecule-dir",
     default=None,
-    help="Folder with 18_molecules.csv (default config/atlas_molecules.csv).",
+    help="Folder with 21_molecules.csv (default config/atlas_molecules.csv).",
 )
 parser.add_argument(
-    "--out", default=None, help="Write here instead of output/21_atlas_compound_panel."
+    "--out", default=None, help="Write here instead of output/24_atlas_compound_panel."
 )
 args = parser.parse_args()
 
 terrain_dir = args.terrain_dir or os.path.join(
-    root, "..", "output", "19_atlas_terrain_maps"
+    root, "..", "output", "22_atlas_terrain_maps"
 )
 config_dir = os.path.join(root, "..", "config")
-output_dir = args.out or os.path.join(root, "..", "output", "21_atlas_compound_panel")
+output_dir = args.out or os.path.join(root, "..", "output", "24_atlas_compound_panel")
 os.makedirs(output_dir, exist_ok=True)
 
 
@@ -91,12 +91,12 @@ def _save_keeping_layout(plot, folder):
 
 
 def main():
-    with open(os.path.join(terrain_dir, "19_geography.json")) as f:
+    with open(os.path.join(terrain_dir, "22_geography.json")) as f:
         geo = json.load(f)
     geo["provinces"] = [tuple(k) for k in geo["provinces"]]
-    arrays = np.load(os.path.join(terrain_dir, "19_terrain_arrays_percentile.npz"))
+    arrays = np.load(os.path.join(terrain_dir, "22_terrain_arrays_percentile.npz"))
     if args.molecule_dir:
-        mols = pd.read_csv(os.path.join(args.molecule_dir, "18_molecules.csv"))
+        mols = pd.read_csv(os.path.join(args.molecule_dir, "21_molecules.csv"))
     else:
         mols = pd.read_csv(os.path.join(config_dir, "atlas_molecules.csv"), comment="#")
     mols = mols.set_index("name")
@@ -112,7 +112,7 @@ def main():
                 "rgb": arrays[f"{cid}_rgb"].astype(float) / 255.0,
             }
         )
-    with open(os.path.join(terrain_dir, "19_terrain_params.json")) as f:
+    with open(os.path.join(terrain_dir, "22_terrain_params.json")) as f:
         fit = json.load(f)["stretch"]["percentile"]
     plot = CompoundPanelPlot(geo, items, (fit["centre"], fit["scale"]))
     plot.fig.set_layout_engine("none")

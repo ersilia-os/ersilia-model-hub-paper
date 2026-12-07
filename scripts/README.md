@@ -3,106 +3,179 @@
 Numbered scripts run in order. Figure and plotting conventions (sizing, formats, per-figure
 layouts) live in [`docs/figure_conventions.md`](../docs/figure_conventions.md).
 
+**Order and figures (renumbered 2026-12-05 by figure; on 2026-12-06 step 14, the pathogen endpoint matrix, was retired and steps 15–25 became 14–24; on 2026-12-07 steps 05–06, the cluster predictions, were removed, their outputs moved to `data/raw/chembl_predictions/`, and steps 07–24 became 05–22):** 00 inputs · **Figure 1:** 01, 02 · **Figure 2:** 03–06
+· **Figure 3:** 07–17 · **Figure 4:** 18–22 · **Supplementary:**
+x01 (ChEMBL curation, Sup. Fig. 1), x02 (summary table), x03 (LazyQSAR benchmark).
+
+**Old → new numbers (2026-12-05):** 01b→02 · 02→x01 · 03b→04 · 04→05 · 04b→06 · 05→07 · 06→08 · 07→09 · 08→10 ·
+09→11 · 10→12 · 14→13 · 15→14 · 15b→15 · 11→16 · 12→17 · 12b→18 · 13→19 · 16→20 · 16b→21 · 16c→22 · 17→23 ·
+18→24 · 19→25 (00, 01, 03 unchanged; `xx_pathogen_model_summary_table` → x02, `xx_lazyqsar_benchmark` → x03).
+Step mentions in this file were mapped to the new numbers. Dated history notes, and sentences about "former" or
+"old" steps, may still use the numbering of their time (the pipeline was renumbered before, in 2026-08 and 2026-09).
+
 ## 00_download_data.py
-Stages all input data in four sections: companion repos / eosvc (EU OpenScreen tasks, CoAdd data,
-ChEMBL model reports and curation summaries), public GitHub files (Ersilia reference library,
-DrugBank), Airtable model metadata, and Isaura precalc predictions for Ready annotation models.
-Skip-if-exists, so it is safe to re-run. `--skip-isaura` skips the slow Isaura section; `--eosvc`
-pulls Section 1 from eosvc instead of the companion repos.
-Section 4 also fetches two Representation models explicitly, since the automatic loop is filtered to
-`Task == "Annotation"` and never sees them: `eos1klk` (2D projector, Subtask=Projection) into
-`data/processed/eos1klk_projection/eos1klk_v1.csv`, feeding step 10; and `eos4djh`
-(datamol-basic-descriptors, Subtask=Featurization) into
-`data/processed/annotation_preds_ref_library/eos4djh_v1.csv`, feeding step 08. Both pin the major
-version only (`v1`), matching the loop. **`eos4djh` lands in the annotation folder despite not being an
-annotation model** — the property steps read every property model from that one directory, and the model's real
-Task is recorded on `PHYSCHEM_MODEL_ID` in `src/default.py` rather than in the path.
-**Projection models for the Chemical space country** (`--atlas-projections-only [MODEL ...]` fetches just these and
-exits): besides `eos1klk`, `eos26a4` (lazychemvis-coconut, projections against COCONUT natural products), `eos45di`
-(lazychemvis-enamine-hl, against the Enamine Hit Locator) and `eos19dk` (MolCompass, a parametric t-SNE trained on
-ChEMBL), each into `data/processed/<model>_projection/<model>_v1.csv` (Isaura release `v1`; Hub incorporation 2026-03-23,
-2026-03-20 and 2026-08-06; Airtable snapshot 2026-11-09). All four are listed in `ATLAS_CHEM_MODELS` in `src/default.py`.
-Fetched 2026-12-01: 1,355,109 compounds each, the same keys as `eos1klk`, no missing values. Their UMAP and t-SNE are fitted
+Stages all input data: companion repos (published data in the public eosvc bucket), GitHub compound
+lists (Ersilia reference library, DrugBank), the dated Airtable snapshot, run_columns, Isaura
+reference-library predictions, a validation report and the eosquality artifacts. Every input is pinned (a
+dated snapshot, a release tag, an eosvc file or a model version); the GitHub activity, which changes daily,
+is collected by step 02 instead (since 2026-12-05). Skip-if-exists, so it is
+safe to re-run. `--skip-isaura` stops before the Isaura predictions.
+**Airtable snapshot (2026-12-06):** committed to git as `config/airtable_metadata_{YYYYMMDD}.csv`, so
+every clone has the exact file the analysis used. Script 00 downloads a snapshot only when
+`AIRTABLE_SNAPSHOT_DATE` is today. If the file is missing on any other day, it stops with an error
+instead of saving a later state of Airtable under the pinned date. To take a new snapshot, set the
+date to today and re-run.
+**Isaura models:** every Ready Annotation model in the snapshot, plus `EXTRA_ISAURA_MODELS` in
+`src/default.py` (`eos4djh` physicochemical descriptors and the seven Projection models,
+`eos1klk` among them; all Representation models). All go to one folder, `data/processed/isaura_preds_ref_library/`, as
+`{model_id}_{vMajor}.csv`. The major version always comes from the snapshot
+(`airtable_utils.prediction_version`), never pinned by hand (2026-11-30).
+**Pathogen models' reports.csv (stage 4, since 2026-12-05):** `model/checkpoints/reports.csv` of each model in
+`config/pathogens_of_interest.csv`, at the snapshot release, as
+`data/raw/chembl_model_reports/hub_reports/{model_id}_{release}_reports.csv`. It is the only link between a
+sub-model's internal training name (`SP_0002`) and its public column (`chembl_single_point_3`): the public numbers
+follow their own sort order upstream, so never match the two by number. Read by `x02_pathogen_model_summary_table.py`.
+**Polaris reference scores (stage 2, since 2026-12-05):** `data/raw/lazyqsar_benchmark/polaris_reference.csv`
+(best leaderboard score and official metric of 13 TDC benchmarks), parsed as literals from
+`ersilia-ml-benchmark/src/common/defaults.py` at commit `6ae8112` (`MLB_DEFAULTS_URL`), for
+`x03_lazyqsar_benchmark.py`, which no longer reads a sibling clone (its figure is byte-identical).
+**run_columns:** the output-column table of each of those models (`name`, `type`, `direction`,
+`description`), from the model's GitHub repo at the release tag the snapshot gives, saved as
+`data/raw/run_columns/{model_id}_{release}_run_columns.csv`. A bad or missing file prints a warning
+and does not stop the script.
+**Chemical space projection models (steps 20–22):** `eos26a4` (lazychemvis-coconut, projections against COCONUT
+natural products), `eos45di` (lazychemvis-enamine-hl, against the Enamine Hit Locator) and `eos19dk` (MolCompass, a
+parametric t-SNE trained on ChEMBL) are among the seven Projection models in `EXTRA_ISAURA_MODELS`, so they are staged
+with the rest; together with `eos1klk` they are `ATLAS_CHEM_MODELS` in `src/default.py`. The atlas was first built
+(2026-12-01) on `v1` of all four; since the 2026-12-05 merge it reads the snapshot versions (`eos1klk` v3, `eos26a4` v3 since the 2026-12-06
+snapshot, `eos45di` v3, `eos19dk` v1; same column names); the atlas was rebuilt on these on 2026-12-07. Their UMAP and t-SNE are fitted
 surrogates and their TMAP is the nearest reference molecule's position (Hub descriptions), so coordinates mean something
 only relative to each model's own reference library.
-**Single annotation models** (`--annotation-only MODEL [MODEL ...]` fetches just these from Isaura and exits): the same download
-as the annotation loop (release from the Airtable snapshot, major version only, skip-if-exists), to add models after the main fetch.
-Used on 2026-12-01 for `eos2b6f`, `eos531m`, `eos7eos`, `eos7s53` and `eos8bpb`, which the endpoints atlas needed.
-**Endpoint-pair matrix for the endpoints atlas (no automated source yet):** `data/raw/endpoint_pairs_slim.csv.gz` (34 MB,
-2,329,561 pairs of 2,159 Model Hub endpoints). The full matrix (46 statistics per pair, 1.1 GB, received 2026-12-01) is
-reduced by `tools/slim_endpoint_pairs.py` to the columns step 17 reads; nothing is filtered. Too large for git
-(eosvc-tracked with `data/raw`). It supersedes `endpoints_correlations.csv` (460 endpoints).
+**Single models** (`--only MODEL [MODEL ...]` fetches just these from Isaura and exits): the same download as stage 5
+(major version from the snapshot, skip-if-exists), to add models after the main fetch. Used on 2026-12-01 (as
+`--annotation-only`) for `eos2b6f`, `eos531m`, `eos7eos`, `eos7s53` and `eos8bpb`, which the endpoints atlas needed.
+**eosquality artifacts (stage 7, for step 17):** every pre-fitted eosquality model of the public store, as
+`data/raw/eosquality_artifacts/<eos_id>_<vN>_domain.zip`, via `eosquality.catalog()` / `fetch()`. Needs eosquality ≥ 0.4.0
+(0.4.1 is in the `paper` env since 2026-12-05); without it the stage prints a skip message. `--eosquality-only` runs just this stage.
+**Endpoint-pair matrix for the endpoints atlas:** not staged here; it is the output of steps 18 and 19 (see
+there), pulled with `eosvc download --path output/19_endpoint_pairs`.
+**ChEMBL model predictions (not staged here):** the 15 ChEMBL antimicrobial models (v1) run on three libraries on the
+AI2050 cluster, stored only in this repo's eosvc and pulled with `eosvc download --path data/raw/chembl_predictions`:
+`{euopenscreen,coadd,molport}/{eosid}_v1.csv`, with the exact input SMILES in `inputs/{library}_smiles.csv`, in the same
+order as the predictions. EU-OPENSCREEN = `data/raw/euopenscreen_data/02_merged/02_only_smiles.csv` (106,290 compounds);
+CO-ADD = the `std_smiles` column of `data/raw/coadd_data/00_smiles_info.csv`, dropping 199 rows with empty `std_smiles`
+(failed upstream standardization) and deduplicating (100,005); MolPort = the MolPort screening compounds (5,322,799).
+The CO-ADD model eos3dys was not run (user decision 2026-11-30). Steps 05 and 06 read the EU-OPENSCREEN and CO-ADD files.
 **Key decision:** ChEMBL model performance metrics are recomputed downstream from the per-fold
 `09_reports`; the staged `10_reports/` CSVs are kept only for fields that cannot be reconstructed
 (quality weights, decision cutoffs, discarded-model reasons).
+**Duplicate SMILES:** the reference library and DrugBank are deduplicated on SMILES when they are
+downloaded.
+
+### Notes on the staged data
+These notes were moved here from the code of `00_download_data.py` on 2026-11-30.
+
+**EU OpenScreen per-assay files are measurement-level.** `02_binarised_assays/` has one row per
+assay well, so a structure registered as two compounds appears twice with the same SMILES. Upstream
+applies its "Active prevails" (max bin) rule only when building `02_merged`, so `load_euos_primary`
+re-applies the same rule on read. If upstream ships a compound-level per-assay output, that step
+becomes a no-op (its log line reports 0 collapses) and can be dropped. The `06_subset_data/` subsets
+are compound-level, which is why the duplicate collapse is needed for the counts to agree.
+
+**Two upstream metadata artefacts in EU OpenScreen**, neither of which affects our numbers. Upstream
+`00_extract_assays.py` carries the ECBD `deprecated` field but never filters on it, so
+`assays_annotated_manual.csv` is not a reliable count source:
+1. EOS300078 (*S. aureus* primary) is listed twice, with 981 and 379 actives. The 981 record was
+   superseded on 2025-02-10. 379 is the live figure and the one we use: both `activity == "active"`
+   and `value >= 70` (the documented cutoff) give 379.
+2. EOS300161 (*E. coli*, non-primary) was deprecated on 2014-11-20 and re-registered as EOS300159
+   (same 3,866 compounds and labels). *E. coli* looks like 6 assays but has 5 live ones.
+
+Labels come from `primary_assays_manual.csv` (saureus = 379), and EOS300161 only reaches `02_merged`
+and the unused `secondary/` subset. Report upstream; do not work around it here.
+
+**Unused EU OpenScreen subsets.** Only `06_subset_data/exclusivity/` (112 KB) is read, by
+`_load_exclusivity_task` in `src/eval_euopenscreen.py`. `secondary/` (2.7 MB) and `abx_similarity/`
+(50 MB) are staged but unused. They are kept on purpose, since dropping a staged input is a data
+decision.
+
+**Scaffold vs random AUROC (2026-11-30).** `09c_delta_auroc.csv` (read by step 03) was missing from
+eosvc when the clean re-run started, because `chembl-antimicrobial-models` had not uploaded
+`output/09c_scaffold_vs_random/`. It was published the same day and is now staged by stage 1. If it
+goes missing again, that repo's `scripts/09c_plot_scaffold_vs_random.py` rebuilds it from published
+inputs (`09_reports/`, `09b_reports/`, `07_datasets/07_datasets_metadata.csv`).
+
+**Step 17 no longer needs the raw training data (2026-12-05).** It used to read
+`data/raw/training_data_annotation/`, copied by hand from a shared Drive folder (route dropped
+2026-12-01). It now scores against the pre-fitted eosquality artifacts of stage 7 instead.
+**Licence warning:** those zips embed the training molecules, which include models with
+NonCommercial / NoDerivatives terms and others with `NOASSERTION`, so `data/raw/eosquality_artifacts/`
+must not be uploaded to this repo's public eosvc (`access.json` marks `data/` as public).
+
+**The eosquality reference library is not fetched here.** It (~2.2 GB) lands in the `~/.eosquality/`
+package cache, like Ersilia models under `~/eos`. Fetch it once with **`eosquality setup`** (in the `paper`
+env); step 17 stops with "Reference library ... not found locally" until then. The index of eosquality
+0.1.0 has another format that 0.4.1 does not accept, so an old cache must be refetched (`setup --force`, or
+move it aside; done 2026-12-05, the old copy kept as `~/.eosquality/indices/ersilia_reference_library_v0__eosquality_0.1.0_20260915`).
 
 ## 01_ersilia_metadata.py
-Analyses the Airtable model metadata (Ready models only, n = 218 on the hand-revised
-2026-08-14 export) and renders 13 panels — the
-task/subtask breakdown, the source-type and output composition, biomedical area, target organism,
-three composition donuts, the container-metrics row and the pathogen circle-treemap.
-
-> **Note (2026-08-04):** this section was rewritten from the code after an accidental deletion of the
-> previous text. It describes what the code does today; any decision recorded only in the old prose
-> is not here. Review it before trusting it as the decision log.
+Analyses the Airtable model metadata (Ready models only, n = 244 on the 2026-11-30 snapshot) and
+renders the Figure 1 metadata panels: the subtask waffle (b), Output (c) and Source Type (d) as bars
+segmented by subtask, four donuts (e: biomedical area, antimicrobial diseases, licence, architecture) and
+the technical row (f: runtime, image size, output dimension). The figure is assembled in Illustrator
+with the timeline from step 02; panel sizes are in `docs/figure_conventions.md`. The pathogen circles (Figure 2) moved to step 04 on 2026-12-05.
 
 **Shown vs counted:** value counts for every counted field are written to `*_counts.csv`, but not all
-are plotted. **Counted only, no panel:** Publication Type, Tag and the ungrouped License field (the
-licence composition reaches the figure as the reuse-class donut, not per identifier). Target Organism
-is capped at the **top 10** categories in its panel; Biomedical Area is drawn as **five groups over
-Activity prediction models only**, not as its 18 raw areas. Full counts remain in the CSVs either way.
+are plotted. **Counted only, no panel:** Target Organism, Tag and the ungrouped License field (the
+licence composition reaches the figure as the reuse-class donut). Full counts remain in the CSVs.
 
-**Stacked panels:** Source Type and Output are each drawn as one stacked bar panel segmented by
-Subtask, so a single panel carries the joint distribution instead of two. Segments use the subtask
-palette (shades of the parent task's hue), never a palette of their own — the field is already encoded
-by the bar position. Cross-tabs are written as `<field>_by_subtask_counts.csv`.
+**Stacked panels:** Source Type and Output are each drawn as one bar panel segmented by Subtask, so a
+single panel carries the joint distribution. Segments use the subtask palette (shades of the parent
+task's hue). They carry no legend: the waffle beside them is the subtask colour key. Cross-tabs are
+written as `<field>_by_subtask_counts.csv`. Both panels have a 25 mm plot frame starting at the same
+distance from the page edge, so they line up; Source Type's axis runs to 200, Output's to its longest
+bar + 5%.
 
 **Task hues:** Annotation = crimson, Representation = amber, Sampling = lime (`TASK_HUES`, the one
 place to change them). `SUBTASK_COLORS` derives from the same mapping, so a task and its subtasks can
-never drift onto different hues. `SOURCE_TYPE_COLORS` now survives only for the pathogen panel's dots
-— the two sets never carry colour in the same panel.
+never drift onto different hues.
 
-**Task/subtask alternatives** — two ways to draw the same 218 models, on the same colours:
-- `task_subtask` — bars, one per subtask, grouped by task and ordered by count within it. Best for
-  reading counts. No legend: each bar is named on the axis next to its own colour, which makes this
-  panel the subtask colour key.
-- `task_subtask_waffle` — one square per model, **16 wide × 14 rows** (the script prints `blank`,
-  currently **6**). A ragged last row is unavoidable at 218 = 2 × 109, which has no divisor in the
-  usable 13–18 column range; 16 divided the earlier 208 exactly and is kept for the aspect ratio. Shows n
-  rather than stating it; reading 52 vs 39 means counting. Carries its own legend with counts, so it
-  is self-contained and can serve as the key too. That legend band is also what squares the panel —
-  the grid alone crops landscape (1.23 at 60 mm), and at quarter width the legend labels have to be
-  abbreviated (`_LEGEND_ABBREV`) or the key sets the crop and the squares fall to 1.99 mm.
+**Waffle:** one square per model, 18 columns × 14 rows (the script prints `blank`, the unfilled cells
+of the last row: 8 at 244 models). It was 16 × 16 until 2026-12-05; the extra columns make room for
+the 6 pt legend under the grid, with its own legend of abbreviated labels and counts.
 
-**Legends:** the two `*_by_subtask` stacks carry none — no room at ~52 × 25 mm each, where a 6-entry
-key would be several times taller than the plot, and they are meant to sit beside a key panel. **So if either goes into the figure, `task_subtask` or
-`task_subtask_waffle` must travel with it.** The waffle and each of the three donuts carry their own.
+**Biomedical Area is four groups** (`BIOAREA_GROUP` in `src/default.py`), over **Activity prediction
+models only**: Antimicrobial 53, ADMET 27, Antiviral 7, Other 13 (95 models). PR #8
+replaced these with three groups (Antibacterial, ADMET, Other), each model counted once; this
+definition was **kept instead (user decision 2026-12-05)**, and on the same day the Antifungal group
+(3 models) was folded into Other. Antimicrobial includes Malaria,
+Leishmaniasis and Schistosomiasis (see the comment on `BIOAREA_GROUP` for why).
+- Biomedical Area is **multi-value**. Counts are of distinct models per group, and a model whose areas
+  fall in two groups is counted in **both**, so the segments sum to 100 while the donut's centre
+  shows the 95 distinct models. On this snapshot that is five models (`eos2zmb`, `eos3f8h`, `eos60mw`,
+  `eos7kpb`, `eos8jx6`); the script prints them on every run.
+- An area with no `BIOAREA_GROUP` entry **raises** rather than vanishing from the figure. Distinct
+  models per group and area go to `biomedical_area_groups.csv`.
 
-**Biomedical Area is five groups, not 18 areas** (`BIOAREA_GROUP` in `src/default.py`, signed off
-2026-08-02, **Antifungal split out of Antimicrobial 2026-08-07**), over **Activity prediction models
-only**: Antimicrobial 51, ADMET 27, Other 10, Antiviral 7, Antifungal 3. Two things the counting has to get right, both printed on every run:
-- Biomedical Area is **multi-value**, so these are counts of *distinct models* per group, not of area
-  assignments. Grouping absorbs most of the multiplicity.
-- Five models (`eos2zmb`, `eos3f8h`, `eos60mw`, `eos7kpb`, `eos8jx6`) carry areas in two different
-  groups and are **counted in both**, so the bars sum to 98 over 93 models. That is the metadata's own
-  claim, left unresolved rather than silently reassigned. The donut shows the 93 in its hole, so a
-  caption must explain the discrepancy.
-An area with no `BIOAREA_GROUP` entry **raises** rather than vanishing from the figure. Per-area
-membership goes to `biomedical_area_groups.csv`.
+**Antimicrobial diseases** (added 2026-12-05): the 53 Antimicrobial models by disease, as the three
+diseases with the most models plus Other (`ANTIMICROBIAL_TOP_N = 3` in `src/default.py`): AMR 35,
+Tuberculosis 10, Malaria 7, Other 18 (Pneumonia 6, Diarrheal diseases 5, Gonorrhea 3,
+Schistosomiasis 2, Leishmaniasis 1, Peptic ulcer disease 1). Counted like the group donut: a model
+with two diseases is counted in both (user decision 2026-12-05), so the segments sum to 70 while the
+centre shows 53. 17 models carry two diseases, 15 of them "Antimicrobial resistance" plus a named
+disease, which is why most of Other's 18 are also counted in AMR. The top three are chosen by count on
+each run (ties broken by name, with a warning). "Antimicrobial resistance" shows as AMR in the legend
+to fit under the ring; `antimicrobial_diseases.csv` keeps the full names. This donut replaced the
+Publication Type donut, which was removed on 2026-12-05 together with its counts CSV (the field is
+no longer counted).
 
-**Biomedical Area / Target Organism colours:** every *named* area and organism consists purely of
-Annotation models (`Any` is where the Representation and Sampling models sit), so named bars take the
-**Annotation hue** — no separate palette — and `Any` takes **silver**, the reserved catch-all neutral
-(`catchall_colors`). The Biomedical Area strip is one flat full-strength crimson instead, since every
-bar in it is already Annotation / Activity prediction and colour distinguishes nothing within the
-panel. Neither panel carries a key, so the caption must explain the colours.
-
-**Pathogen circles.** One circle per priority pathogen, packed with `circlify`, holding one dot per
-model; dot **area** encodes that model's training-set size on a single global scale, dot colour encodes
-Source Type. A pathogen's circle is only an **enclosure** — its area encodes nothing and tracks model
-count whatever the dots hold. Which models appear is driven by `config/model_training_sizes.csv` (the
-curated model-to-pathogen mapping, rows with too-generic organism assignments removed by hand), **not**
-by the Airtable Target Organism field, so it shows fewer models than the Target Organism bar panel.
+**Technical row:** runtime and image size are box-and-dots per task (Airtable's `-1` sentinel means
+not measured; skipped, never imputed, and the script prints coverage per task). Output dimension is
+decade-binned, area-proportional circles (`output_dimension_bins.csv`), with ticks on the decade
+edges (1, 10, 100, 1k, 10k). All three panels have the same 25 × 20 mm frame; task names are
+shortened to Ann., Rep., Sampl.; the metric names are x-axis titles. The runtime title is
+shortened to "Runtime (s)" to fit: **the caption must state that runtime is for a batch of 100
+molecules.**
 
 **Upstream mis-annotation — FIXED 2026-08-06.** `eos93h2` (`image-mol-gpcr`) was recorded in Airtable as
 Representation / Featurization with Target Organism = *Homo sapiens*, when it is really a GPCR activity
@@ -119,7 +192,7 @@ disagreeing with the task-coloured ones **without erroring**.
 **`eos93h2` is now visible to `00_download_data.py`'s Section 4 loop**, which filters
 `Task == "Annotation" & Status == "Ready"` — a test it previously failed. It is a **human GPCR** model
 with no antimicrobial relevance and appears in no config file, so its 10 endpoints do not enter
-`config/08_endpoint_selection.csv` without a deliberate decision.
+`config/endpoint_selection.csv` without a deliberate decision.
 
 **Metadata snapshot refreshed 2026-08-06: 219 → 225 models, Ready 208 → 214.** Superseded by the
 08-07 freeze below; kept as the record of that move. Six models were added — `eos19dk` (molcompass,
@@ -130,23 +203,37 @@ Projection), `eos5g6m` (glacier-embeddings), `eos5mnx` (sand-shape-descriptor), 
 `eos1lb5` went to *In maintenance*. Ready-only Task counts: Annotation 131 → 130, Representation
 58 → 61, Sampling 19 → 23.
 
-### TODO — add the new annotation models to the endpoint selection (open since 2026-11-09)
+### Endpoint selection updated for the 2026-11-30 snapshot (selection 306 → 315)
+*History note: step numbers and script names below are as they were on its date; today's numbers are in the map at the top of this file.*
 
-Eight annotation models reached the catalogue after `config/08_endpoint_selection.csv` was curated
-and have **no Isaura predictions yet**, so they are not in the selection. Once their predictions are
-available, fetch them with `00_download_data.py` and add their columns to the selection:
+**33 column names renamed to the new model versions.** Fourteen models now output calibrated rank
+scores (0.65 beats 99% of the Ersilia reference library) instead of probabilities, under new column
+names, e.g. `ngonorrhoeae_inhibition_probability` → `ngonorrhoeae_inhibition_rank` and eos1soi
+`antimicrobial_proba` → `nongrowing_antimicrobial_rank`. 31 renames are in
+`config/06_endpoint_selection.csv` (18 of them selected) and 2 in `config/cytotoxicity_models.csv`
+(eos3le9). Direction and selection are unchanged. Downstream steps rank compounds rather than apply
+probability cut-offs, so the change of scale does not change the analysis.
 
-- **Pathogen-relevant (candidates for `selected = Yes`):** `eos7s53` (mtbaim, *M. tuberculosis*),
-  `eos8bpb` (ecoli-permeation-efflux, *E. coli*).
-- **Not organism-specific** (target organism "Any" or human; like the 76 older models the selection
-  leaves out, likely `selected = No` but still to be listed): `eos531m` (hlm-half-life), `eos7eos`,
-  `eos2srx`, `eos3wzy` (qupkake), `eos3xhm`, `eos48ue`.
+**eos7s53 (mtbaim) and eos8bpb (ecoli-permeation-efflux) added** (user decision 2026-11-30), with
+every output column listed and field values taken from each model's own column descriptions:
+- eos7s53, *M. tuberculosis*: **8 selected** — `ds_prob_active` and `dr_prob_active` plus the six
+  pMIC regressors (`ds_`/`dr_` × `pmic`, `pmic90`, `pmic99`). `ds_*` rows are `wild-type` (H37Rv),
+  `dr_*` rows `resistant`. The 8 `*_sim` columns (similarity to the training set) are listed as
+  `applicability_domain`, not selected.
+- eos8bpb, *E. coli*: **1 selected** — `activity_score`. The permeation columns (OmpF, multi-porin,
+  lipid route, efflux) are `permeability`, not selected, like the other permeability models;
+  `lipid_score` and `efflux_score` are `direction = lower` because higher means held back or pumped
+  out. `activity_percentile` ranks like `activity_score`, and the 0/1 calls cannot rank, so neither is
+  selected.
 
-Also re-check the 17 models still on an old-version prediction file (next entry) and update the
-selection's column names if their new version renames outputs, as eos3dys v2 did. Then re-run steps
-07–15.
+**eos5jv3 (MycoPermeNet) stays unselected** (user decision 2026-11-30), like the other permeability
+models. Its column, direction (`lower` = more permeable) and training size are correct.
+
+**Still not in the selection:** the non-organism-specific models `eos531m`, `eos7eos`, `eos2srx`,
+`eos3wzy`, `eos3xhm`, `eos48ue`, and `eos9bll` (pkasso, added 2026-11-25).
 
 ### Isaura predictions refreshed 2026-11-09 — 17 models still on an old version
+*History note: step numbers and script names below are as they were on its date; today's numbers are in the map at the top of this file.*
 
 Against the 2026-11-09 snapshot (140 Ready annotation models), 19 new-version prediction files were
 fetched. All cover the full reference library (1,355,109 compounds). 18 old-version files with a
@@ -159,18 +246,19 @@ eos5cl7 v3 (v4), eos5jv3 v1 (v2), eos6tpo v3 (v4), eos7l5m v1 (v2), eos8a5g v1 (
 eos9f7c v1 (v2). The other 8 are new to the catalogue and have no file at all: eos8bpb, eos7s53,
 eos531m, eos7eos, eos2srx, eos3xhm, eos48ue, eos3wzy. `eos2gth_v1` and `eos7d58_v1` were
 also deleted: both models are archived, so they are no longer in the Airtable view.
-The `eos2gth` row (`maip_score`, *P. falciparum*) was removed from `config/08_endpoint_selection.csv`;
+The `eos2gth` row (`maip_score`, *P. falciparum*) was removed from `config/06_endpoint_selection.csv`;
 P. falciparum is covered by the released MAIP model, eos4zfy (v2, already selected).
 
-**Steps 07–15 are on hold until Isaura has these new versions (user decision, 2026-11-10).** The
+**Steps 05–12 are on hold until Isaura has these new versions (user decision, 2026-11-10).** The
 code picks the highest version on disk without warning, so running now would use eos1soi v1 and
-eos5cl7 v3 (both selected endpoints) and eos19mt v2 (step 12's enrichment model). Full list, grouped
-by how each model is used: `docs/2026-11-10_isaura_missing_latest_versions.md`. Checked 2026-11-10:
+eos5cl7 v3 (both selected endpoints) and eos19mt v2 (step 10's enrichment model). Full list, grouped
+by how each model is used: `docs/2026-11-08_isaura_missing_latest_versions.md`. Checked 2026-11-10:
 every column in the four selection configs exists in the files on disk. When the new files arrive,
 re-run that check, move the September `output/07_…`–`output/15_…` folders aside (every output is
 skip-if-exists, including the 07 and 08 parquet caches), then run 07 → 15 in order.
 
 ### EU OpenScreen Enterococcus relabel 2026-11-09 — E. faecalis assay, E. faecium model
+*History note: step numbers and script names below are as they were on its date; today's numbers are in the map at the top of this file.*
 
 Upstream (`eu-openscreen-antimicrobial-tasks`) corrected assay EOS300080 from `efaecium` to
 `efaecalis`: it tests *E. faecalis* ATCC 29212. Our only Enterococcus model is the *E. faecium* ChEMBL
@@ -181,6 +269,8 @@ EU OpenScreen file names are translated (`EUOS_ASSAY_CODE`), and step-05 outputs
 The data are unchanged: the renamed upstream files are identical to the old `efaecium` ones.
 
 ### Airtable snapshot 2026-11-09 — manual file retired, In maintenance counted as Ready
+*History note: step numbers and script names below are as they were on its date; today's numbers are in the map at the top of this file.*
+*Update 2026-12-05: superseded by the 2026-11-30 snapshot in `config/`; the 2026-11-09 file was removed from eosvc.*
 
 `AIRTABLE_SNAPSHOT_DATE` bumped by hand to `2026-11-09`, and `AIRTABLE_METADATA_FILE` is derived
 from the date again: every script now reads `data/raw/airtable_metadata_20261109.csv` (247 models)
@@ -192,6 +282,7 @@ fixed as part of this work. The raw file keeps Airtable's value. On this snapsho
 (eos2401, eos43d6, eos4rta, eos4se9, eos5nqn), giving 243 Ready.
 
 ### Fresh Airtable pull 2026-10-01 — 237 models; manual file still in use
+*History note: step numbers and script names below are as they were on its date; today's numbers are in the map at the top of this file.*
 
 `data/raw/airtable_metadata_20261001.csv` was pulled as the current reference copy of live Airtable,
 and `AIRTABLE_SNAPSHOT_DATE` bumped to `2026-10-01`. **`AIRTABLE_METADATA_FILE` stays pinned to
@@ -203,6 +294,7 @@ Interpretation (209) and 3 Output Consistency changes (`eos1d7r`, `eos3kcw`, `eo
 so the 2026-08-12 baseline the manual file was edited from no longer exists on disk.
 
 ### Metadata HAND-REVISED 2026-08-14 — 218 models, 218 Ready
+*History note: step numbers and script names below are as they were on its date; today's numbers are in the map at the top of this file.*
 
 **The catalogue was revised by hand offline and the revisions are NOT yet in Airtable.** The corrected
 export is `data/raw/airtable_metadata_manual.csv`, and `src/default.py` now pins
@@ -213,8 +305,8 @@ record of the last genuine Airtable pull. **To revert once the sync lands:** bum
 the f-string, re-run `00_download_data.py`. Both `00` and `01` now print the *filename* alongside the
 date, so no run can be mistaken for a dated snapshot.
 
-Schema is identical (same 44 columns). The four `In progress` models (`eos1tt2`, `eos48ue`, `eos6ru5`,
-`eos6wdw`) are gone, so the total falls 222 → 218 while **Ready is unchanged at 218** — no panel loses
+Schema is identical (same 44 columns). The four `In progress` models (`eos1tt2`, `eos48ue`, `eos6ru5` and
+one other) are gone, so the total falls 222 → 218 while **Ready is unchanged at 218** — no panel loses
 a model. Every model's Description and Interpretation was rewritten; `Image Size` and the five
 `Computational Performance` columns differ on most rows but only in the second decimal (rounding, not
 re-measurement).
@@ -252,15 +344,16 @@ Nothing raises; the rule is prose, not an assertion. **Needs a decision:** accep
 approximation and say so in the caption, correct the model's Airtable record, or drop the rule and
 colour those panels differently.
 
-**Endpoint selection unaffected — verified.** No model in `config/08_endpoint_selection.csv` changed
+**Endpoint selection unaffected — verified.** No model in `config/06_endpoint_selection.csv` changed
 `Task`, and the only `Target Organism` change inside it (`eos74km`) is a reordering of the same set.
 All four reclassified models have **zero rows** in the config, as do all four `Any → Homo sapiens`
 models. The two models newly visible to `00`'s Section 4 loop get **no endpoint rows**: `eos526j` is
 retrosynthesis planning, not a bioactivity endpoint, and `eos1vms` declares `Target Organism = Any` —
 so neither enters without a deliberate decision, the same rule already applied to `eos93h2` and
-`eos3f8h`. **Steps 07–14 need no re-run.**
+`eos3f8h`. **Steps 05–12 need no re-run.**
 
 ### Metadata snapshot RE-FROZEN 2026-08-12 — 222 models, 218 Ready
+*History note: step numbers and script names below are as they were on its date; today's numbers are in the map at the top of this file.*
 
 **Taken to repair a data-destroying bug in this script, not to refresh the catalogue.** The download
 round-tripped the Airtable export through pandas without `keep_default_na=False`. `None` is a
@@ -275,6 +368,7 @@ Two models left the shared view between the two snapshots (`eos2gth`, `eos7d58`)
 220 → 218. Anything downstream that quotes a model count needs re-running.
 
 ### Metadata snapshot FROZEN 2026-08-07 — 224 models, 220 Ready, 0 in maintenance
+*History note: step numbers and script names below are as they were on its date; today's numbers are in the map at the top of this file.*
 
 **The Airtable metadata is no longer refreshed implicitly.** The snapshot date is a constant in
 `src/default.py`:
@@ -313,7 +407,7 @@ too — `eos1lb5` and `eos9ivc` roughly tripled in image size (~2.0 → ~5.8 GB)
 1492.7). **The technical box row therefore shifts for reasons unrelated to model count.**
 
 **`eos18ie`'s maintenance inconsistency is RESOLVED.** It was row 1 of
-`config/08_endpoint_selection.csv` (`saureus_inhibition_probability`, `Yes`) and in the step-07 cache
+`config/06_endpoint_selection.csv` (`saureus_inhibition_probability`, `Yes`) and in the step-05 cache
 while dropping out of every `Status == "Ready"` panel. Now that it is Ready again the score matrices
 and the metadata panels agree, and no decision is outstanding.
 
@@ -328,7 +422,7 @@ referenced by any config file or any script, so **they are dropped from all figu
 **One model was added: `eos3f8h` (eu-openscreen-hts)**, Ready, Annotation / Activity prediction — the
 only new record. It is the first *added* Annotation model in either recent snapshot, so unlike the
 08-06 refresh **this one does add candidate bioactivity endpoints**. Its endpoints are **not** in
-`config/08_endpoint_selection.csv`; adding them is a scientific selection decision and has not been
+`config/06_endpoint_selection.csv`; adding them is a scientific selection decision and has not been
 made. Note its direct relevance to step 05 (EU OpenScreen validation).
 
 **New Biomedical Area → Antifungal is now its own group (decided 2026-08-07).** `eos3f8h` carries
@@ -338,7 +432,7 @@ exactly as designed. Rather than folding it into Antimicrobial, the fungal areas
 `eos3f8h`, `eos8jx6`, `eos4f95`). Consequences to know:
 - **A caption saying "antimicrobial" no longer covers antifungal activity** — it is reported
   separately. The protozoal/helminth stretches (Malaria, Schistosomiasis) are unchanged.
-- The donut's hatch scheme gained a fifth pattern. `Antifungal` takes the **backslash, mirroring
+- *(Superseded 2026-12-01: the donut no longer uses textures.)* The donut's hatch scheme gained a fifth pattern. `Antifungal` takes the **backslash, mirroring
   ADMET's forward slash**, so the two read as a pair; this is a **deliberate exception to the
   ink-ordering rule** (its ink matches ADMET's despite being the smallest group), documented in
   `src/plotting_colors.py`. Every pattern lighter than the dots aliased on a wedge that thin.
@@ -354,25 +448,26 @@ on 08-07 and was fetched on 2026-08-11** once it landed in Isaura: 288 MB, 1,355
 full reference library, **7 continuous per-pathogen columns** (`abaumannii`, `calbicans`, `ecoli`,
 `efaecalis`, `kpneumoniae`, `paeruginosa`, `saureus`), all in (0, 1) with **no nulls**. Its endpoints
 are therefore now available to the score matrices, though they are still **not** in
-`config/08_endpoint_selection.csv` — that selection decision is open.
+`config/06_endpoint_selection.csv` — that selection decision is open.
 
 Still absent from Isaura: `eos3wzy`, `eos935d`, `eos2b6f` — **pre-existing gaps**, already reported
 missing by the 07-30 run and unrelated to this snapshot. All other prediction files cover the full
 1,355,109-compound reference library.
 
 ### eos3f8h endpoints added to the selection — 2026-08-11 (selection 300 → 307)
+*History note: step numbers and script names below are as they were on its date; today's numbers are in the map at the top of this file.*
 
-**All 7 of `eos3f8h`'s columns were added to `config/08_endpoint_selection.csv` as `selected = Yes`**
+**All 7 of `eos3f8h`'s columns were added to `config/06_endpoint_selection.csv` as `selected = Yes`**
 (user-directed), taking the file 395 → 402 rows and the selection **300 → 307 endpoints**. Field values
 are taken from the model's own Airtable record, not inferred: `direction = higher` (Interpretation:
 *"higher values indicate greater predicted probability of growth inhibition"*), `assay_type =
 bioactivity` (single-point growth inhibition, 50–70 % cut-offs at 41.7–50 µM), `sensitivity =
 wild-type` (no resistant or sensitized strains in this assay set).
 
-**Steps 07, 08, 09, 13 and 14 were rebuilt at 307 endpoints on 2026-08-11** (table at the end of this
-file). Steps 10, 11 and 12 were deliberately **not** re-run: none reads the endpoint selection, and
-step 11's parquet is its own separate cache, so their outputs are unaffected and step 14 reads them
-as-is. Note that step 07 **skips on file existence, not content**, so it does not notice a changed
+**Steps 05, 06, 07, 11 and 12 were rebuilt at 307 endpoints on 2026-08-11** (table at the end of this
+file). Steps 08, 09 and 10 were deliberately **not** re-run: none reads the endpoint selection, and
+step 09's parquet is its own separate cache, so their outputs are unaffected and step 12 reads them
+as-is. Note that step 05 **skips on file existence, not content**, so it does not notice a changed
 selection on its own — the previous outputs had to be moved aside to force the rebuild. That
 300-endpoint backup was **deleted with `tmp/` on 2026-08-12** (user-directed), so the only record of
 those numbers is the tables in this file; the build itself is reproducible only by reverting the
@@ -388,7 +483,7 @@ matters for any statistic that treats endpoints as independent.
 `eos3f8h` is its only one — and it is **not in `config/pathogens_of_interest.csv`** (that file lists
 *E. faecium*, a different species). Consequences: it does not become a row in the pathogen matrices
 without being added there, and as a single-endpoint organism its aggregate score would simply *be* that
-endpoint's percentile rank, not a merge — the same caveat step 14 already records for Campylobacter,
+endpoint's percentile rank, not a merge — the same caveat step 12 already records for Campylobacter,
 Enterobacter, *E. faecium*, *H. pylori* and *S. pneumoniae*.
 
 **Circularity warning for any EU OpenScreen evaluation.** `eos3f8h` was trained by Ersilia on the EU
@@ -398,58 +493,12 @@ nothing is currently circular. But **evaluating `eos3f8h` against EU OpenScreen 
 scoring it on its own training data** — its reported mean AUROC of 0.94 is 5-fold cross-validation on
 that set, not external validation. Keep it out of any EU-OpenScreen-based benchmark.
 
-**Technical box row.** Three **horizontal** panels per Task on a log x axis, sharing one task axis and
-occupying **4/6 of the page width (120 mm) × 30 mm** between them: `runtime_100`, `image_size` and
-`output_dimension`. Only the leftmost draws the task tick labels, so the other two **cannot be placed
-on their own**; `runtime_100` is wider by exactly its 14.2 mm label column so all three metric axes
-come out the same ~28 mm length. Per-task quartiles go to `technical_metrics_summary.csv`.
-
-**`n` is not in the tick labels** — coverage differs per metric (runtime 131/59/13, the other two
-133/60/25), so a shared label set cannot carry it. **A caption must state that the runtime box for
-Sampling rests on 13 of 25 models.**
-
-**`output_dimension` is decade-binned circles, not a box.** The column is heavily tied (68 of 131
-Annotation models output a single value; 100 of them fall in the 1-9 bin, which is the circle the
-panel draws), so a swarm just overplots. One circle per (task, decade),
-area ∝ model count, placed at the bin's geometric centre so it reads as an interval rather than as an
-exact value. No size key fits at 34 mm — exact counts are in `output_dimension_bins.csv`. It is a
-drop-in replacement for the box version: same axis, footprint and orientation.
-
 **Box style (repo-wide).** Distribution boxes are **unfilled**, outlined in the category colour at
 0.5 pt — the house line weight — with the median in the same colour drawn heavier. matplotlib's
 boxplot default is 1.0 pt, twice stylia's `lines.linewidth`, which made every box the heaviest mark in
 its panel and buried the swarm underneath. Pass `face=` only where the box has marks drawn inside it
 or no swarm at all; on a filled box the median reverts to `INK` so it survives an opaque body.
 **Scripts 02, 03 and 05 need a re-run to pick this up.**
-
-**Three donuts, one family** (`DonutPlot`), **25 mm wide each** (75 mm for the set): ring, total in the
-hole, key beneath with names and counts. Labels cannot go around the ring at this width — it is
-geometrically impossible, not just tight ("Non-commercial 1 (<1%)" alone is 20 mm of text) — and the
-legend is also the only way a 1.7° wedge gets named at all. **Legend rows carry the count but not the
-share**, because the legend has to stay narrower than the ring or it collapses it, and the share is
-what the ring already encodes. **The ring is pinned to a fixed 19.6 mm in all three** (`DonutPlot.pin_ring`) — otherwise
-`tight_layout` sizes it around the legend and a longer label silently shrinks the ring; crop widths are
-an identical 24.89 mm. **Heights still differ** (the two-entry architecture donut is 30.45 mm tall, the
-others 35.00 mm), so align the set on the rings or the left edges.
-
-- `license_class_donut` — Permissive 116 turquoise, Copyleft 67 periwinkle, Not recorded 31 silver,
-  Non-commercial 4 **fuchsia** (the one use of that hue in the repo, because a 4-of-218 wedge in any
-  calmer colour is invisible). Four **reuse classes, not the twelve licences**: five licences have
-  exactly one model each, a 1.7° wedge that cannot be seen or labelled, so per-licence detail stays in
-  `license_grouped_counts.csv` (and the ungrouped `license_counts.csv` beside it, which keeps the
-  `-or-later` / `-only` distinction the grouped file collapses). A licence with no `LICENSE_CLASS`
-  entry **raises** (added 2026-08-14) rather than being dropped from the donut — the same guard the
-  Biomedical Area grouping has.
-- `docker_architecture` — **AMD only 77 tangerine, AMD + ARM 141 cobalt**, ordered base-capability
-  first. Moved off turquoise/periwinkle so no hue means two things across the set; tangerine is a plain
-  categorical hue here, **not** a warning about x86-only builds.
-- `biomedical_area_donut` — the alternative to the bar strip, on the same five groups. **One hue, five
-  patterns**: every model in it is an Annotation model, so colour would encode nothing; groups separate
-  by hatch instead (solid → diagonal → dots → cross-hatch for the catch-all, with Antifungal on the
-  mirrored backslash). **The hole reads 95 while the legend rows add to 98** — three models carry areas
-  in two groups. That is real; a caption should say so. **At n = 3 the Antifungal wedge is a sliver and
-  its hatch is not legible in the ring itself** — only in the legend swatch. If that group matters to
-  the argument, prefer the bar strip, where it reads cleanly.
 
 **Runtime batch size: 100 molecules** (`RUNTIME_BATCH` in `src/default.py`; the five
 `Computational Performance` columns are 1/10/100/1,000/10,000 molecules). A `-1` in those columns means
@@ -460,23 +509,11 @@ molecules the median runtime is no higher than at 1 molecule (CP3/CP1 ratio 0.86
 and representation models the number is container startup, **not throughput — do not divide it by
 100**. What it buys is the Sampling box: median **481 s** against 34 s (Annotation) and 29 s
 (Representation), i.e. generative models are ~14× slower. That box rests on 10 of 19 models, so it is
-indicative only; every tick label carries its `n` and the script prints coverage on each run.
+indicative only; the script prints coverage on each run.
 
 The architecture donut is a **snapshot, not a trend** (45% dual-arch among 2021 models vs 77% among
-2026 — the 62% is accumulated stock, not current practice), so a caption needs the metadata snapshot
+2026 — the 81% is accumulated stock, not current practice), so a caption needs the metadata snapshot
 date.
-
-**Panel sizes:** `task_subtask` is 60 × 60 mm (`cells=(2,2)`); the waffle and the two box panels are
-45 × 45 mm; the two ten-category fields are 45.75 × 45.75 mm (a quarter of the page width, two side by
-side); the three donuts are 25 mm wide; `pathogen_circles` crops to **63 × 76 mm** — on a
-183 × 170 mm page. The
-`*_by_subtask` stacks are sized as a **pair to a page budget of 52 × 50 mm** (2026-08-05), with
-`Output` (4 bars) above `Source Type` (3 bars). Two properties are solved for and printed on every
-run: the pair's saved pages fill the budget without exceeding it (**51.96 × 49.96 mm**), and both
-panels draw **bars of the same thickness** (3.03 mm, equal to 0.0%) despite holding different numbers
-of them. Re-sizing the pair means editing those two budget numbers only — the footprints, the height
-split and the bar thickness are all solved from them. Only `Source Type` carries the `"Number of models"` axis title, so the unit states its
-quantity once, beneath the block.
 
 **Cutoff:** equal bar thickness costs a raised *layout* dpi (600, not matplotlib's 100). The layout
 grid is one canvas pixel, so at the default dpi the nearest achievable split of the height leaves the
@@ -505,53 +542,20 @@ nested circles with leader-lined labels. **120 × 60 mm** with column widths pro
 10.9 mm in a panel with **44% of the original area**. Tick labels are single-line; counts are in the
 CSV. Dot sizes scale with the footprint (`SIZE_REF_AREA`) — rescale both together.
 
-**Area encoding:** a dot's *area* encodes its model's training-set size
-as `n ** AREA_EXPONENT` with **`AREA_EXPONENT = 0.5`**, i.e. area ∝ √n, set in
-`src/plots_metadata.py`. Sizes span 96 to 5,000,000 compounds, so a linear encoding buries the
-small datasets. The exponent is the one knob: 1.0 is true data volume, →0 is pure model count.
-
-**Why not `1 + ln(n)`** (the earlier choice): every model then contributed at least ~5.5 to its
-pathogen's total regardless of size, so a pathogen's total tracked how *many* models it held
-rather than how much data — *E. coli* (12 models, 2.4M compounds) came out **larger** than
-*P. falciparum* (7 models, 6.0M). A power transform makes a small model contribute small area, so
-count stops inflating groups. At 0.5 the ordering follows data volume (*Pf* 33.6% vs *Ec* 21.5%
-of the training compounds) and the smallest mark stays ~9x above the readable floor. Note the count
-correlation cannot be driven to zero — pathogens with more models genuinely do hold more data
-(r = 0.62 even for strictly linear areas); what the transform removes is count *mechanically*
-inflating size.
-
-**Circle panel enclosures:** the grey circle is an enclosure, sized to whatever radius circlify
-needs plus a constant ring, so its dots fill only 43–75% of it. Under √n it nonetheless orders
-correctly (*Pf* r=77.2 > *Ec* r=62.9; enclosure area correlates 0.945 with data volume, 0.778
-with model count) — but it is still not an exact quantity, so read model count by **counting
-dots**, not from circle size.
-
-**Size legend (circle panel):** decade references (100 / 10,000 / 1,000,000 compounds) drawn as
-*nested* circles sharing a bottom tangent, in a band reserved inside the axis limits below the
-packing. Drawn in **data coordinates**, so they are exactly to scale with the dots by
-construction. Nested rather than in a row because under √n the keys span a 10x radius range and a
-row that wide takes over the panel. The band is reserved *before* labels are placed — adding it
-afterwards rescales the axis and every measured text extent then understates the rendered width.
-
-**Genus labels** use real rendered text extents (`_text_extents`), not a character-count
-estimate, which is what stopped neighbouring labels touching. Placement is: inside the circle if
-it fits, else adjacent to its own rim, else parked in free space with a **leader line**. Forcing
-an over-wide label inside a small circle is deliberately the last resort — it is what previously
-put *Enterobacter* and *Campylobacter* on top of each other.
-
-**Pathogen treemap — which models appear:** driven by `config/model_training_sizes.csv`, *not* by
-the Airtable Target Organism field. That file is the hand-curated model-to-pathogen mapping (one
-row per dot); three models whose organism annotation was too generic to be meaningful (eos2gth,
-eos2xeq, eos74km) were removed from it by hand and so do not appear. **The treemap therefore shows
-fewer models than the Target Organism bar panel**, which still counts every Airtable annotation —
-e.g. *E. coli* is 12 dots here against 13 bars there. Training sizes for the 15 shipped
+**`config/model_training_sizes.csv`** — the hand-curated model-to-pathogen mapping with training-set
+sizes (one row per model). It fed the pathogen circle-treemap, which is no longer part of Figure 1, so
+it currently has no consumer; three models whose organism annotation was too generic to be meaningful (eos2gth,
+eos2xeq, eos74km) were removed from it by hand. Training sizes for the 15 shipped
 ChEMBL/PubChem pathogen models are unique-compound counts over each model's retained endpoints;
 eos3dys is counted per organism over its CoAdd strain files; the rest were curated by hand from
-their publications.
+their publications. Two rows were added on 2026-11-30 (user decision) from the models' own
+documentation: **eos7s53** (mtbaim) = 25,645, its drug-susceptible classifier set (ChEMBL 37); its
+resistant set of 3,749 is left out because the overlap between the two is not published, so this is a
+lower bound. **eos8bpb** (ecoli-permeation-efflux) = 16,237 since 2026-12-03 (user decision): the training set of its activity model, from the MechGate preprint (arXiv 2610.33809, Section 2.7). It was 73,154 from 2026-11-30, taken as the CO-ADD set its percentiles are built on; the preprint gives no such size and trains its other four measures on 45 to 933 molecules, so the number was dropped.
 
 ### Cumulative models over time (`models_over_time_by_task.csv`)
 
-No panel — this is a **summary CSV only**, kept because `scripts/01b_community_stats.py` reads it for
+No panel — this is a **summary CSV only**, kept because `scripts/02_community_stats.py` reads it for
 the Models track of the hub timeline. It is the only consumer of Airtable's `Incorporation Date` column;
 every panel in this script is a snapshot. (Four time-axis panels — cumulative models by Task and by
 Source Type, cumulative contributors, and the publication→incorporation gap — were dropped from the
@@ -568,30 +572,40 @@ denominator off the run log rather than assuming the two agree.
 put them. They are excluded, never imputed, and the script prints the count each run — **currently
 0**, since the four undated models were the `In progress` rows the 2026-08-14 revision removed.
 
-## 01b_community_stats.py
+## 02_community_stats.py
 Draws the whole history of the hub as **four thin tracks on one shared year axis**: models
 (cumulative), people (cumulative), commits and issues (per month). This is the repo's only
-time-series figure. Outputs to `output/01b_community_stats/`, plus `01b_timeline_series.csv`
+time-series figure. Outputs to `output/02_community_stats/`, plus `02_timeline_series.csv`
 carrying every series on one month index so the figure is reproducible from a single file, and
-`01b_snapshot.txt` with the GitHub collection date.
+`02_snapshot.txt` with the GitHub collection date.
 
-**Numbered 01b because it reads step 01's output.** The Models track is
+**GitHub activity is collected here, not in step 00 (since 2026-12-05).** It is the pipeline's one moving input, so
+step 00 stays fully pinned. `python 02_community_stats.py` draws from the snapshot in `data/raw/github_stats/` and
+stops, pointing to `--refresh`, if there is none. `--refresh` collects a new snapshot first (`src/github_stats.py`,
+public repositories only, needs `gh` logged in, about 15 minutes); the previous one is kept, renamed
+`data/raw/github_stats_<its date>/`, never overwritten. `snapshot.json` records the collection date.
+**Public repositories only** (2026-12-01): `data/` is public, and an authenticated `gh` also sees private ones.
+
+**Numbered 02, right after 01, because it reads step 01's output.** The Models track is
 `output/01_models_metadata/models_over_time_by_task.csv`; the other three tracks are aggregated
 here from `data/raw/github_stats/`. It fails with a message naming the script to run if 01 has not
-been run. This script is the merge of the former steps 08 (community aggregation) and 09 (the
+been run. This script is the merge of two former scripts (community aggregation and the
 timeline figure), reduced to only what the timeline needs — the eight community panels, the
 contributor region map and the workflow-runs series were dropped on 2026-08-04.
 
-**Hub-scoped, not org-wide: 7 core + 240 model = 247 repos.** Core is `ersilia`, `ersilia-pack`,
+**Every issue counts (2026-12-01).** Several issues opened by one person in one repo on one day were
+previously merged into one; each is now counted.
+
+**Hub-scoped, not org-wide: 7 core repos plus every public model repo (276 = 7 + 269 on the 2026-12-05 snapshot).** Core is `ersilia`, `ersilia-pack`,
 `ersilia-pack-utils`, `ersilia-maintenance`, `ersilia-model-workflows`, `eos-template`,
 `ersilia-apptainer`. Models are matched by `^eos[0-9a-z]{4}$` — **an `eos` prefix is not enough**,
 since it also catches `eosvc`, `eosbench`, `eosframes`, `eosquality`, `eosdev` and `eos-demo`,
-which are not models. `eos-template` counts as core. The `ersilia-os` org has ~421 repos in total
+which are not models. `eos-template` counts as core. The `ersilia-os` org has 419 public repos in total
 including websites, grant repos and capstones; **none of those are in these three tracks**, so a
 caption must not describe them as organisation-wide.
 
 **Only the repo *list* is used, not the core/model split.** `repo_set.csv` records a group per
-repo, but every track here is a total, so the group is never read. (The former step 08 stacked its
+repo, but every track here is a total, so the group is never read. (The former community-aggregation script stacked its
 commit and issue panels by group; those panels are gone, along with `REPO_GROUP_COLORS`.)
 
 **Stocks and flows share one figure, and the caption must say so.** Models and People are
@@ -600,19 +614,21 @@ height is a rate. **Comparing heights across tracks is meaningless.** What the f
 comparing *positions*: the Outreachy cohorts, the model-incorporation bursts and the commit spikes
 all line up vertically, which is the entire point of the shared axis.
 
-**Headline numbers** (2026-08-02 GitHub snapshot, as plotted): models reach **211**, commit authors
-**107**, **15,828 commits** and **1,469 issues** in total. The Models track stops at 211 rather than
-218 because the partial month 2026-08 is excluded from the plotted series (it stays in the CSV), and
-the seven most recent models were incorporated in it.
+**Headline numbers** (2026-12-05 GitHub snapshot of 276 public hub repositories, Airtable snapshot
+2026-11-30, as plotted through 2026-11): models reach **244**, commit authors **109**, **22,270 commits**
+and **1,935 issues** in total. The partial month 2026-12 is excluded from the plotted series (it stays in
+the CSV). November 2026 has 3,633 commits, the highest month of the series.
+The previous snapshot (2026-11-09) predated the public-only rule and included a now-private model
+repository (eos6wdw); it was deleted on 2026-12-05.
 
-**Denominator: the same 218 as step 01, since 2026-08-14.** The Models series runs on the
-**unfiltered** metadata while every panel in step 01 uses `Status == "Ready"`. The hand-revised
-export contains only Ready models, so the two coincide at 218; the distinction returns as soon as a
-non-Ready model does.
+**Denominator: the same 244 as step 01 on the 2026-11-30 snapshot.** The Models series runs on the
+**unfiltered** metadata while every panel in step 01 uses `Status == "Ready"`. Every model of this
+snapshot is Ready after the In-maintenance remap, so the two coincide at 244; the distinction returns as
+soon as a non-Ready model does.
 
-**"People" means distinct commit authors (107), not all participants (335).** The issue/PR-author
+**"People" means distinct commit authors (109), not all participants (344).** The issue/PR-author
 series was dropped from the figure at the author's request; it is still in
-`01b_timeline_series.csv` and in `01b_snapshot.txt`. **Captions should not say "contributors"
+`02_timeline_series.csv` and in `02_snapshot.txt`. **Captions should not say "contributors"
 without qualifying it** — three times as many people take part as write code.
 
 **Issues only, PRs excluded.** `org_participation.csv` carries both; a PR is a different act and
@@ -625,16 +641,17 @@ Immaterial monthly; splitting a week across two months would invent precision th
 not have. Weekly rows carry a commit *count* and are expanded to one row per commit before
 binning, or the monthly figure would count weeks.
 
-**One file, not four, because of alignment.** All four axes render at identical left/right
-figure-fraction positions on one `xlim`. Separately-saved panels cannot do this — the tight crop
-sizes each file's tick-label column to its own content, which is what leaves the two subtask
-stacks in step 01 0.25 mm out of register (see `docs/figure_conventions.md`).
+**One file, not four, because of alignment.** All four axes render at identical left and right
+positions on one `xlim`. Separately saved panels would each be cropped to their own tick labels and
+drift out of register.
 
-**Size: 180 × 31.5 mm nominal, 32.3 mm as cropped** — the cropped number is the one tuned, since
-the outermost tick labels sit outside the axes box. Each track gets **4.4 mm** of drawing height.
-That budget is what forces hand-placed axes, a measured inter-track gap, two y ticks per track,
-horizontal rather than rotated track labels, x ticks on the bottom track only, and summing away
-any category breakdown. The figure sits near the height at which matplotlib's `tight_layout`
+**Size: 89.4 × 32.0 mm as saved** (Figure 1 g): a 79 mm wide plot frame (`TIMELINE_FRAME_WIDTH_MM`),
+and the four tracks span exactly the 20 mm height of the technical row's frames in step 01, with fixed
+1.0 mm gaps. Four shades of blue from light to dark. The thin
+tracks are what force hand-placed axes, a measured inter-track gap, one y tick per track (the top
+value, on the left), track names written inside each frame at its left end, x ticks on the bottom
+track only with "Year" under them, and
+summing away any category breakdown. The figure sits near the height at which matplotlib's `tight_layout`
 refuses to run; the script warns if a future change crosses that line.
 
 **Vertical gridlines only.** The year rules are what the shared axis is for. Horizontal rules
@@ -645,12 +662,12 @@ start only in 2025-06 and be empty across three quarters of a six-year axis. Ver
 was created 2020-11 but its oldest surviving run was 2025-07-08 — the floor tracked retention, not
 repo age. The collector no longer fetches them.
 
-**Partial month trimmed from the plot, kept in the data.** The collection date fell 2 days into
-2026-08; drawn as a full month it is a drop to near-zero at the right edge of three tracks, which
+**Partial month trimmed from the plot, kept in the data.** The collection date falls inside a
+month (2026-12-05: 5 days into 2026-12); drawn as a full month it is a drop to near-zero at the right edge of three tracks, which
 reads as the project stopping. The figure stops at the last complete month. **Nothing is dropped**
-— `01b_timeline_series.csv` keeps the partial month and the script prints what was held back
-(0 commits, 1 issue). `01b_snapshot.txt` gives all-time *and* as-plotted totals, because they
-differ (336 vs 335 issue/PR authors, 1,470 vs 1,469 issues).
+— `02_timeline_series.csv` keeps the partial month and the script prints what was held back
+(0 commits, 4 issues on 2026-12-05). `02_snapshot.txt` gives all-time *and* as-plotted totals, because
+they can differ (1,939 vs 1,935 issues on 2026-12-05).
 
 **NaN handling.** The cumulative source series start in different months, so the joined frame has
 leading NaNs in the people columns. Those are filled with 0 and made monotonic with `cummax()`,
@@ -660,25 +677,11 @@ ends before the snapshot month. `models_cumulative` is blank for the partial mon
 01's series stops at the last month carrying an Incorporation Date, which is not the same claim as
 "no models were added".
 
-**EXPLORATORY — outside the `00_download_data.py` convention.** The GitHub input is collected by
-the standalone `tools/fetch_github_stats.py` rather than by step 00, because this figure may not
-survive review. If it is kept, fold the collector into a "Section 5 — GitHub" of step 00 and
-delete the tool.
+**Input.** The GitHub data is collected by this step with `--refresh` (public repositories only).
 
 **Snapshot-dependent.** Unlike every other step, re-running this on a different day gives
 different numbers. The collection date is in `data/raw/github_stats/snapshot.json` and copied to
-`output/01b_community_stats/01b_snapshot.txt`. **Captions must carry it.**
-
-## 02_chembl_data_curation.py
-Reproduces the ChEMBL data-curation story (upstream step 27 of `chembl-antimicrobial-tasks`) as 15
-individual panels, rebuilt **entirely from the staged summary CSVs** in `data/raw/chembl_curation/`
-— no molecule-level data needed. Outputs to `output/02_chembl_data_curation/`.
-**Snapshot:** ChEMBL `chembl_36` (read from `general/27_chembl_space.json`).
-**Caveat:** the staged summaries' numeric `discard_step` codes do not match the upstream
-`STEP_LABELS` constant, so the curation-outcome figures key on the `discard_reason` **text**, not the
-step number (otherwise the largest bucket, `≤5 molecules`, is mislabelled and dropped).
-**Not reproduced (by design):** chemical-space overlap heatmaps, binarisation agreement, embeddings,
-and molecule-level panels — their values are not written to the summary CSVs.
+`output/02_community_stats/02_snapshot.txt`. **Captions must carry it.**
 
 ## 03_chembl_models_performance.py
 For each pathogen in `data/raw/chembl_model_reports/`, loads the 5-fold cross-validation reports,
@@ -694,12 +697,12 @@ a small **periwinkle** dot per retained model's mean CV AUROC, a grey min–max 
 0.5 pt, and a translucent red dot at the **mean** (the representative per-pathogen value), best on top.
 The mean dot's
 **area encodes the number of unique molecules** in the pathogen's ChEMBL dataset (`n_cleaned_inchikeys`
-from the staged step-02 `chembl_curation/general/27_chembl_coverage.csv`), area-scaled between a min
+from the staged step-x01 `chembl_curation/general/27_chembl_coverage.csv`), area-scaled between a min
 and max marker so small datasets stay visible. **No size key fits at this footprint** — the range
 (currently 170 → 500,199 molecules) is printed on every run and belongs in the caption, or the size
 encoding is decorative. The two-entry colour key sits inside the axes, upper left: rows run
 worst-to-best upward so the top rows' marks are pushed right, leaving that corner the one region the
-data does not reach. Dashed line = the step-10 retention floor (mean AUROC 0.7).
+data does not reach. Dashed line = the step-12 retention floor (mean AUROC 0.7).
 **Scaffold-split twin** (`pathogen_consensus_auroc_scaffold`, added 2026-11-09): the same figure for the
 same 193 retained models, using each model's **scaffold-grouped** 5-fold CV AUROC from the companion
 repo's step 09c (`09c_scaffold_vs_random/09c_delta_auroc.csv`, staged with the reports). It keeps the
@@ -713,14 +716,14 @@ scaffold split (lowest *M. tuberculosis* SP_0005, 0.515), and a shared axis keep
 The x-axis labels now name the split (`random-split CV AUROC`, `scaffold-split CV AUROC`).
 **This is a summary of per-model CV AUROCs, not a per-compound consensus prediction** — the CV pools
 share no held-out set, so a true ensemble AUROC is not computable here.
-**Scope: step 09, not step 10.** The staged per-pathogen folders are the pipeline's `09_reports`
-(**196 trained models**), a superset of the **193** retained by step 10. Three models were trained
+**Scope: upstream step 09, not step 10** (of `chembl-antimicrobial-models`). The staged per-pathogen folders are the pipeline's `09_reports`
+(**196 trained models**), a superset of the **193** retained by upstream step 10. Three models were trained
 and reported and *then* discarded for mean AUROC < 0.7 — `calbicans/588506` (0.578),
 `hpylori/SP_catchall` (0.656), `pfalciparum/743093_merged2` (0.533). **All 196 are plotted, with no
 visual distinction**; the verdict is instead recorded per model in the summary CSVs as `retained`
-(bool) + `discard_reason`, joined from `10_reports/`. The other three step-10 discards are
-`untrainable: min class 0 < 5 folds` and never produced a step-09 report, so they cannot appear.
-Note *H. pylori* has only 2 step-09 models, one of which is discarded. The script prints a
+(bool) + `discard_reason`, joined from `10_reports/`. The other three step-12 discards are
+`untrainable: min class 0 < 5 folds` and never produced a step-11 report, so they cannot appear.
+Note *H. pylori* has only 2 step-11 models, one of which is discarded. The script prints a
 196 = 193 + 3 reconciliation and warns if the staged `10_reports/` drifts out of sync with
 `09_reports/`.
 **Join key:** the report **file stem**, forced to `str` on both sides — 26 models are named with
@@ -735,47 +738,47 @@ space per model — enough for the actives/inactives box pair to stay legible at
 colormap; the low anchor sits below the 0.5 chance level because fitting at exactly 0.5 renders a
 chance-level curve white and invisible.
 
-## 04_ersilia_predictions.sh
-First live **Ersilia CLI** step (all earlier predictions came from the Isaura precalc cache). Runs
-`ersilia fetch → serve → run (both libraries) → close → delete` per model, writing
-`{eosid}_{vMajor}.csv` per model per library to `output/04_ersilia_predictions/{euopenscreen,coadd}/`
-(consolidated inputs in `inputs/`).
-**Model-major ordering (2026-11-09, was library-major):** each model is fetched once, runs EU OpenScreen
-then CoAdd, and is deleted before the next one is fetched, so only one image (~5–11 GB) is on disk at a
-time instead of ~133 GB for all 16.
-**Versioned outputs (2026-11-09):** the file name carries the major version of the model that was
-actually fetched (its card's `Release`), which must match the Airtable snapshot's major version — the
-one steps 05–06 look up through `eval_common.prediction_file`. A mismatch fails that model rather than
-writing a file nothing would read. Full release, Docker image digest, row count and date go to the
-append-only `_versions.tsv`; failures to `_failures.log`. Idempotent (skip-if-exists); predictions are
-written to `_partial/` and moved into place only on success.
-**Models:** the 15 in `config/pathogens_of_interest.csv` plus the CoAdd model `eos3dys`, **minus
-`EXCLUDE` (default `eos43d6`, *M. tuberculosis*)**: it is *In maintenance* in Airtable and is held back
-until checked by hand (user decision 2026-11-09); `EXCLUDE=""` runs it.
-**Libraries:** EU OpenScreen reuses `data/raw/euopenscreen_data/02_merged/02_only_smiles.csv`
-(106,290 compounds); CoAdd uses the `std_smiles` column of `data/raw/coadd_data/00_smiles_info.csv`,
-dropping 199 rows with empty `std_smiles` (failed upstream standardization) and deduplicating →
-100,005. Both are ~100k compounds. Blank SMILES are filtered from both inputs so Ersilia is never
-fed an empty row.
-**Environment:** requires `ersilia` in a conda env (`ERSILIA_ENV`, default `ersilia`; deliberately
-not a `requirements.txt` dependency).
-**Compute:** ~16 × ~206k predictions — **several days, not overnight**. In the July 2026 run most models
-took ~2–6 h per library, but eos4an7 (*P. falciparum*) took ~55 h on CoAdd alone. Launch with
-`caffeinate -i` so the Mac does not sleep. `SMOKE=1` runs one model over
-~1,500-compound subsets for a fast end-to-end check.
+## 04_pathogen_circles.py
+Draws the pathogen circles, a **Figure 2** panel: one grey circle per priority pathogen
+(`config/pathogens_of_interest.csv`), holding one dot per model (packed with `circlify`) of
+`config/model_training_sizes.csv`. Dot **area** is training-set size as `n ** 0.5` (`AREA_EXPONENT`),
+on one scale across circles; dot colour is Source Type (Ready models of the Airtable snapshot). The grey
+enclosure's area encodes nothing. Drawing code in `src/plots_pathogen_circles.py`; writes to
+`output/04_pathogen_circles/`. History: drawn by step 01 until PR #8 removed it, restored in step 01
+on 2026-12-05 from the code just before that PR, then moved the same day to this step of its own, next to
+the ChEMBL model performance (output byte-identical throughout).
+**Format (2026-12-05):** the page is exactly 75 × 75 mm (`cells=(2.5, 2.5)`; the axes fill the figure
+and the save does not crop to content). All text is 6 pt; organism names are not italic in figures
+(italics only in the manuscript text). The size key is one row of three circles (100, 10,000, 1,000,000
+training compounds), smallest on the left, standing on one baseline with each value centred below,
+under the title "Training compounds" (2026-12-06). Labels keep a
+gap of 0.3 label heights between them, and are measured at 600 dpi, the save resolution.
+**Layout rules (2026-12-05):** the pathogen circles are placed one by one, largest first, each touching
+one already placed, at the spot nearest the cluster centre where it overlaps nothing, its outward
+view is open and it closes no earlier circle's view (`_exposed_pack`). Distance counts sideways
+1.6 times more than up and down (`_PACK_ASPECT`), and the second-largest circle goes under the largest,
+so the cluster is taller than wide. So no circle is buried inside
+the cluster, which `circlify`'s packing did to Campylobacter, Enterobacter, H. pylori and
+M. tuberculosis. Every name sits outside its circle and is joined to it by a line, even when right
+next to it; names avoid every other name and circle, and their lines avoid other circles where
+possible. Names of circles on the left side of the cluster go above or below the circle, not to
+its side (2026-12-06). Inside each pathogen circle of three or more models, the dots are turned so
+the small ones sit at the top (2026-12-06; E. coli's small dots sat along its bottom). The Source
+Type legend sits lower left and the size key lower right (2026-12-06), each flush with the
+outermost name on its side, so neither sticks out past the names; the bottom limit lets the bubbles
+drop between them. No label overlaps a dot or another label.
 
 ## 05_euopenscreen_validation.py
 Evaluates how well the ChEMBL pathogen models predict the **EU OpenScreen** screening library from
-the step-04 predictions, and renders the figures. Analyses, all joined on SMILES:
+the ChEMBL model predictions, and renders the figures. Analyses, all joined on SMILES:
 (1) own-assay AUROC for the 7 organisms with an EU OpenScreen primary assay; (3) exclusive vs
 shared-hit AUROC; (4) a model × EU OpenScreen assay AUROC matrix (off-diagonal = a model predicting
 a *different* organism's data) plus a per-model specificity index; (4c) the label-only hit-promiscuity
 distribution (how many actives are hits in 1, 2, … 7 pathogens); (4d) the summed consensus score
-across the 7 models by hit class (inactive / exclusive / narrow / broad), the maximum score by plain
-activity (raw and percentile-normalised), and the rank each exclusive hit's own model gives it among
-the 7, each of the last two also with training-set compounds removed. Writes the summary CSVs
-(including
-per-organism ROC-curve points and a leakage/overlap report) + `BasePlot` figures (png + pdf +
+across the 7 models by hit class (inactive / exclusive / narrow / broad), the maximum
+percentile-normalised score by plain activity, and (4e) the rank each exclusive hit's own model gives
+it among the 7. Every model-based result has training-set compounds removed. Writes the summary CSVs
+(including per-organism ROC-curve points and a leakage/overlap report) + `BasePlot` figures (png + pdf +
 `figure_cells.json`) to `output/05_euopenscreen_validation/`. Analysis and figures are split, with
 shared IO/metric primitives factored out: `src/eval_common.py` (load predictions, training keys,
 merge + metrics), `src/eval_euopenscreen.py` (the EU OpenScreen analyses), `src/plots_euopenscreen.py`
@@ -799,7 +802,7 @@ one row per SMILES keeping the **highest bin ("Active prevails")**.
   Using it would multiply actives by 1.4×–3.5× (e.g. *A. baumannii* 57 → 199) and destroy the ~1e-4
   prevalence these ranking metrics are read against. The primary screen is the only uniformly
   screened, unbiased set. `02_merged` is used *only* for the InChIKey lookup here, and as
-  `02_only_smiles.csv` for the step-04 prediction input.
+  `02_only_smiles.csv` for the prediction input.
 - **Why the collapse.** The per-assay file is *measurement*-level (one row per assay well) and the
   library registers a few structures more than once as separate compounds, so those recur as repeated
   SMILES. Uncollapsed they were counted twice in `n_eval`/`n_active` and carried double weight in
@@ -821,10 +824,11 @@ activity); an on-the-fly recompute was checked to match these upstream subsets t
 only this one is kept.
 **Paper-figure panels (two rows of three).** `hit_promiscuity` (40 × 39.3 mm) and `euos_overlap`
 (47 × 39.8 mm — wider so its library axis keeps a middle tick, plus a later +2 mm) have their own footprints
-(`WIDE_PROMISCUITY` / `WIDE_OVERLAP`) and, more importantly, are matched on
-**plotting-area height** (~25.8 mm) so their data rectangles line up when placed side by side — equal
-crops alone would not do that, since `euos_overlap` spends more of itself on chrome. That is why
-`hit_promiscuity`'s crop is the shorter of the two. 40 × 30 mm was tried and only works for
+(`WIDE_PROMISCUITY` / `WIDE_OVERLAP`) and, more importantly, **fixed plot frames** (2026-12-06): all
+six paper panels have a 26.0 mm tall frame, and widths match in pairs: `euos_overlap` and
+`submodel_auroc_summary` 24.3 mm, `hit_promiscuity` and the model-rank panel 26.8 mm,
+`hit_exclusivity_events` and `consensus_sum_by_hit_class_dedup` 24.1 mm (`FRAME_*` in
+`src/plots_euopenscreen.py`). The page is built around the frame, so the files differ in size. 40 × 30 mm was tried and only works for
 `hit_promiscuity`: `euos_overlap` has two x axes, whose ticks and labels eat its height twice, leaving
 a 9.5 mm plotting area in which the 7 genus labels collided. Its axis names were then moved **inline**,
 to the left end of each tick row (`Actives`, `Full library`), which cost nothing and took the plotting
@@ -850,22 +854,12 @@ now live **in the caption**, so the caption is load-bearing for these panels.
 the 7 assays' active sets. The hit-sets overlap substantially (most actives are pan-active), which is
 *why* the cross-organism AUROCs (analysis 4) are high — high off-diagonal AUROC reflects shared
 promiscuous hits, not necessarily cross-organism prediction. Read the two together.
-**Two measures, two panels**, because the active sets are very unequal (14 for *P. aeruginosa* up to
-378 for *S. aureus*) and a single number cannot serve both readings:
-- `jaccard` = |A ∩ B| / |A ∪ B| → `active_overlap_jaccard`, a heatmap. Symmetric, but the union
-  denominator lets the larger set dominate: *P. aeruginosa* shares 13 of its 14 actives with
-  *A. baumannii* and still scores only 0.22.
-- `containment` = |A ∩ B| / |A| → `active_overlap_containment`, a 45 mm matrix of pies where the
-  **coloured wedge is the share of the row organism's actives that are also active against the column
-  organism**. **Directional, so the matrix is not symmetric and both triangles must be read**
-  (paeruginosa→abaumannii = 93%, abaumannii→paeruginosa = 23%) — the caption must say the row is the
-  denominator or the panel will be misread. The diagonal is 1 by construction and renders as a full
-  circle. Its key is the standalone `active_overlap_containment_key` strip.
-  **Decision:** all pies are drawn at one size and each organism's active count is printed in its y
-  tick label. Circle area encoded that count in an earlier version, but at 45 mm the cell pitch is
-  2.4 mm, which put *P. aeruginosa* (14 actives) at 0.40 mm across — too small to read the wedge,
-  which is the actual measurement. Row colour is the pathogen's step-03 `pathogen_activity_ratios`
-  hue, shared with `exclusive_hit_model_rank_*` so one pathogen has one colour across both steps.
+**Two measures, table only** (the `active_overlap_jaccard` and `active_overlap_containment`
+figures were removed on 2026-12-01; not used in the paper), because the active sets are very unequal
+(14 for *P. aeruginosa* up to 378 for *S. aureus*): `jaccard` = |A ∩ B| / |A ∪ B| is symmetric, but
+the union denominator lets the larger set dominate (*P. aeruginosa* shares 13 of its 14 actives with
+*A. baumannii* and still scores only 0.22); `containment` = |A ∩ B| / |A| is directional
+(paeruginosa→abaumannii = 93%, abaumannii→paeruginosa = 23%).
 Compounds are matched on the **raw SMILES string** (consistent with analysis 4c; the leakage report
 matches on InChIKey instead).
 **Hit promiscuity (analysis 4c, `05_hit_promiscuity.csv` + `05_promiscuous_hits.csv` +
@@ -879,170 +873,94 @@ compounds are tallied per bin in `n_incomplete_coverage` and each compound carri
 `n_assays_tested`. Result: 390 / 108 / 45 / 20 / 11 / 12 / 2 molecules hit 1…7 pathogens, i.e. two
 thirds of hits are organism-specific singletons and only 2 compounds hit the whole panel. The
 figure uses a log y axis (the distribution spans two orders of magnitude) with counts annotated.
-**Summed consensus score by hit class (analysis 4d, `05_consensus_sum_boxstats.csv` +
-`05_consensus_sum_actives.csv` + `consensus_sum_by_hit_class`):** for every library compound the 7
-shared-organism models' `consensus_score` values are summed (range 0–7; all 7 models score the same
-106,290 compounds with no missing values, so the sums are comparable), then compared across three
-classes taken from the **primary** assays only: `inactive` = `bin == 0` in every assay where it has
-a conclusive result and active in none, `exclusive` = hit in exactly 1, `narrow` = hit in 2–3, and
-`broad` = hit in more than 3 (i.e. the shared/non-exclusive hits of analysis 3 split by breadth).
-**Cutoff:** the narrow/broad boundary is `NARROW_MAX_PATHOGENS = 3` in `src/default.py` — a
-requested classification, not a fitted value; change it there and both the class labels and the
-figure follow. **Training-set compounds are deliberately kept** (raw only, no dedup), so this
-describes the score distribution, *not* an out-of-sample performance estimate. 101,024 compounds
-classify (100,436 / 390 / 153 / 45); the 5,266 compounds with no conclusive primary result cannot be
-classified and are reported as `n_unlabelled_excluded`. Medians rise monotonically
-3.41 → 3.76 → 4.31 → 4.68. The figure draws the boxes from the precomputed statistics (median/IQR,
-1.5×IQR whiskers, fliers hidden — the inactive class is never shipped per-molecule) and overlays
-the 588 individual actives as jittered points, seeded with `RANDOM_SEED`.
-**Maximum consensus score, active vs inactive (`05_consensus_max_boxstats.csv` +
-`05_consensus_max_actives.csv` + `consensus_max_by_activity`):** the same compounds and the same
-conventions, but aggregating each compound's 7 scores with `max` (how confident the single most
-confident model is, in [0, 1]) and collapsing to two classes — `inactive` as above vs `active` = a
-hit in ≥1 pathogen. Medians 0.637 (n = 100,436) vs 0.712 (n = 588). Shares the analysis core
-(`_consensus_scores_with_hit_counts`) and the panel base (`ScoreByHitClassPlot`) with the summed
-variant, so the two figures are directly comparable. A **normalised twin** is written alongside it
-(`05_consensus_max_percentile_{boxstats,actives}.csv` + `consensus_max_percentile_by_activity`,
-`normalize=True`): each model's score is first replaced by its percentile within that model's own
-library distribution, so the max is not biased towards whichever model happens to output the highest
-values — the same transform as the `percentile` ranking below. That maximum is then **re-ranked over
-the library** (`rerank=True`), because the maximum of 7 values is high by construction (for 7
-independent uniforms E[max] = 7/8 = 0.875; observed library median 0.830, below 0.875 only because
-the models correlate, mean pairwise Spearman ρ = 0.461). Re-ranking is monotone, so it leaves every
-ordering — and therefore every ranking metric — bit-identical, and only makes the axis interpretable:
-"this compound's best-model percentile beats that fraction of the library's best-model percentiles".
-Medians on that axis are 0.491 (inactive, ≈0.5 by construction since inactives are 99.4% of the
-library) vs 0.919 (active, Q1 0.648). The `score_scale` column in each boxstats CSV records which
-scale a row came from (`raw` / `percentile_reranked`).
-**Aggregate choice.** `max` was compared against mean, median, 2nd-highest, top-2/top-3 mean and
-max−mean on active-vs-inactive separation (descriptive AUROC, raw scores): max-percentile 0.794 and
-top-2 mean 0.795 lead, plain `max` on raw scores gets 0.734, and averaging over more models loses
-separation (mean-percentile 0.741) because an organism-specific hit has one high score and six
-mediocre ones. Not aggregating at all — one observation per (compound, pathogen) pair scored by that
-pathogen's own model — separates best (0.839, 706,804 pairs) but changes the unit of observation, so
-it is recorded here as an option rather than plotted.
-**Own-model rank for exclusive hits (analysis 4e, `05_exclusive_hit_model_rank.csv` +
-`05_exclusive_hit_model_rank_compounds.csv` + `exclusive_hit_model_rank_{raw,percentile}`):** for
-each of the 390 exclusive hits (active in exactly 1 primary assay, so exactly one of the 7 models is
-the "right" one), the 7 models' scores are ranked best-first and the position of the hit pathogen's
-own model is recorded — rank 1 means its own pathogen scores it highest, rank 2 that one other
-pathogen's model ranks it above its own, and so on to 7. The dashed line on the figure is chance
-(390/7 = 55.7). **Two rankings, because the models' raw `consensus_score` values are not calibrated
-to a common scale** (library medians range 0.353 for *E. faecium* to 0.606 for *P. aeruginosa*):
-`raw` ranks the scores as-is and gives rank-1 = 80/390, but *C. albicans* then takes rank 1 for 185
-of the 390 compounds and *E. faecium* for none — largely a per-model offset effect. `percentile`
-converts each score to its percentile within that model's own library distribution first, which
-evens the top-1 model distribution out and gives rank-1 = 114/390. Ties are resolved with
-`method="min"` (best case for the true pathogen) and counted in `n_tied_scores` (2 raw, 1
-percentile). Both panels are written; read the percentile one as the scale-corrected version.
-**Output layout: `full/` vs `deduplicated/`.** Results are filed by leakage status so the two can
-never be confused (`FULL_SUBDIR` / `DEDUP_SUBDIR` in `src/default.py`). `full/` holds the analyses
-that KEEP the compounds the models were trained on (15 CSVs, 7 figures); `deduplicated/` holds those
-with every training-set compound REMOVED (13 CSVs, 14 figures); the top level keeps only what has no
-leakage dimension — the label-only tables (`05_active_overlap`, `05_hit_promiscuity`,
-`05_promiscuous_hits`) and the leakage audit itself (`05_leakage_report`) — 4 CSVs, 6 figures. Each
-dir has its own `png/`, `pdf/` and `figure_cells.json`. The five long-form metric tables
-(`05_euopenscreen_auroc`, `_roc`, `05_hit_exclusivity`, `_percentiles`, `05_cross_organism_euos`)
-carry both variants in a `set` column, so they are written into **both** subfolders filtered to that
-folder's variant — each subfolder is self-contained. The AUROC-family figures live under
-`deduplicated/` because they plot the leakage-filtered values (`EuosRocGridPlot(set_name="dedup")`,
-`_prefer` picking dedup, the dedup-derived specificity index); their `full/` counterparts exist as
-data, not as figures. `individual_performance/` and `eos3dys_validation/` are separate analysis
-families and keep their own layout, with both variants in their `set` column.
-**Leakage-filtered twins (`*_dedup*`).** The max-consensus and rank figures each get a second
-version with every compound present in **any of the 7 models' ChEMBL training sets** removed
-(`shared_training_inchikeys` + `euos_inchikeys`; all 101,024 classified compounds carry an InChIKey,
-so coverage is complete, and a compound without one would be kept and logged rather than dropped on
-missing information). **Any-model, not own-model,** filtering: these two figures compare all 7 models
-against each other, so leakage in a *non-own* model inflates that model's score and pushes the own
-model *down* the ranking. `05_consensus_max_percentile_dedup_*` filters **both** classes (inactives
-100,436 → 97,162, actives 588 → 428; 3,434 dropped in total) so the comparison stays like-for-like —
-medians move 0.491 → 0.492 (inactive) and 0.919 → 0.867 (active), i.e. most but not all of the
-active-class advantage survives. `05_exclusive_hit_model_rank_dedup*` drops 68 of the 390 exclusive
-hits → 322, and rank-1 goes from 114/390 (29.2%) to 88/322 (27.3%) against a chance of 46.0. A
-`leakage` column (`raw` / `dedup`) tags every row of all four files.
+**All multi-model analyses are leakage-filtered (2026-12-01, user-directed cleanup).** Analyses
+4d–4e compare the 7 models against each other, so every compound present in **any of the 7 models'
+ChEMBL training sets** is removed before they run (`shared_training_inchikeys` + `euos_inchikeys`;
+all classified compounds carry an InChIKey, and a compound without one would be kept and logged
+rather than dropped on missing information). **Any-model, not own-model,** filtering: leakage in a
+*non-own* model inflates that model's score and pushes the own model *down* the ranking. Both classes
+are filtered alike so comparisons stay like-for-like (inactives 100,436 → 97,162, actives 588 → 428
+on the 2026-12-06 snapshot). The former `full/` variants, which kept training-set compounds, were removed;
+`05_leakage_report.csv` still records how many compounds and actives overlap with training.
+**Summed consensus score by hit class (analysis 4d, `05_consensus_sum_dedup_{boxstats,actives}.csv`
++ `consensus_sum_by_hit_class_dedup`):** for every library compound the 7 shared-organism models'
+`consensus_score` values are summed (range 0–7; only compounds scored by all 7 models are kept, so
+the sums are comparable), then compared across classes taken from the **primary** assays only:
+`inactive` = `bin == 0` in every assay where it has a conclusive result and active in none,
+`exclusive` = hit in exactly 1, `narrow` = hit in 2–3, and `broad` = hit in more than 3 (i.e. the
+shared/non-exclusive hits of analysis 3 split by breadth). **Cutoff:** the narrow/broad boundary is
+`NARROW_MAX_PATHOGENS = 3` in `src/default.py` — a requested classification, not a fitted value.
+Compounds with no conclusive primary result cannot be classified and are reported as
+`n_unlabelled_excluded`. Leakage rises steeply with promiscuity (17% of exclusive hits are in a
+training set, 40% of narrow, 69% of broad), so the broad class is the one that thins out most — the
+caption must carry the class counts. Boxes are drawn from precomputed statistics (the inactive class
+is never shipped per-molecule) with the actives overlaid as jittered points, seeded with
+`RANDOM_SEED`.
+**Maximum within-model percentile, active vs inactive
+(`05_consensus_max_percentile_dedup_{boxstats,actives,roc}.csv` +
+`consensus_max_percentile_by_activity_dedup`, `consensus_max_percentile_roc_dedup`):** the same
+compounds, aggregating each compound's 7 scores with `max` and collapsing to two classes — `inactive`
+as above vs `active` = a hit in ≥1 pathogen. Each model's score is first replaced by its percentile
+within that model's own library distribution, because the raw scores are not calibrated to a
+common scale across models (raw library medians range 0.074 to 0.208 on the 2026-12-06 snapshot).
+That maximum is then
+**re-ranked over the library**, because the maximum of 7 values is high by construction (for 7
+independent uniforms E[max] = 7/8); re-ranking is monotone, so it changes no ranking metric and only
+makes the axis readable. Shares the analysis core (`_consensus_scores_with_hit_counts`) and the
+panel base (`ScoreByHitClassPlot`) with the summed variant.
+**Aggregate choice** (decided on the non-deduplicated data; values below recomputed on the
+2026-12-06 snapshot, deduplicated in brackets). `max` was compared against mean, median,
+2nd-highest, top-2/top-3 mean and max−mean on active-vs-inactive separation (descriptive AUROC):
+max-percentile 0.833 (0.794) and top-2 mean 0.835 (0.795) lead, plain `max` on raw scores gets 0.795
+(0.749) (so normalisation is worth ~0.04 AUROC), and averaging over more models loses separation
+(mean-percentile 0.780 (0.742)) because an organism-specific hit has one high score and six mediocre
+ones. Not aggregating at all — one observation per (compound, pathogen) pair scored by that
+pathogen's own model, as a within-model percentile — separates best (0.854 (0.814)) but changes the
+unit of observation, so it is recorded here as an option rather than plotted.
+**Own-model rank for exclusive hits (analysis 4e, `05_exclusive_hit_model_rank_dedup.csv` +
+`05_exclusive_hit_model_rank_dedup_compounds.csv` + `exclusive_hit_model_rank_percentile_dedup`):**
+for each exclusive hit (active in exactly 1 primary assay, so exactly one of the 7 models is the
+"right" one), the 7 models' scores are ranked best-first and the position of the hit pathogen's own
+model is recorded — rank 1 means its own pathogen scores it highest, and so on to 7 (chance =
+n / 7, in the CSV's `n_chance` column and the caption). Ranked on **within-model percentiles**,
+because the raw `consensus_score` values are not calibrated to a common scale across models. On raw
+scores, the model ranked first for an exclusive hit is spread across all 7 (of 322 hits:
+*K. pneumoniae* 65, *C. albicans* 52, *E. coli* 48, *P. aeruginosa* 46, *S. aureus* 45,
+*E. faecium* 44, *A. baumannii* 22). The CSV also carries the `raw` ranking for reference; only the percentile one is
+drawn. Ties are resolved with `method="min"` (best case for the true pathogen) and counted in
+`n_tied_scores`.
 **Bars are stacked by the hit's own pathogen** (`n_<code>` columns in the summary CSV, colours from
-`SHARED_ORGANISM_COLORS` in `src/plotting_colors.py` — one hue per shared organism, the 7 usable
-ArticleColors categoricals). Bar height stays the molecule count so the chance line keeps its
-meaning. **Read segments with care:** they scale with how many exclusive hits each pathogen has
-(*S. aureus* 198, *C. albicans* 88, *K. pneumoniae* 66, *E. coli* 23, *A. baumannii* 10,
-*E. faecium* 4, *P. aeruginosa* 1 — totals repeated in the legend), so a big segment is not a
-per-pathogen effect. On the percentile ranking the per-pathogen rank-1 rates are *S. aureus* 67/198,
-*C. albicans* 28/88, *K. pneumoniae* 14/66, *E. coli* 3/23, *A. baumannii* 1/10,
-*P. aeruginosa* 1/1, *E. faecium* 0/4 — available per compound in
-`05_exclusive_hit_model_rank_compounds.csv`.
-**Leakage:** every metric is reported both `raw` and InChIKey-`dedup` (removing compounds in the
-model's ChEMBL training set, read from `chembl-antimicrobial-models/output/07_datasets/{code}/*.csv`).
-If that sibling repo is absent, dedup silently becomes a no-op and only `raw` rows are written
-(logged). Dedup AUROCs run slightly below raw, as expected.
+the step-03 `pathogen_activity_ratios` hues, so one pathogen has one colour across steps). **Read
+segments with care:** they scale with how many exclusive hits each pathogen has (totals in the
+`exclusive_hit_model_rank_key` legend), so a big segment is not a per-pathogen effect. Per-compound
+ranks are in `05_exclusive_hit_model_rank_dedup_compounds.csv`.
+**Output layout.** The top level holds only what has no leakage dimension — the label-only tables
+(`05_active_overlap`, `05_hit_promiscuity`, `05_promiscuous_hits`) and the leakage audit
+(`05_leakage_report`). Every model-based result sits under `deduplicated/` (`DEDUP_SUBDIR` in
+`src/default.py`). Each dir has its own `png/`, `pdf/` and `figure_cells.json`. The five long-form
+metric tables (`05_euopenscreen_auroc`, `_roc`, `05_hit_exclusivity`, `_percentiles`,
+`05_cross_organism_euos`) are computed with a `set` column (`raw` / `dedup`) and only the `dedup`
+rows are written. `individual_performance/` is a separate analysis family and keeps its own layout,
+with both variants in its `set` column.
+**Leakage:** single-model metrics remove the compounds in that model's own ChEMBL training set, read
+from `data/raw/chembl_model_datasets/{code}/*.csv` (the `output/07_datasets/` folder of
+`chembl-antimicrobial-models`, staged by `00_download_data.py`). If that folder is absent, the dedup
+tables are written empty and the multi-model analyses are skipped (logged).
 **Headline score:** `consensus_score` where present; single-dataset pathogen models (campylobacter,
 hpylori, ngonorrhoeae) have no consensus and expose one output column, which is used as the headline
 (logged). Multiple outputs with no consensus would be skipped, never silently averaged.
-**Partial data:** missing step-04 model files are skipped with a logged message. The EU OpenScreen
-predictions are complete (16/16 models); the script re-runs cleanly if any are re-generated.
+**Partial data:** missing prediction files are skipped with a logged message. The EU OpenScreen
+predictions are complete (15/15 models); the script re-runs cleanly if any are re-generated.
 **Individual sub-model performance** (`individual_performance/` subfolder): per shared pathogen, looks
-at every sub-model output column (not just `consensus_score`) to check whether the ensemble members
-agree. Two panels per pathogen: (a) each sub-model's AUROC on the pathogen's own assay (dedup, dot plot,
-consensus starred) — a wide spread means members differ in quality; (b) a Spearman correlation heatmap
-between sub-model scores over the library — low off-diagonal values mean members rank compounds
-differently. Correlation is label-free, so computed on all rows; AUROC uses the dedup set.
+at every sub-model output column (not just `consensus_score`). One panel per pathogen: each
+sub-model's AUROC on the pathogen's own assay (dedup, dot plot, consensus starred) — a wide spread
+means members differ in quality. (The per-pathogen Spearman correlation heatmaps between sub-model
+scores were removed on 2026-12-01; not used in the paper.)
 A **cross-pathogen summary** (`submodel_auroc_summary`, top-level figure) overlays, per organism,
 every sub-model's own-assay AUROC (small dots) with the `consensus_score` as a larger bubble —
 the whole-hub view of where the consensus sits within its ensemble's spread.
-**CoAdd model on EU OpenScreen** (`eos3dys_validation/` subfolder): the CoAdd model `eos3dys` emits
-many endpoints (`{organism}_{strain}_{inhib_50|mic_25}` + cytotoxicity/hemolytic); each is scored
-against every EU OpenScreen primary assay → `eos3dys_euos_auroc.csv`, drawn as an endpoint×assay
-heatmap (diagonal = matching organism) plus a same-vs-different-organism AUROC swarm. This is the
-*opposite direction* from the ChEMBL-models-on-CoAdd step (`src/eval_coadd.py`): it tests the CoAdd
-model's generalization to EU OpenScreen. Dedup here removes each endpoint's own CoAdd-training
-compounds (`data/raw/coadd_data/{03_binarised_inhibition,05_binarised_mic}/{strain}.csv`). Endpoints
-are heterogeneous (strains, inhibition vs MIC), so read the matrix as indicative. Code:
-`src/eval_eos3dys.py` + `src/plots_eos3dys.py`.
-**Two own-assay eos3dys analyses mirroring the ChEMBL ones**, over the **6 organisms with both an
-EU OpenScreen assay and an eos3dys endpoint** — abaumannii, calbicans, ecoli, kpneumoniae,
-paeruginosa, saureus (`matched_endpoints`; *E. faecium* has an EUOS assay but no eos3dys endpoint and
-is logged as skipped). Labels are always EU OpenScreen — the out-of-sample direction for this model —
-and CoAdd serves only as the dedup source; scoring eos3dys against CoAdd labels would be in-sample.
-- **Training overlap** (`eos3dys_overlap_report.csv` + `eos3dys_overlap_{inhib_50,mic_25}`, the shared
-  `EuosOverlapTwinPlot` reused once per endpoint metric): how much of the EU OpenScreen library, and
-  of its actives, eos3dys already saw in CoAdd training — matched on **InChIKey**, because the two
-  sources standardise SMILES differently. Only ~450 of the ~101k EUOS compounds are in the
-  `inhib_50` training set (~95 for `mic_25`), but they are enriched in actives: e.g. 31 of
-  *S. aureus*' 378 actives and 18 of *C. albicans*' 171, and 3 of *P. aeruginosa*' 14. So dedup
-  barely changes the library but removes a real slice of the positives.
-- **Exclusive vs shared hits** (`eos3dys_hit_exclusivity.csv` + `eos3dys_hit_exclusivity`): the twin
-  of the ChEMBL `hit_exclusivity_auroc` panel, using the **same upstream exclusivity subsets** so the
-  two compare directly (those subsets are defined over all 7 assays, including the *E. faecium* one
-  eos3dys cannot score). Four bars per organism — `inhib_50`/`mic_25` × exclusive/shared, subset by
-  hue and endpoint by saturation, with `n=` labels. Dedup AUROCs: shared hits score 0.80–0.95
-  everywhere, exclusive hits drop sharply for the Gram-negatives (*E. coli* 0.48, *K. pneumoniae*
-  0.56 on `inhib_50`) but hold up for *S. aureus* (0.85) and *C. albicans* (0.88). Several exclusive
-  subsets are tiny (*P. aeruginosa* n=1, *A. baumannii* n=9–10) — read those bars off the counts.
-**Strain pinning (bug fixed 2026-07-29).** Several organisms have more than one strain endpoint per
-metric (`ecoli` has ATCC25922/lpxC/tolC, `paeruginosa` has ATCC27853/PAO1/PAO397). `matched_endpoints`
-now pins the strain to `COADD_REF_STRAINS` — the same reference strain the CoAdd step uses — and logs
-any fallback. Before the fix it silently kept whichever strain came last, so *E. coli* was scored with
-the efflux-deficient `tolC` mutant (73,391 training compounds) and *P. aeruginosa* with `PAO397`
-(14,373) instead of their wild-type references (~81,600 each). Mutant strains are not interchangeable
-with the reference, so any earlier *E. coli* / *P. aeruginosa* eos3dys number is superseded.
-**Three further eos3dys analyses, all over the same 6 matched organisms and all EU OpenScreen-labelled:**
-- **Own-organism rank for exclusive hits** (`eos3dys_exclusive_rank{,_compounds}.csv` +
-  `eos3dys_exclusive_rank_{raw,percentile}`): each organism gets ONE score per compound —
-  `inhib_50 + mic_25` summed, since both are probabilities from one model (summed rather than
-  max'd because `mic_25` runs systematically above `inhib_50`, 50–86% of compounds depending on
-  organism, so a max would just return the MIC head). The 6 organisms are ranked and the position of
-  the hit's own organism recorded. **Exclusivity is recounted over the 6 matched organisms**, not read
-  from the upstream 7-assay subsets, so the ranking candidates and the exclusivity definition span the
-  same set — a compound hit in *E. faecium* plus one matched organism counts as exclusive here but
-  shared in the ChEMBL panels. Dedup drops hits in ANY matched endpoint's CoAdd training set (25 of
-  438 → 413). Both rankings are written, as for the ChEMBL models: rank-1 = 99/413 raw vs **137/413
-  percentile** (chance 68.8), the gap again reflecting per-organism score-scale differences.
-- **Max endpoint probability, active vs inactive** (`eos3dys_consensus_max_{boxstats,actives}.csv` +
-  `eos3dys_consensus_max_by_activity`): per compound the highest of the 12 matched endpoint
-  probabilities. **No percentile normalisation**, unlike the ChEMBL twin: the 7 ChEMBL models' maxima
-  ran 0.753–0.974 so low-scoring ones could never win a max, whereas all 12 eos3dys endpoints top out
-  at ~1.0. Dedup medians 0.734 (inactive, n=100,007) vs 0.865 (active, n=535). Note the max of 12
-  correlated probabilities is high by construction, so read the gap, not the absolute level.
+**No eos3dys analysis (removed 2026-11-30):** the CoAdd model was not part of the
+cluster run, so its EU OpenScreen validation was removed from this step.
 
 ### Score-distribution boxes
 
@@ -1055,22 +973,16 @@ never shipped per-molecule, so there is nothing to reveal behind it. Every class
 shows its swarm through an unfilled box, matching the step-01 technical boxes. Previously all
 classes were filled, hiding the 428 active points behind their own box.
 
-**The `consensus_max_*` box stats now carry an `auroc` column** and the panels print it: **0.7574**
-(percentile max, dedup), 0.7943 (percentile max, full), 0.7335 (raw max, full).
-**It cannot be derived from the shipped actives.** The "AUROC = mean percentile of the positives"
-identity needs the percentile ranked over the evaluated set, but this score is ranked over the
-whole library and then filtered — and the filtering is not random, since dedup drops high scorers
-preferentially. The shortcut gives 0.7511 against a true 0.7574.
+**The `consensus_max_*` box stats carry an `auroc` column** and the panel prints it (0.7937 on the
+2026-12-06 snapshot). **It cannot be derived from the shipped actives.** The "AUROC = mean percentile of
+the positives" identity needs the percentile ranked over the evaluated set, but this score is ranked
+over the whole library and then filtered — and the filtering is not random, since dedup drops high
+scorers preferentially. The shortcut gives 0.7795 against a true 0.7937.
 
-**ROC curves accompany the box panels** (`05_consensus_max_roc.csv`,
-`05_consensus_max_percentile_roc.csv`, `05_consensus_max_percentile_dedup_roc.csv`; 800 thinned
-vertices each). Same data as the boxes, read as a retrieval trade-off rather than a pair of
-distributions — the dedup curve reaches TPR 0.5 at roughly FPR 0.12, i.e. half the hits are
-recovered in the top ~12% of the library.
-
-**Normalisation is worth ~0.06 AUROC** (0.7335 raw max → 0.7943 percentile max, full). Only the
-final re-rank is monotone; putting the 7 models on a common scale before the max genuinely
-improves separation.
+**A ROC curve accompanies the box panel** (`05_consensus_max_percentile_dedup_roc.csv`, 800 thinned
+vertices). Same data as the boxes, read as a retrieval trade-off rather than a pair of
+distributions — the curve reaches TPR 0.5 at roughly FPR 0.07, i.e. half the hits are recovered in
+the top ~7% of the library.
 
 ### Hit-exclusivity event plot (`hit_exclusivity_events`)
 
@@ -1109,35 +1021,45 @@ next to the AUROC record it unpacks.
 
 **Tolerance note:** the AUROC-identity check runs at `tol=1e-4` and cannot be tightened —
 `metrics.compute_metrics` stores `round(auroc, 4)`, so the comparison is against a value already
-quantised to 1e-4 and the measured worst deviation is 4.86e-05, which is the rounding rather than
+quantised to 1e-4 and the measured worst deviation is 4.98e-05, which is the rounding rather than
 a defect.
 
 
 ## 06_coadd_validation.py
 The mirror of step 05 on **CoAdd**: the public ChEMBL pathogen models scored against CoAdd
-growth-inhibition / MIC labels, from the same step-04 predictions. Writes to
+growth-inhibition / MIC labels, from the same ChEMBL model predictions. Writes to
 `output/06_coadd_validation/`; analysis in `src/eval_coadd.py`, figure in `src/plots_coadd.py`.
 CoAdd is richer (many strains/cutoffs per organism), so this first version is deliberately narrow —
 **shared organisms on their reference strain only**.
-**Organisms (8, `COADD_REF_STRAINS`):** every organism with both a ChEMBL model and a CoAdd
-reference strain — the 7 EU OpenScreen-shared ones **plus S. pneumoniae** (`ATCC700677`). efaecium and
-spneumoniae are **MIC-only** (no single-point file, so `inhib_50` is skipped and logged).
+**Organisms (8 in `COADD_REF_STRAINS`, 7 with an AUROC):** every organism with both a ChEMBL model
+and a CoAdd reference strain — the 7 EU OpenScreen-shared ones **plus S. pneumoniae** (`ATCC700677`).
+efaecium and spneumoniae are **MIC-only** (no single-point file, so `inhib_50` is skipped and logged).
+efaecium gets no AUROC: its only endpoint, `mic_10`, has 0 actives among 72 compounds
+(`06_coadd_leakage_report.csv`).
 **Endpoints:** the reference strain at two headline cutoffs — `inhib_50` (≈ ChEMBL single-point 50%)
 and `mic_10` (≈ ChEMBL dose-response 10 µM) → own-strain AUROC bars per organism, grouped by endpoint
 (`06_coadd_auroc.csv` + the `coadd_shared_auroc` figure).
 **Leakage** (`06_coadd_leakage_report.csv`): overlap between each model's ChEMBL training InChIKeys
 and its CoAdd reference-strain data; metrics reported `raw` + `dedup` as in step 05.
-**Not evaluated here:** the CoAdd model `eos3dys` (it is validated the *other* way — on EU OpenScreen —
-in step 05's `eos3dys_validation/`). **Partial data:** missing step-04 CoAdd predictions are skipped
-with a logged message; re-runs cleanly as step 04 completes. **Deferred:** the full multi-strain /
-multi-cutoff CoAdd matrix, cross-organism/specificity, ROC grid and per-submodel breakdown.
+**Not evaluated here:** the CoAdd model `eos3dys` (scoring it on CoAdd labels would be in-sample).
+**Partial data:** missing CoAdd prediction files are skipped
+with a logged message; re-runs cleanly once they are added.
+**Cross-organism outputs** (the 6 reference strains with an `inhib_50` file, `COADD_HITSET_ENDPOINT`;
+step-05 plot classes reused): hit promiscuity (`06_coadd_hit_promiscuity.csv` +
+`06_coadd_promiscuous_hits.csv` + `coadd_hit_promiscuity`, actives by number of strains hit),
+exclusive vs shared hit AUROC, dedup only (`06_coadd_hit_exclusivity.csv` +
+`coadd_hit_exclusivity_auroc` + key), and training-set overlap over library and actives
+(`coadd_overlap` + key, the analogue of `euos_overlap`). Not built: the full multi-strain /
+multi-cutoff CoAdd matrix, model × strain AUROC matrix / specificity index, ROC grid and
+per-submodel breakdown.
+
 ## 07_score_matrices.py
 Builds the foundation of the correlation analysis: the full-library prediction matrix cache. All
 annotation models were run by `00_download_data.py` on the same ~1.35M-compound reference library
-(`data/processed/annotation_preds_ref_library/`), aligned on the `key` hash — a clean rectangular
+(`data/processed/isaura_preds_ref_library/`), aligned on the `key` hash — a clean rectangular
 matrix. **Defines the named matrix**, one row per compound and one column per `selected == Yes`
-endpoint (**307** as the config stands, though the built cache is still 300 — see the eos3f8h note
-below), and caches it as `07_score_matrix_full.parquet`. Every downstream step re-derives whatever
+endpoint (**315** as the config stands), and caches it as `07_score_matrix_full.parquet` (418
+columns: every endpoint the selection references, Yes and No). Every downstream step re-derives whatever
 scaled/row-normalized variant it needs from that cache in memory (column z-score or rank-percentile,
 then row L2 or L1 normalization — `src/eval_correlations.py`'s `scale_matrix`/`row_normalize`); none
 is written to disk as a CSV. Writes to `output/07_score_matrices/`.
@@ -1162,10 +1084,10 @@ sync with the config (which happened once: the CSVs sat at 260 columns while the
 
 **Key decisions, for review:**
 - **Which endpoints:** only `selected == Yes` rows of the manually curated
-  `config/08_endpoint_selection.csv`. That file, not any automatic organism/model filter, is the single
+  `config/endpoint_selection.csv`. That file, not any automatic organism/model filter, is the single
   source of truth. Template generator: `tools/build_endpoint_selection_template.py`.
-- **Pathogen codes** come from `config/pathogens_of_interest.csv` where available (12 of 56 organisms);
-  the remaining 44 (mostly single-model gut-microbiome species) get a mechanical fallback — first letter
+- **Pathogen codes** come from `config/pathogens_of_interest.csv` where available (15 of 58 organisms);
+  the remaining 43 (mostly single-model gut-microbiome species) get a mechanical fallback — first letter
   of genus + species epithet, lowercased (`Bacteroides caccae` -> `bcaccae`). Every fallback is printed
   for audit, and a code collision raises rather than silently merging two organisms.
 - **Column scaling vs. row normalization are independent transforms**, composed in that order. The two
@@ -1177,16 +1099,18 @@ sync with the config (which happened once: the CSVs sat at 260 columns while the
   everywhere (small vector / small norm). Expected for the technique, but such a profile must not be
   read as strong endpoint preference. Rows with a degenerate norm (< `ROW_NORM_EPS` = 1e-12) divide to
   inf/NaN and are counted and reported — never dropped or clipped. None occur in the current selection.
-- **Pre-existing missing values are kept, not imputed.** 15 of 1,355,109 compounds lack one endpoint
-  (`pfalciparum__eos4zfy__maip_score`); each is normalized over its 259 available endpoints and the
-  missing cell stays NaN. Counted and printed; nothing filled or dropped.
+- **Pre-existing missing values are kept, not imputed.** 12,208 of 1,355,109 compounds lack one
+  endpoint: 12,193 lack `ecoli__eos8bpb__activity_score` and 15 lack `pfalciparum__eos4zfy__maip_score`
+  (no compound lacks both). Each is normalized over its 314 available endpoints and the missing cell
+  stays NaN. Counted and printed; nothing filled or dropped.
 - The raw prediction CSVs (~15 GB) are read at most **once**, into `07_score_matrix_full.parquet`.
-- **The `260`-based numbers throughout the step 09–14 sections below were measured under the earlier
-  260-endpoint selection.** Steps 07–14 were rebuilt from scratch at 300 endpoints on 2026-08-06; where
+- **The `260`-based numbers throughout the step 07–11 and 13–16 sections below were measured under the earlier
+  260-endpoint selection.** Steps 07–11 and 13–16 were rebuilt from scratch at 300 endpoints on 2026-08-06; where
   a re-measured value is known it is given alongside, but treat any bare `260`/`67,600`/`26,260` as
-  historical.
+  historical. Steps 07–12 were rerun at 315 endpoints on 2026-12-06; their current values are from
+  that run.
 
-### Mean percentile rank per compound (merged in from the former step 09, 2026-08-06)
+### Mean percentile rank per compound (merged in from a former standalone script, 2026-08-06)
 
 Collapses the rank-percentile matrix along its columns to one number per compound — its **mean
 percentile rank** across all selected endpoints — and shows the distribution over the full library as a
@@ -1198,9 +1122,9 @@ Figure class in `src/plots_matrix_analyses.py`.
 **Why it lives here now:** it needs the named matrix and the `rank_pct` scaling, which this script
 already builds from the parquet cache, and it consumed nothing else. As a separate step it rebuilt
 the same matrix from the same parquet a second time. The mean-rank block is **skip-if-exists** on
-`07_mean_rank_per_compound.csv`. The former `scripts/09_mean_rank_distribution.py` was removed from
-the tree (recoverable via `git show <rev>:scripts/09_mean_rank_distribution.py`), and its stale
-260-endpoint `output/09_mean_rank_distribution/` was deleted.
+`07_mean_rank_per_compound.csv`. The former `scripts/07_mean_rank_distribution.py` was removed from
+the tree (recoverable via `git show <rev>:scripts/07_mean_rank_distribution.py`), and its stale
+260-endpoint `output/07_mean_rank_distribution/` was deleted.
 
 **Key decisions, for review:**
 - **Mean, not sum.** The request was phrased as a column-wise sum; the reported quantity is the mean,
@@ -1208,17 +1132,17 @@ the tree (recoverable via `git show <rev>:scripts/09_mean_rank_distribution.py`)
   They differ only by a constant factor — multiply by `n_endpoints` for the sum.
 - **The centre of this distribution is fixed by construction, not a finding.** Each percentile-rank
   column has mean ~= 0.5, so the grand mean of the row means is ~= 0.5 necessarily (observed **0.5000**
-  at 307 endpoints). Only the **spread and shape** carry information: observed **SD 0.1305** against the
-  ~0.0165 that 307 mutually independent endpoints would give — a ~7.9x inflation — over a range of
-  **0.1495–0.8645**, i.e. no compound ranks in the top decile of everything nor the bottom decile of
-  everything. (At 300 endpoints: SD 0.1289 against ~0.0167, a ~7.7x inflation, range 0.1518–0.8616 —
-  adding seven correlated endpoints widened the spread slightly rather than averaging it away.) What that inflation means substantively (shared chemistry, correlated training data,
+  at 315 endpoints). Only the **spread and shape** carry information: observed **SD 0.1322** against the
+  ~0.0163 that 315 mutually independent endpoints would give — a ~8.1x inflation — over a range of
+  **0.1415–0.8730**, i.e. no compound ranks in the top decile of everything nor the bottom decile of
+  everything. (Earlier selections: 307 endpoints, SD 0.1305, range 0.1495–0.8645; 300 endpoints,
+  SD 0.1289, range 0.1518–0.8616.) What that inflation means substantively (shared chemistry, correlated training data,
   genuine broad-spectrum compounds) is **not** something these numbers settle.
-- **Quantiles** at 307 endpoints: 0.1945 / 0.2351 / 0.2860 / 0.3990 / 0.5026 / 0.6012 / 0.7080 / 0.7605
-  / 0.8047 for the 0.1st, 1st, 5th, 25th, 50th, 75th, 95th, 99th and 99.9th percentiles.
+- **Quantiles** at 315 endpoints: 0.1922 / 0.2340 / 0.2853 / 0.3977 / 0.5014 / 0.6010 / 0.7142 / 0.7702
+  / 0.8158 for the 0.1st, 1st, 5th, 25th, 50th, 75th, 95th, 99th and 99.9th percentiles.
   (At 300: 0.1973 / 0.2379 / 0.2887 / 0.4004 / 0.5023 / 0.5997 / 0.7059 / 0.7580 / 0.8017.)
-- **No rows dropped for missing values** — the 15 partially-scored compounds
-  (`pfalciparum__eos4zfy__maip_score`) are averaged over the 306 endpoints they have, with
+- **No rows dropped for missing values** — the 12,208 partially-scored compounds (see above) are
+  averaged over the 314 endpoints they have, with
   `n_endpoints` per row in the CSV so they stay visible. NaN-skipping mean, never zero-filled.
 - Follows the standard publication figure convention (`BasePlot`, PNG + PDF + `figure_cells.json`).
   **This is the only figure step 07 produces**, so `figure_cells.json` in that folder holds exactly one
@@ -1226,62 +1150,63 @@ the tree (recoverable via `git show <rev>:scripts/09_mean_rank_distribution.py`)
 - Previous 260-endpoint values, for comparison: mean 0.5000, SD 0.133, range 0.140–0.869.
 
 ### Pipeline reorganization — 2026-09-01
+*History note: step numbers and script names below are as they were on its date; today's numbers are in the map at the top of this file.*
 
-Steps 07-15 were renumbered and one script split off, to fix a real circular dependency and match
+Steps 05-12 were renumbered and one script split off, to fix a real circular dependency and match
 the numbering to the order the scripts actually need to run in (previously: 08 pathogen Jaccard, 09
 projection, 10 physchem matrix, 11 abx matrix, 12 cytotox matrix, 13 curated predictions, 14 AUROC
 matrix, 15 the per-endpoint audit — now: 08 property matrices *(new)*, 09 pathogen Jaccard, 10
 projection, 11 abx figures, 12 cytotox figures, 13 curated predictions (now including physchem's
 stats/figures), 14 AUROC matrix, 15 the per-endpoint audit unchanged).
 
-**The cycle, found and verified two ways** (reading `10_reference_library_projection.py`'s old guard
-directly, and cross-checking output file timestamps, which showed live staleness — step 11 had been
-rerun after step 14 last consumed an older version of its output): the old step 09 (projection) hard-
+**The cycle, found and verified two ways** (reading `08_reference_library_projection.py`'s old guard
+directly, and cross-checking output file timestamps, which showed live staleness — step 09 had been
+rerun after step 12 last consumed an older version of its output): the old step 09 (projection) hard-
 exited unless the old step 14's output already existed, checked *before* it computed anything — but
-step 14 needed the old steps 11/12's matrices, and those steps' own scripts needed step 09's
+step 12 needed the old steps 11/12's matrices, and those steps' own scripts needed step 07's
 chemical-space background to draw their figures, in the same script that built their matrix. So
 `09 → 14 → {11, 12} → 9`, a genuine cycle: no valid run order existed for a from-scratch build.
 
 **The fix has two parts:**
-1. **`08_property_matrices.py` is new** — it pulls the matrix-building (and only the matrix-building)
+1. **`06_property_matrices.py` is new** — it pulls the matrix-building (and only the matrix-building)
    out of the old steps 10/11/12 into one foundational step, the same "build once, cache, everyone
-   re-slices it" pattern step 07 already applies to the bioactivity matrix. Steps 11-13 and 14 now
+   re-slices it" pattern step 05 already applies to the bioactivity matrix. Steps 09-11 and 12 now
    read a cache here instead of rebuilding a matrix themselves, so 13 and 14 no longer need any
    figure-drawing script (10/11/12) to have run at all — only 07 and 08.
-2. **Step 10's (was 09's) hard exit on step 14's output moved from the top of the script to just
+2. **Step 08's (was 09's) hard exit on step 12's output moved from the top of the script to just
    before the one panel that needs it** (the matrix-14-matched UMAP figure) — every other output of
-   that script has no dependency on step 14 and is produced regardless; the one panel now falls back
-   to the script's own ranking with a printed note if step 14 hasn't run, rather than blocking
+   that script has no dependency on step 12 and is produced regardless; the one panel now falls back
+   to the script's own ranking with a printed note if step 12 hasn't run, rather than blocking
    everything. See that step's section below.
 
 **True run order now: 07 and 08 first (either order) → 09, 10 → 11, 12, 13 → 14 → [rerun 10 for its
 bonus panel, optional] → 15.** Nothing is circular any more.
 
-**Folded in at the same time, per explicit decision:** the former standalone `10_physchem_matrix.py`
-is gone — its matrix moved into `08_property_matrices.py` and its stats/figures moved into
-`13_curated_predictions.py`, since physchem's matrix now feeds only that one downstream analysis
+**Folded in at the same time, per explicit decision:** the former standalone `08_physchem_matrix.py`
+is gone — its matrix moved into `06_property_matrices.py` and its stats/figures moved into
+`11_curated_predictions.py`, since physchem's matrix now feeds only that one downstream analysis
 (physchem was dropped from the AUROC matrix on 2026-09-02). `scripts/xx_group_jaccard.py` and
-`scripts/xx_non_abx_matrix.py` — confirmed genuine members of this family, reading step 08/09's
+`scripts/xx_non_abx_matrix.py` — confirmed genuine members of this family, reading step 06/07's
 outputs — keep their `xx_` prefix for now (not renumbered in this pass) but had their internal path
 references updated so they still run.
 
 **Also fixed, while in this code:** a real bug in `figure_cells.json` handling —
-`plots_predictor_performance.py` (4 entry points, used by step 13) and `plots_auroc_matrix.
-save_overlap_matrix_figure` (step 14) each opened `figure_cells.json` with `"w"` rather than merging
+`plots_predictor_performance.py` (4 entry points, used by step 11) and `plots_auroc_matrix.
+save_overlap_matrix_figure` (step 12) each opened `figure_cells.json` with `"w"` rather than merging
 with what was already on disk, which can silently truncate a manifest that another figure in the
-same output directory already wrote (this is what step 13's new physchem figures would otherwise
+same output directory already wrote (this is what step 11's new physchem figures would otherwise
 have clobbered, since they now land in the same folder). Both now route through the existing
 `plotting_utils.merge_figure_cells` helper, already used correctly elsewhere (e.g.
 `save_auroc_matrix_figure`). Also fixed: `plots_abx_projection.py` redefined `_pivot`/`_grid_extent`
 instead of importing them from `plots_projection.py` (now imports); two stale docstring headers
-mislabelling `eval_predictor_performance.py` and `plots_auroc_matrix.py` as "Step 15"/"Step 16" when
-they back steps 13/14; and `plots_tox_projection.py`'s header, stale since cytotox absorbed the
-toxicity-projection step on 2026-08-06 but still saying "Step 13" (it backs step 12).
+mislabelling `eval_predictor_performance.py` and `plots_auroc_matrix.py` as "Step 12"/"Step 13" when
+they back steps 11/12; and `plots_tox_projection.py`'s header, stale since cytotox absorbed the
+toxicity-projection step on 2026-08-06 but still saying "Step 11" (it backs step 10).
 
-**Step 07's `--write-matrix-csvs` flag removed, same day, on review.** The flag (and the `VARIANTS`
+**Step 05's `--write-matrix-csvs` flag removed, same day, on review.** The flag (and the `VARIANTS`
 dict / CSV-writing loop behind it) was confirmed unused since being added — no code in the repo ever
 read one of the five exported CSVs back, and only 3 of the 5 variants had ever been consumed even
-in-memory. See step 07's section above for what was removed and why the reasoning still holds for
+in-memory. See step 05's section above for what was removed and why the reasoning still holds for
 any future request to materialise a variant.
 
 ## 08_property_matrices.py
@@ -1298,22 +1223,22 @@ from `src/eval_property_matrix.py` (physchem, cytotox) and `src/eval_abx_matrix.
 parquet cache (2026-09-01, this hardware): abx reuses its cache in 0.2 s, physchem and cytotox each
 rebuild from their (much smaller than the pathogen library's) raw prediction files in a few seconds.
 
-**Added 2026-09-01 to fix a real circular dependency.** Before this step existed, steps 10, 11 and 12
-each built their own matrix from raw predictions *and* drew a figure that needed step 9's chemical-space
-background in the same script. That made steps 11/12 (and therefore step 14, which read their matrix
-output) depend on step 9 having run — and step 9 itself depends on step 14's output for one panel
+**Added 2026-09-01 to fix a real circular dependency.** *(History note: step numbers as they were on 2026-09-01; today's map at the top of this file.)* Before this step existed, steps 08, 09 and 10
+each built their own matrix from raw predictions *and* drew a figure that needed step 7's chemical-space
+background in the same script. That made steps 09/10 (and therefore step 12, which read their matrix
+output) depend on step 7 having run — and step 7 itself depends on step 12's output for one panel
 (the matrix-14-matched UMAP). The result was a genuine cycle (`9 → 14 → {11,12} → 9`), verified two
-ways: reading `10_reference_library_projection.py`'s old guard directly, and cross-checking output
-timestamps, which showed live staleness (step 11 had been rerun after step 14 last consumed an older
+ways: reading `08_reference_library_projection.py`'s old guard directly, and cross-checking output
+timestamps, which showed live staleness (step 09 had been rerun after step 12 last consumed an older
 version of its output). Splitting matrix-building out of 10/11/12 into this one foundational step
-breaks the cycle completely: steps 13 and 14 now read straight from here and no longer need any
-figure-drawing script (10, 11, 12) to have run first. See the `10_reference_library_projection.py`
+breaks the cycle completely: steps 11 and 12 now read straight from here and no longer need any
+figure-drawing script (10, 11, 12) to have run first. See the `08_reference_library_projection.py`
 section below for the other half of the fix (the one remaining forward reference, now non-blocking).
 
 **Column naming**: `{family}__{model_id}__{column_name}` — physchem, abx, cytotox — the same
 three-part shape as the pathogen matrix (step 07, prefix = pathogen code), so all four families join
 column-wise on `key`. **Un-normalized only** in all three: no scaling or row normalization, since
-that is a decision for whoever joins the blocks downstream (step 13), not this step. Nothing is
+that is a decision for whoever joins the blocks downstream (step 16), not this step. Nothing is
 dropped or imputed; missing values are counted in each family's `*_endpoint_stats.csv`.
 
 **Physchem (`eos4djh`, 22 descriptors)**: these are *calculations, not predictions* — deterministic
@@ -1339,13 +1264,13 @@ cache.
 duplicate implementations of the same full-library summary (n_unique/min/max/mean/n_nonzero/
 pct_nonzero/n_nan), differing only in how they were called (a `sel` DataFrame vs. a bare endpoint-
 name list) and that the abx version was missing `median`/`std`. Unified onto
-`property_endpoint_stats` — the abx callers (this step and step 11) now pass
+`property_endpoint_stats` — the abx callers (this step and step 13) now pass
 `list(matrix.columns)` + `config_csv=<selection path>` instead of a `sel` frame, and
 `eval_abx_matrix.endpoint_stats` was deleted. **`08_abx_endpoint_stats.csv` and
-`11_abx_endpoint_stats.csv` gained `median` and `std` columns** as a result — additive, verified by
+`09_abx_endpoint_stats.csv` gained `median` and `std` columns** as a result — additive, verified by
 rerunning both steps and confirming every other value unchanged (same 19-endpoint cap count, same
 Fisher enrichment numbers). Also fixed while in this code: `08_property_matrices.py` and
-`12_cytotox_matrix.py` now import `default.TOX_PREFIX` (`"cytotox"`) instead of hardcoding the
+`10_cytotox_matrix.py` now import `default.TOX_PREFIX` (`"cytotox"`) instead of hardcoding the
 literal string a constant already existed for.
 
 **Cytotox (24 endpoints across 4 models: `eos42ez`, `eos7m30`, `eos3le9`, `eos3dys`)**: every column
@@ -1353,10 +1278,11 @@ here *is* a prediction, unlike physchem — the two must not be treated intercha
 own 8 physicochemical columns stay `No` in the config so `eos4djh` remains the single physchem
 source and no two blocks can disagree about molecular weight or logP. Carrying the model ID matters:
 two models score HepG2 (`cytotox__eos42ez__cytotoxicity_hepg2` vs.
-`cytotox__eos3le9__ic50_hepg2_72h_5um`) and the column name is what keeps them distinguishable.
+`cytotox__eos3le9__ic50_hepg2_72h_5um_rank`) and the column name is what keeps them distinguishable.
 
 
 ### Pipeline reorganization — 2026-09-02
+*History note: step numbers and script names below are as they were on its date; today's numbers are in the map at the top of this file.*
 
 A second renumbering, on top of the 2026-09-01 split above: **09 becomes bioactivity-only, and the
 AUROC matrix moves from slot 14 to slot 10** (previously: 09 pathogen Jaccard, 10 projection, 11 abx
@@ -1369,17 +1295,17 @@ figures, 13 cytotox figures, 14 curated predictions *and* the endpoint confounde
 **The insight, found by reading the actual code rather than assumed:** the former step 15's headline
 metric — each activity endpoint's AUROC against its own pathogen's peer endpoints, i.e. "can this
 endpoint uprank the compounds its siblings call active" — is computed by
-`eval_predictor_performance.activity_self_performance`, which reads **only the step-07 bioactivity
-matrix**. It never touches step 08's physchem/abx/cytotox data at all. It only used to live inside the
-(property-predictor) step 13 because it shared target-binarization code with that analysis, not
-because of a real data dependency. Splitting it out means step 09 now answers "do a pathogen's
+`eval_predictor_performance.activity_self_performance`, which reads **only the step-05 bioactivity
+matrix**. It never touches step 06's physchem/abx/cytotox data at all. It only used to live inside the
+(property-predictor) step 11 because it shared target-binarization code with that analysis, not
+because of a real data dependency. Splitting it out means step 07 now answers "do a pathogen's
 endpoints agree with each other" **twice, at two granularities** (per-pathogen Jaccard, unchanged from
 before; per-endpoint Jaccard *and* AUROC, absorbed from the former step 15) using **nothing but step
-07** — no property data enters step 09 at all.
+07** — no property data enters step 07 at all.
 
 **The AUROC matrix (old step 14), by contrast, is *not* bioactivity-only** — it deliberately merges in
-2 confounder columns (`cytotox_rank_sum`, `abx_rank_sum`) from step 08 by design, so it doesn't belong
-inside a bioactivity-only step either. But it only ever needed steps 07 and 08, so it can move much
+2 confounder columns (`cytotox_rank_sum`, `abx_rank_sum`) from step 06 by design, so it doesn't belong
+inside a bioactivity-only step either. But it only ever needed steps 05 and 06, so it can move much
 earlier than its old slot 14 with no new dependency. Moving it to slot 10 — right after 09, right
 before the projection step — means the projection step's one AUROC-matched UMAP panel (see that
 step's section) now has its dependency satisfied on the very first pass through the pipeline; no more
@@ -1387,49 +1313,49 @@ optional rerun.
 
 **The confounder check (also former step 15)** — which endpoints' "hits" are really tracking a
 physchem/abx/cytotox property rather than genuine pathogen-specific bioactivity — genuinely does need
-property-predictor data, so it moved to step 14 instead, run after that step's own predictor-
-performance analysis has produced `14_predictor_performance.csv`. It is **not** re-merged into step
+property-predictor data, so it moved to step 12 instead, run after that step's own predictor-
+performance analysis has produced `12_predictor_performance.csv`. It is **not** re-merged into step
 09's per-endpoint ranking table this pass ("for the moment", per the same review that decided this
-split) — it is written as its own `14_endpoint_confounders.csv` and printed alongside step 09's
+split) — it is written as its own `12_endpoint_confounders.csv` and printed alongside step 07's
 ranking for the weakest endpoints, joined at read time rather than at write time.
 
 **True run order now: 07 and 08 first (either order) → 09, 10 → 11 → 12, 13, 14.** Every step needs at
-most 07 and 08, plus, for step 11's one bonus panel, step 10 (which now always runs immediately
+most 07 and 08, plus, for step 09's one bonus panel, step 08 (which now always runs immediately
 before it). Nothing is optional or circular.
 
 **Verified at every step, by re-running and diffing against the pre-reorg output before deleting it:**
-step 09's per-pathogen Jaccard numbers unchanged; its newly-absorbed per-endpoint Jaccard/AUROC
-specificity table (`09_endpoint_quality.csv`, 255 rows) numerically identical on every shared column
-to the old `15_endpoint_quality.csv`, including the MTB known-answer check; step 09's directed pairs
-CSV (64,770 rows) and per-pathogen summary (12 rows) identical; step 10's `10_auroc_matrix_phylo.csv`
-byte-identical to the old `14_auroc_matrix_phylo.csv`; step 11's AUROC-matched UMAP panel confirmed to
-complete on the first pass (no "step 10 missing" fallback message); step 14's
-`14_predictor_performance.csv` (31,007 rows) and `14_curated_predictor_performance.csv` (840 rows)
-byte-identical to the old step 13's; step 14's new `14_endpoint_confounders.csv` numerically identical
+step 07's per-pathogen Jaccard numbers unchanged; its newly-absorbed per-endpoint Jaccard/AUROC
+specificity table (`07_endpoint_quality.csv`, 255 rows) numerically identical on every shared column
+to the old `12_endpoint_quality.csv`, including the MTB known-answer check; step 07's directed pairs
+CSV (64,770 rows) and per-pathogen summary (12 rows) identical; step 08's `08_auroc_matrix_phylo.csv`
+byte-identical to the old `12_auroc_matrix_phylo.csv`; step 09's AUROC-matched UMAP panel confirmed to
+complete on the first pass (no "step 08 missing" fallback message); step 12's
+`12_predictor_performance.csv` (31,007 rows) and `12_curated_predictor_performance.csv` (840 rows)
+byte-identical to the old step 13's; step 12's new `12_endpoint_confounders.csv` numerically identical
 on all 255 endpoints (predictor, value and deviation) to the `confounder_*` columns the old
-`15_endpoint_quality.csv` carried. `xx_group_jaccard.py` and `xx_non_abx_matrix.py` both re-run clean
-against the new paths (the latter's dependency on the AUROC matrix, `output/10_auroc_matrix/
-10_auroc_matrix_phylo.csv`, updated accordingly).
+`12_endpoint_quality.csv` carried. `xx_group_jaccard.py` and `xx_non_abx_matrix.py` both re-run clean
+against the new paths (the latter's dependency on the AUROC matrix, `output/08_auroc_matrix/
+08_auroc_matrix_phylo.csv`, updated accordingly).
 
 **A real, pre-existing bug found and fixed while renumbering:** `src/plots_property_matrix.py`'s
-physchem-UMAP figure name was hardcoded `f"13_{method}_top{top_n}_physchem"` — a stale prefix from
-before either reorg — so it silently wrote `13_umap_top1000_physchem.png` into step 14's own output
-directory instead of `14_umap_top1000_physchem.png`, undetected because nothing checked the figure
-name against its own step number. Fixed to `f"14_{method}_top{top_n}_physchem"` and re-verified.
+physchem-UMAP figure name was hardcoded `f"11_{method}_top{top_n}_physchem"` — a stale prefix from
+before either reorg — so it silently wrote `11_umap_top1000_physchem.png` into step 12's own output
+directory instead of `12_umap_top1000_physchem.png`, undetected because nothing checked the figure
+name against its own step number. Fixed to `f"12_{method}_top{top_n}_physchem"` and re-verified.
 
 ## 09_bioactivity_endpoints.py
 
 ### Part 1 — per-pathogen top-1000 Jaccard
 
 Asks whether endpoints of the SAME pathogen pick out the same compounds more than endpoints of
-DIFFERENT pathogens do. For every pair of the 260 endpoint columns, the Jaccard overlap of their
+DIFFERENT pathogens do. For every pair of the 268 endpoint columns, the Jaccard overlap of their
 top-1000 highest-scoring compounds, aggregated per pathogen into a same-vs-different box pair.
-Figure in `src/plots_matrix_analyses.py`; writes the 307x307 baseline Jaccard matrix (reused
+Figure in `src/plots_matrix_analyses.py`; writes the 315x315 baseline Jaccard matrix (reused
 downstream), a per-pathogen summary CSV, and PNG + PDF to `output/09_bioactivity_endpoints/`.
 **Key decisions, for review:**
 - **Cutoff: top 1000** of 1,355,109 compounds per column — user-directed.
 - **Scope: the 15 curated pathogens of interest** (`config/pathogens_of_interest.csv`), replacing the
-  former `min<K>`-endpoint thresholds on 2026-08-07 (user-directed). **260 of 307 columns, 15 of 58
+  former `min<K>`-endpoint thresholds on 2026-08-07 (user-directed). **268 of 315 columns, 15 of 58
   pathogens**; the other 43 pathogens / 47 columns are removed *entirely*, ceasing to be
   different-pathogen partners too, not merely losing their own box. The 58th pathogen is
   *E. faecalis*, new with `eos3f8h` on 2026-08-11 and **excluded by design** — it is absent from
@@ -1445,7 +1371,7 @@ downstream), a per-pathogen summary CSV, and PNG + PDF to `output/09_bioactivity
   Superseded values, for reference: `min5` was 249 of 300 columns / 12 of 57 pathogens, `min2` 259 /
   16, and at `min2` `bfragilis` topped the ranking at 0.5026 on a *single pair*.
 - **Pathogen codes: the two configs were aligned at source (2026-08-07).**
-  `config/08_endpoint_selection.csv` spelled two organisms `Campylobacter spp` / `Enterobacter spp`
+  `config/endpoint_selection.csv` spelled two organisms `Campylobacter spp` / `Enterobacter spp`
   while `config/pathogens_of_interest.csv` said `Campylobacter` / `Enterobacter`. The name lookup
   therefore missed and `_pathogen_code` fell through to its mechanical fallback, coding them **`cspp`**
   and **`espp`** — which both mislabelled two of the 15 in this figure and would have made a filter on
@@ -1476,10 +1402,10 @@ downstream), a per-pathogen summary CSV, and PNG + PDF to `output/09_bioactivity
   (`lmajor__eos60mw__leishmania_mlp`, 155 of its top-1000 members shift), touching **156 of 90,000
   cells**, max absolute difference 0.001032 and mean 0.000599 over those cells. Re-verified on the
   300-endpoint rebuild: still that one column and no other, and baseline == rank-percentiled differs
-  in **0 of 90,000** cells. (At 260 endpoints it was 138 of 67,600.) **On the 307-endpoint rebuild the
+  in **0 of 90,000** cells. (At 260 endpoints it was 138 of 67,600.) **On the 315-endpoint rebuild the
   two check verdicts are unchanged** (z-scored `False`, rank-percentiled `True`, now over
-  307x307 = 94,249 cells), but the script prints only those verdicts, so the per-cell counts above
-  were **not** re-quantified at 307 and still describe the 300 build. Note the difference floor is
+  315x315 = 99,225 cells), but the script prints only those verdicts, so the per-cell counts above
+  were **not** re-quantified at 315 and still describe the 300 build. Note the difference floor is
   ~1/2000 = 5e-4, the granularity of a Jaccard over two ~1000-element sets, so any comparison
   reporting differences below that is reading float noise — e.g. from a CSV round-trip rather than
   the in-memory arrays the assertion uses.
@@ -1487,9 +1413,9 @@ downstream), a per-pathogen summary CSV, and PNG + PDF to `output/09_bioactivity
   pathogen level: **3 of the 15** (`enterobacter`, `spneumoniae`, `efaecium`) have
   `n_same_pairs_excl_same_model == 0` — every same-pathogen pair they have comes from one model's multiple
   output columns, so their box is that model agreeing with itself and says nothing about cross-model
-  specificity. `enterobacter` tops the baseline ranking (0.1105) on exactly that basis, so **the top row
+  specificity. `enterobacter` tops the baseline ranking (0.4010) on exactly that basis, so **the top row
   of the figure is an artifact, not a finding** — the first row with genuine cross-model signal is
-  `ecoli` at 0.0471 with 167 cross-model pairs. The summary CSV carries
+  `ecoli` at 0.0584 with 214 cross-model pairs. The summary CSV carries
   `same_median_excl_same_model` alongside `same_median`; read them together.
 - **Linear x-axis** (user-directed). Values bunch near zero so the different-pathogen boxes render as thin
   slivers, but exact-zero pairs are shown rather than silently dropped by a log axis. Nothing is filtered.
@@ -1505,12 +1431,12 @@ the fungi and the rest? That is the level at which cross-organism transfer would
 re-aggregation of Part 1's own in-memory Jaccard matrix and summary — nothing is recomputed, nothing
 is re-read from disk, and it runs in seconds.
 
-**Scope: the 15 pathogens of interest** (user-directed, matching Part 1), **260 endpoints in 6
+**Scope: the 15 pathogens of interest** (user-directed, matching Part 1), **268 endpoints in 6
 classes**.
 
 **Four of the six classes are a single organism, and that has to reach every caption.** Mycobacteria
 is *M. tuberculosis* alone, Helminths *S. mansoni* alone, Fungi *C. albicans* alone (21 of 21
-endpoints), Protozoa *P. falciparum* alone (64 of 64). For those four, "same class" and "same
+endpoints), Protozoa *P. falciparum* alone (63 of 63). For those four, "same class" and "same
 pathogen" are the same set of pairs, so their `same_median` is a verbatim copy of Part 1's and their
 same-class-different-pathogen box is empty. **Only Gram-negative (8 organisms) and Gram-positive (3)
 carry information the per-pathogen figure does not already show.** Rather than caveat this in prose,
@@ -1523,9 +1449,9 @@ different pathogen. `same_excl_same_model` is carried too, for continuity with P
 matters *more* here: a class pools several models, so its internal agreement can be one model
 agreeing with itself across two organisms.
 
-**Result:** Gram-negative same-class median 0.0116, falling to **0.0106** once within-pathogen
-pairs are removed, against a different-class median of 0.0000 — its endpoints genuinely agree across
-species. Gram-positive is weaker (0.0020 -> 0.0015 vs 0.0005).
+**Result:** Gram-negative same-class median 0.0272, falling to **0.0256** once within-pathogen
+pairs are removed (3,486 -> 2,796 pairs), against a different-class median of 0.0005. Gram-positive:
+0.0050 -> 0.0040 (820 -> 495 pairs) vs 0.0010.
 
 **No threshold** — sorted by specificity, never filtered, as in Part 1. The figure is plain
 matplotlib, matching `pathogen_jaccard_figure`, so the two read as one diagnostic family; a class with
@@ -1549,36 +1475,36 @@ statistics **by endpoint** instead.
 
 **AUROC self-performance is computed fresh here, bioactivity-only.** Each activity endpoint's
 **raw, un-binarized** score is used as a predictor against every OTHER endpoint's top-1000
-binarized version as the target — 307 x 307 AUROCs, via
+binarized version as the target — 315 x 315 AUROCs, via
 `eval_predictor_performance.run_activity_self_performance`, which reads **nothing but the step-07
 matrix**. This is the key architectural fact behind the 2026-09-02 reorg (see the "Pipeline
 reorganization" note above): the self-performance engine never touches step 08's physchem/abx/cytotox
 data, so it belongs here, in a bioactivity-only step, rather than beside the property-predictor
-analysis in step 14. Writes `09_activity_self_performance.csv` (all 307 targets) and
+analysis in step 11. Writes `09_activity_self_performance.csv` (all 315 targets) and
 `09_pathogen_subset_self_performance.csv` (the 15 pathogens of interest, consensus models collapsed
-to one column per model — 260 endpoints -> 70, 12 consensus / 58 single). Self-pairs (an endpoint
-against its own binarization) are 1.0 by construction — verified min 0.999952, max 1.000000 over all
-307 — kept in the CSVs as a correctness check, excluded from both figures below.
+to one column per model — 268 endpoints -> 78, 12 consensus / 66 single). Self-pairs (an endpoint
+against its own binarization) are 1.0 by construction — verified min 0.999002, max 1.000000 over all
+315 — kept in the CSVs as a correctness check, excluded from both figures below.
 
-**Two more figures, moved here from the former property-predictor step (old step 13) since their
-data is bioactivity-only. Both now read the SAME 15-pathogen, consensus-collapsed subset (70
-endpoints, 4,900 pairs, 4,830 after removing self-pairs) — 2026-09-02, user-directed, narrowed from
+**Two more figures, moved here from the former property-predictor script since their
+data is bioactivity-only. Both now read the SAME 15-pathogen, consensus-collapsed subset (78
+endpoints, 6,084 pairs, 6,006 after removing self-pairs) — 2026-09-02, user-directed, narrowed from
 the original all-56-organism version so "cross-pathogen" means one of the other 14 priority
-pathogens, not any of the other 41 organisms in the full selection, and so a pathogen's box can never
+pathogens, not any of the other 43 organisms in the full selection, and so a pathogen's box can never
 be dominated by one model's dozens of correlated sub-assays (the same reason the consensus collapse
 exists at all — see `pathogen_subset_endpoints`):**
 - **`09_performance_activity_by_organism`** — one box per pathogen (15) over its endpoints' AUROCs
   against every OTHER endpoint's binarized version, points coloured by whether the target belongs to
-  the same pathogen (460 same-pathogen vs 4,370 cross-pathogen pairs). Points are subsampled at 400
+  the same pathogen (612 same-pathogen vs 5,394 cross-pathogen pairs). Points are subsampled at 400
   per colour per box (seeded with `RANDOM_SEED`); the box itself uses all values.
-- **`09_performance_pathogen_subset`** — the same 70-endpoint pool, one box per **endpoint** rather
+- **`09_performance_pathogen_subset`** — the same 78-endpoint pool, one box per **endpoint** rather
   than per pathogen, ordered by pathogen then by median within it, labelled `{pathogen} - {endpoint}`
   — the finer-grained view that lets a pathogen's consensus score and its individual assay endpoints
   sit side by side rather than being pooled into one box.
 
 **Minimum endpoints: >5** (`MIN_ENDPOINTS = 6`). A pathogen with 5 or fewer endpoints cannot support
 a per-endpoint peer distribution — with 3 endpoints each one is judged on 2 peers. Keeps **12 of the
-15** pathogens of interest / **255 endpoints**; drops *N. gonorrhoeae* (3), *Campylobacter* (1) and
+15** pathogens of interest / **263 endpoints**; drops *N. gonorrhoeae* (3), *Campylobacter* (1) and
 *H. pylori* (1). Per the contract of `pathogens_of_interest_nodes` and `multi_column_pathogen_nodes`,
 this removes those three **entirely**, so they stop being cross-pathogen partners too: the
 `diff_median` here is against the other **11** pathogens. That is narrower than Part 1's other-14,
@@ -1592,7 +1518,7 @@ collapsed. This differs deliberately from `pathogen_subset_endpoints` above, whi
 model to its consensus column for the two performance figures: that reduction is what this analysis
 exists to look inside. The behaviour is as expected — **11 of the 12 consensus columns are the
 single strongest endpoint of their pathogen** — which is also the check that the ranking is oriented
-correctly. The exception is reported: `eos8v1a` (*S. mansoni*) ranks 4th weakest of 11.
+correctly. The exception is reported: `eos8v1a` (*S. mansoni*) ranks 3rd weakest of 11.
 
 **Same-model peers are INCLUDED** in every headline statistic, matching Part 1's "each column
 against all the others". Where one model supplies most of a pathogen's endpoints this measures a
@@ -1607,79 +1533,63 @@ same-model-excluded view can be recovered without recomputing either matrix.
 are genuinely off is a scientific judgement. The one count reported, `n_below_chance_peers`, is a
 definition — AUROC < 0.5 means the peer's actives were ranked below its inactives — not a chosen
 cutoff. `TAIL_N = 40` in `plots_endpoint_quality` is a **display** limit on the diagnostic figure
-only: the axis label states "weakest 40 of 255" and the full ranking is in the CSV.
+only: the axis label states "weakest 40 of 263" and the full ranking is in the CSV.
 
 **Median, not mean**, throughout, following Part 1's `same_median` / `diff_median` convention. The
-two differ enough to matter: MTB's `chembl_single_point_7` is 0.4605 as a mean and 0.4663 as a
-median, and `eos43d6:consensus_score` is 0.7951 vs 0.8471. Both below-chance MTB values are asserted
-in the script so the wrong statistic cannot be reported silently.
+two differ enough to matter: MTB's `chembl_single_point_7` is 0.4755 as a mean and 0.4876 as a
+median, and `eos43d6:consensus_score` is 0.8334 vs 0.8561. These values are not asserted in the
+script; the known-answer check below guards the MTB medians as a whole.
 
 **Checks, all of which would otherwise fail silently rather than raise:**
-- **Endpoint counts** are asserted against `config/08_endpoint_selection.csv` joined to
+- **Endpoint counts** are asserted against `config/endpoint_selection.csv` joined to
   `config/pathogens_of_interest.csv`, not against a hardcoded list.
-- **Known answer:** every one of MTB's 40 endpoints must match a direct `groupby` on this step's own
+- **Known answer:** every one of MTB's 48 endpoints must match a direct `groupby` on this step's own
   `09_activity_self_performance.csv` using *its own* organism columns — an independent path from the
   config-organism → code → named column → endpoint-key mapping this step builds. Currently exact
   (max deviation 0.0).
 - **Cross-metric:** Jaccard and AUROC specificity must be positively rank-correlated, since they
-  measure the same thing by different means. Spearman ρ = **0.482** (p = 3.0e-16). A near-zero value
+  measure the same thing by different means. Spearman ρ = **0.523** (p = 6.7e-20). A near-zero value
   would mean the join between the two naming conventions
   (`{pathogen}__{model}__{column}` for Part 1's Jaccard matrix, `{model}:{column}` for the
   self-performance frame) is wrong and every endpoint has someone else's Jaccard.
 
 **What it currently shows:**
 
-**8 of 255 endpoints rank their own pathogen's actives below chance.** MTB's two known columns are
-there, but so are six others, and the weakest is not MTB's: `eos21dr:chembl_dose_response_6`
-(*A. baumannii*) at 0.345. The others are `eos6wb7:chembl_single_point_4` (0.443),
-`eos8jx6:chembl_dose_response_4` / `_3` / `chembl_single_point_4` (*C. albicans*, 0.481 / 0.489 /
-0.496) and `eos81zy:chembl_single_point_0` (0.498). Every one is a `chembl_*` sub-assay column, none
-is a consensus column, and all eight sit in blocks dominated by same-model peers.
+**6 of 263 endpoints rank their own pathogen's actives below chance** (median AUROC < 0.5). The
+weakest is `eos21dr:chembl_dose_response_6` (*A. baumannii*) at 0.372. Three are MTB's
+(`eos43d6:chembl_single_point_6` 0.466, `chembl_dose_response_09` 0.477, `chembl_single_point_7`
+0.488); the others are `eos8lcw:chembl_dose_response_5` (*S. aureus*, 0.477) and
+`eos8jx6:chembl_dose_response_3` (*C. albicans*, 0.492). Every one is a `chembl_*` sub-assay column,
+none is a consensus column, and all six sit in blocks dominated by same-model peers (9 of 13 to 34 of
+47 peers from the same model).
 
-At pathogen level the ranking is *C. albicans* (0.615) < *S. aureus* (0.624) < **MTB (0.653)** <
-*P. aeruginosa* < ... < *S. mansoni* (0.922). So MTB is weak but **not uniquely so** — the finding
-that motivated this analysis generalises to at least two other pathogens, and MTB's position looks
-worse on Jaccard (where it is last) than on AUROC (where it is third from last). The two metrics
-disagree because Jaccard is a hard top-1000 set overlap and AUROC uses the whole ranking; MTB's
-40 endpoints rank compounds consistently enough to beat chance while almost never agreeing on which
-exact 1000 are the best.
+At pathogen level the ranking is *C. albicans* (0.620) < *S. aureus* (0.638) < **MTB (0.675)** <
+*K. pneumoniae* (0.750) < ... < *S. mansoni* (0.956) < *Enterobacter* (0.964). MTB is third from
+last on AUROC and last on Jaccard specificity. The two metrics can disagree because Jaccard is a hard
+top-1000 set overlap and AUROC uses the whole ranking.
 
-**47 endpoints have a negative AUROC specificity** and 37 a non-positive Jaccard specificity — they
+**51 endpoints have a negative AUROC specificity** and 22 a non-positive Jaccard specificity — they
 agree with other pathogens' endpoints at least as much as with their own. That is reported, not
-filtered, and is the second axis of the specificity scatter panel.
+filtered; in the specificity panel the negative-AUROC ones sit above the diagonal.
 
-**Outputs:** `09_endpoint_quality.csv` (255 rows, weakest first — the confounder columns the former
-step 15 carried here are gone; step 14 now writes its own confounder table, see that step's section),
-`09_endpoint_pairs.csv` (64,770 directed rows carrying both metrics and the `same_model` flag),
+**Outputs:** `09_endpoint_quality.csv` (263 rows, weakest first — the confounder columns the former
+step 12 carried here are gone; step 11 now writes its own confounder table, see that step's section),
+`09_endpoint_pairs.csv` (68,906 directed rows carrying both metrics and the `same_model` flag),
 `09_pathogen_endpoint_summary.csv` (12 rows), and five figures in `png/` + `pdf/`
 (`09_endpoint_upranking`, `09_endpoint_specificity`, `09_performance_activity_by_organism`,
 `09_performance_pathogen_subset` — all four `BasePlot`s with a `figure_cells.json` footprint — plus
 `09_endpoint_ranked_tail`, a plain-matplotlib **diagnostic** sized in inches by its row count, since
 it carries one label per endpoint and cannot stay legible at page width).
 
-**Two alternative-metric siblings of `09_endpoint_specificity` (2026-09-03, user-directed), drawn for
-a readability comparison, not as a replacement:**
-- **`09_endpoint_specificity_overlap`** — same same-pathogen-vs-different-pathogen scatter, axes swapped
-  from AUROC to the median **raw top-1000 shared-actives COUNT** (not Jaccard): how many of the two
-  endpoints' top-1000 highest-scoring compounds are literally the same compound, via
-  `eval_correlations.topn_overlap_matrix` (the same function step 15 already uses for a single
-  pathogen), computed once over the full 307x307 set and cached as
-  `09_overlap_top1000_baseline_matrix.csv`. Cross-checked against the existing baseline Jaccard cache
-  by converting back (`jaccard = inter / (2*1000 - inter)`, exact here since every endpoint has far
-  more than 1000 scored compounds) — asserted at runtime, not assumed.
-- **`09_endpoint_specificity_bedroc`** — same scatter, axes swapped to median **BEDROC(alpha=20)**
-  (`src/metrics.py`, the same early-recognition metric and alpha already used for step 05's EU
-  OpenScreen validation), computed from the SAME tie-averaged ranks the AUROC self-performance grid
-  already builds (`eval_predictor_performance.bedroc_from_ranks`, one extra column —
-  `value_bedroc` — on `09_activity_self_performance.csv`, no second parquet pass). Spot-checked
-  against the reference `metrics.bedroc` implementation on a random sample of pairs each run.
-
-**Neither new panel carries a chance-level reference line — only the identity diagonal (user-directed).**
-AUROC's 0.5 has no clean analogue here: the expected overlap of two UNRELATED top-1000 sets over the
-~1.35M-compound library is a small, near-zero count, and BEDROC's random-ranking expectation depends
-on both alpha and prevalence and was not derived. `overlap_specificity` and `bedroc_out_specificity`
-follow the same `same_median - diff_median` sign convention as `jac_specificity`/`auroc_out_specificity`
-throughout.
+**`09_endpoint_specificity` is the only specificity panel (2026-12-06, user-directed).** It plots
+each endpoint's median AUROC against its own pathogen's endpoints (x) and against other pathogens'
+endpoints (y). Individual endpoints are very small dots in the class colour, consensus columns are
+larger dots with a dark edge, and the key uses short class names (Gram−, Gram+, Mycobacteria, Fungi,
+Protozoa, Helminths). Only the identity diagonal is drawn, with no chance lines at 0.5. The plot frame is fixed at 33.35 × 33.35 mm (2026-12-06). `09_auroc_top1000_pair_distribution` has a fixed 76.6 × 8.65 mm frame and no legend; its key is the separate `09_auroc_top1000_pair_distribution_key`.
+The alternative panels (`_overlap`, `_bedroc` from 2026-09-03; `_mean`, `_mean_perc` from
+2026-12-02) and their plotting code were removed. Their columns (`overlap_*`, `bedroc_*`,
+`auroc_out_*_mean`, `auroc_out_*_mean_top25`) are still computed and written to
+`09_endpoint_quality.csv` and `09_endpoint_pairs.csv`.
 
 ## 10_auroc_matrix.py
 Collapses each organism's activity endpoints into **one score per organism**, then draws the AUROC
@@ -1690,21 +1600,21 @@ Assembly and computation in `src/eval_auroc_matrix.py`, figure in `src/plots_aur
 to `output/10_auroc_matrix/`. Replaces an earlier per-endpoint 61 x 73 version, which was too dense
 to read: a pathogen contributed up to 13 correlated endpoints, so its band said more about how many
 assays it has than about the pathogen.
-**Depends on nothing but steps 07 and 08** (2026-09-01 — see the "Pipeline reorganization" note
+**Depends on nothing but steps 07 and 06** (2026-09-01 — see the "Pipeline reorganization" note
 after step 07): the abx and cytotox columns are read straight from `08_abx_matrix_named.csv` /
-`08_cytotox_matrix_named.csv`, not from steps 12/13's own output, which now only draw figures. This
-is what breaks a real circular dependency the pipeline used to have (step 11 needs this step's
-output for one panel; before this change, this step needed steps 12/13, which needed step 11's
-background — a cycle).
+`08_cytotox_matrix_named.csv`, not from steps 14/11's own output, which now only draw figures. This
+is what breaks a real circular dependency the pipeline used to have (step 13 needs this step's
+output for one panel; before this change, this step needed the abx and cytotox figure steps, which
+needed step 13's background — a cycle).
 **The merge:** an organism's endpoint columns are scaled to **percentile rank** within the full library
 (`ORGANISM_MERGE_METHOD = "rank_pct"`) and then **averaged** (`ORGANISM_MERGE_AGG = "mean"`). Scaling
 *before* aggregating is the point — raw scores from different models sit on unrelated ranges, and
 averaging them directly would weight whichever endpoint has the widest one. Endpoints are the
-consensus-collapsed 15-pathogen set (61 endpoints; 1-13 per organism).
+consensus-collapsed 15-pathogen set (78 endpoints; 1-14 per organism).
 **Two properties of the merge, recorded rather than corrected** — both follow directly from merging the
 endpoints as selected: (1) **five organisms have exactly one endpoint** (Campylobacter, Enterobacter,
 *E. faecium*, *H. pylori*, *S. pneumoniae*), so nothing is merged and their score IS that endpoint's
-percentile rank — their row is not the same kind of quantity as *E. coli*'s 12-endpoint mean; (2) a ChEMBL
+percentile rank — their row is not the same kind of quantity as *E. coli*'s 13-endpoint mean; (2) a ChEMBL
 `consensus_score` is itself an aggregate over sub-models, so averaging it with individual assay endpoints
 gives it equal weight to a single assay.
 **Source:** step 07's **parquet cache**, re-scaled here — not `07_score_matrix_named_rankpct.csv`, which
@@ -1713,14 +1623,15 @@ Step 07's own mean-rank section rebuilds from the parquet for the same reason.
 **Colour: discrete 0.1-wide bins from 0.2 to 1.0, on a DIVERGING scale pinned to chance**
 (`DivergingColormap("crimson_cobalt")`, reversed to cool-low / warm-high). Cool = below 0.5, near-white
 at 0.5, warm = above. A diverging map is the right family here **because 0.5 is a real neutral with data
-on both sides**: 44 of the 405 cells (10.9%) fall below chance, down to 0.262, meaning those predictors
+on both sides**: 15 of the 255 cells (5.9%) fall below chance, down to 0.405, meaning those predictors
 rank actives *below* inactives — signal with a direction, not absence of signal. It would be the wrong
 choice for a quantity with no natural centre, where the pale middle would land on an arbitrary value.
-**The arms are unequal** (0.24 below chance, 0.50 above), so bin midpoints are mapped through a
+**The arms are unequal** (0.2-0.5 below chance, 0.5-1.0 above), so bin midpoints are mapped through a
 two-slope normalisation that pins 0.5 to the colormap's centre. Sampling linearly across the whole range
 instead would put the white point at 0.6 and quietly assert that 0.6 is chance.
-**Nothing is clipped** — the 0.2 floor sits below the matrix minimum of 0.262. This reverses an earlier
-clip-at-0.5 setting, which flattened all 44 below-chance cells into one grey bin.
+**Nothing is clipped** — the 0.2 floor sits below the matrix minimum of 0.405 (0.395 in the non-abx
+matrix). This reverses an earlier clip-at-0.5 setting, which flattened all below-chance cells (44 at
+the time) into one grey bin.
 *Colour history, since the choice was iterated:* `SpectralColormap("npg")` was tried first and rejected —
 its hues carry no rank, so magenta (1.0) vs blue (0.8) vs red (0.6) gave a reader no way to tell high
 from low, and red read as "hot" while sitting near the bottom. A monotonic `ContinuousColormap("plum")`
@@ -1732,7 +1643,7 @@ on the left. No swatch legend (user-directed) — the block track labels itself 
 are named on both axes, but note the narrow class bands (Fungi, Protozoa, Helminths, Mycobacteria) are
 unkeyed colour only. Track axes **share x/y with the grid**, which is what guarantees cell alignment.
 ### Second view: shared actives (`10_overlap_matrix_top{N}`)
-The same 15 x 27 axes and annotation tracks, a different quantity: **how many of the row organism's
+The same 15 x 17 axes and annotation tracks, a different quantity: **how many of the row organism's
 top-N actives fall in the column's own top N**. AUROC asks "does this predictor RANK the
 row's actives highly across the whole library"; this asks how many of the very same molecules it puts
 at the top. A predictor can do the first well without doing the second.
@@ -1773,17 +1684,17 @@ compounds count as positives; `ACTIVITY_BINARIZE_TOP_N` remains its single value
 takes a list and computes every cutoff from the column already in memory). Reading them per cutoff
 would have tripled the step's I/O over several GB for no new data.
 
-**Renamed outputs:** the single-cutoff `10_overlap_matrix.csv` / `.png` / `.pdf` were deleted on
+**Renamed outputs:** the single-cutoff `08_overlap_matrix.csv` / `.png` / `.pdf` were deleted on
 2026-08-10 after confirmation. They are fully reproduced by the `_top1000` files — the CSV and PNG
 were byte-identical, the PDF differed only in its embedded creation timestamp. Anything referring to
 the old names needs updating to `10_overlap_matrix_top1000`.
 **A raw count, not Jaccard.** Both sets have exactly 1000 members, so `J = i / (2000 - i)` is a
 monotone re-expression of the same number and orders the matrix identically — the count is the one a
-reader can act on ("724 of the 1000 shared"). **The measure is symmetric**, so the bioactivity block is
+reader can act on ("749 of the 1000 shared"). **The measure is symmetric**, so the bioactivity block is
 a symmetric matrix, unlike AUROC's.
 **Bins are NON-UNIFORM** (`OVERLAP_MATRIX_BINS` = 0, 1, 10, 25, 50, 100, 200, 400, 750 at top-1000,
 rescaled per cutoff as above), tuned to a heavily skewed distribution: at top-1000 the off-diagonal
-counts run 0-724 with a **median of 3**, and two random 1000-compound sets out of 1,355,109 would
+counts run 0-749 with a **median of 7**, and two random 1000-compound sets out of 1,355,109 would
 share ~0.7 by chance. Uniform bins would put most of the matrix in one class. No bin holds more than a
 third. The colourbar uses **uniform** spacing so the narrow low bins stay readable.
 **Colour was SEQUENTIAL cobalt** (a single hue), matching the overlap heatmaps in step 09 and the EU
@@ -1810,9 +1721,10 @@ caption should say so if the two are shown together.
 
 **Sampled from 0.0, not the small legibility-margin offset other sequential scales in this repo use**
 (`plotting_colors.count_shades`'s `headroom`): the 0-shared-actives bin is meant to read as true,
-blank white, since 0 is a common, meaningful value here, not an edge case to keep visible — 76.2% of
-bioactivity off-diagonal cells are exactly 0 at top-100, 26.7% at top-1000, 0% at top-10000 (so the
-white bin is invisible in that panel by construction, not a bug). All three cutoffs share this
+blank white, since 0 is a common, meaningful value here, not an edge case to keep visible — 23.8% of
+bioactivity off-diagonal cells (50 of 210) are exactly 0 at top-1000 (76.2% at top-100 and 0% at
+top-10000 when those cutoffs were last drawn, so the white bin was invisible in that panel by
+construction, not a bug). All three cutoffs share this
 colormap function, so the change applies to all three, not only top-1000.
 
 **Linear colour scale for step 10 only — 2026-09-02 (user-directed).** The discrete, non-uniform bins
@@ -1831,9 +1743,10 @@ cutoffs at the discrete default (`continuous_color=False`), on the reasoning tha
 were the deliberate fix for this same skew and not what was raised here. Folding it in to draw the
 exact same plots as this section overrode that: both now share the class
 (`plots_auroc_matrix.OverlapMatrixPlot`) *and* the scale.
-**Consequence, expected rather than a bug:** with a median of 2-3 shared actives (of 1000) and a real
-max of 724, a strictly linear 0-1000 scale renders almost every off-diagonal cell pale — only the
-tightly-correlated Enterobacterales block (400-724) reads as strongly coloured. That IS what "normal"
+**Consequence, expected rather than a bug:** with a median of 7 shared actives (of 1000) and a real
+max of 749, a strictly linear 0-1000 scale renders almost every off-diagonal cell pale — only the
+high-overlap cells, mostly among the Gram-negatives and *S. aureus* (up to 749), read as strongly
+coloured. That IS what "normal"
 (linear) looks like on data this skewed; the discrete bins existed specifically to counteract it.
 **Cell-annotation text colour** (white vs ink) is picked from the colormap's own relative luminance
 crossing 0.5 (`plots_auroc_matrix._dark_threshold`, ≈682 of 1000 for this palette+cutoff) rather than
@@ -1858,8 +1771,8 @@ exactly where those labels would otherwise sit.
 guaranteed maximum.
 **The diagonal is blanked in both grids**, drawn as a **dashed cell**, which distinguishes "deliberately
 not shown" from "no value". For the overlap matrix this also frees the scale: the largest real overlap
-is 724, and keeping the diagonal at 1000 would spend colour range on a cell that cannot be anything
-else. Follows the convention in step 09 and `ActiveOverlapHeatmapPlot`. **The true values, diagonals
+is 749, and keeping the diagonal at 1000 would spend colour range on a cell that cannot be anything
+else. Follows the convention in step 09. **The true values, diagonals
 included, are still in both CSVs** — blanking is a display choice, and the build-time diagonal assert
 still runs on the unmodified matrix.
 
@@ -1869,7 +1782,7 @@ axis), the diagonal must be 1.0 across all 15 (an organism against its own binar
 transpose test), and no cell may be missing. The script exits rather than drawing if any fails.
 **Nothing is excluded any more.** This previously dropped 3 `eos9ivc` *M. tuberculosis* endpoints that
 were absent from a step-07 cache built before their prediction file was staged; the rebuilt parquet
-carries all three, and step 10 now reports 405 cells with none missing. The guard that caused it is
+carries all three, and step 10 now reports 255 cells with none missing. The guard that caused it is
 still live and still worth knowing about: step 10 intersects the selection with the columns actually in
 the cache (`available=cached`) and **silently proceeds with fewer endpoints** rather than failing, so a
 stale cache shows up only as a lower endpoint count in the log.
@@ -1879,10 +1792,11 @@ stale cache shows up only as a lower endpoint count in the log.
 **Current state (2026-09-02): `hclust` is GONE too — `phylo` is the only order the script produces.**
 The `hclust`/`phylo` comparison below (kept from the 2026-09-01 simplification) did its own job in
 turn: `phylo` is what was kept. What the script draws now: **2 figures total** —
-`10_auroc_matrix_phylo` and `10_overlap_matrix_top1000_phylo` — plus the `10_phylo_dendrogram`
-diagnostic (`10_hclust_dendrogram` was dropped alongside `hclust`). `10_row_order_comparison.csv`
-still carries both a `baseline_position` and an `hclust_position` column for reference (cheap, no
-heatmap drawn from either), so both retired orders remain inspectable. See "Merged predictors, dropped
+`10_auroc_matrix_phylo` and `10_overlap_matrix_top1000_phylo`. The `10_phylo_dendrogram`
+diagnostic was removed 2026-12-06 (user-directed); `08_hclust_dendrogram` was dropped earlier,
+alongside `hclust`. `10_row_order_comparison.csv`
+carries a `baseline_position` and a `phylo_position` column per organism (no heatmap is drawn from
+the baseline order); the `hclust_position` column is no longer written. See "Merged predictors, dropped
 physchem — 2026-09-02" below for the column-count change (27 → 17) that ran alongside this. The rest
 of this subsection is the **history of how the `phylo`-only choice was reached** — it describes the
 fuller comparisons that ran on 2026-08-31 and 2026-09-01 and are not what the script produces today.
@@ -1931,7 +1845,7 @@ drawn so they could be read side by side, using the SAME `hclust`/`phylo` organi
 AUROC matrix and every overlap cutoff, so a given organism sat in the same row across all four matrix
 families.
 
-- **`10_auroc_matrix_hclust.*`** — hierarchical clustering (`scipy.cluster.hierarchy`, no new
+- **`08_auroc_matrix_hclust.*`** — hierarchical clustering (`scipy.cluster.hierarchy`, no new
   dependency) on each organism's full 27-column row profile, correlation distance (1 − Pearson r,
   `ORGANISM_HCLUST_METRIC`) with average linkage (`ORGANISM_HCLUST_LINKAGE`), leaf order tidied by
   `optimal_leaf_ordering`. Clusters by profile SHAPE — which predictors rank an organism high vs
@@ -1968,14 +1882,15 @@ families.
   the AUROC matrix, the diagonal/symmetry asserts for each overlap cutoff), and all of them route
   through the now-shared `plotting_utils.merge_figure_cells` so `figure_cells.json` accumulates all
   12 entries instead of the last writer truncating the manifest — the same bug class already fixed
-  for step 12's abx grid, now caught here before it could bite (`save_auroc_matrix_figure` previously
+  for step 10's abx grid, now caught here before it could bite (`save_auroc_matrix_figure` previously
   wrote the manifest with `"w"` on every call).
-- **`10_hclust_dendrogram.*` and `10_phylo_dendrogram.*`** (2026-08-31) — diagnostics, not
+- **`08_hclust_dendrogram.*` and `10_phylo_dendrogram.*`** (2026-08-31; both since removed, the
+  phylo one and `save_dendrogram_figure` on 2026-12-06, user-directed) — diagnostics, not
   `BasePlot`s on the 3 cm cell grid (same departure as step 09's `pathogen_jaccard_figure`), one
   horizontal dendrogram per class with 2+ organisms (only Gram-negative and Gram-positive draw
   anything), sized in inches by leaf count, drawn by the shared `plots_auroc_matrix.
   save_dendrogram_figure`. Neither is entered into `figure_cells.json`.
-  - **`10_hclust_dendrogram`**: x-axis = 1 − Pearson correlation distance. Reads the exact same `Z`
+  - **`08_hclust_dendrogram`**: x-axis = 1 − Pearson correlation distance. Reads the exact same `Z`
     linkage that ordered the `hclust` heatmap rows (`eval_auroc_matrix.hierarchical_class_linkages`,
     factored out of `hierarchical_organism_order`), so the tree shown IS the tree the heatmap was
     permuted by.
@@ -1992,7 +1907,8 @@ families.
     dendrogram are now guaranteed to agree — verified: the row order is byte-identical to the
     already-documented one above (Gram-negative: Campylobacter, H. pylori, N. gonorrhoeae,
     Enterobacter, E. coli, K. pneumoniae, A. baumannii, P. aeruginosa; Gram-positive: S. aureus,
-    E. faecium, S. pneumoniae).
+    E. faecium, S. pneumoniae). *The current run (2026-12-06) orders Gram-positive as S. aureus,
+    S. pneumoniae, E. faecium; Gram-negative is unchanged.*
   - **A real bug caught by cross-checking the two**: `scipy.cluster.hierarchy.dendrogram` with
     `orientation="left"` draws leaf 0 at the BOTTOM and leaf n−1 at the TOP — the opposite of the
     corresponding heatmap's top-to-bottom row order. Both figures now call `ax.invert_yaxis()` so a
@@ -2049,14 +1965,15 @@ AUROC, NaN excluded from ever entering a top-N set) — no special-casing was ne
   (top)/`col_model`/`model_ids`/`model_colors` variables were deleted, not just left unused. Only the
   row-side (left) organism-class band remains.
 - **Cells are now literally square**, not stretched rectangles: `heatmap()` gained an `aspect`
-  parameter (default `"auto"`, unchanged for every other caller — `plots_eos3dys.py` and
-  `plots_euopenscreen.py` also share this function) and the two matrix classes pass `aspect="equal"`.
+  parameter (default `"auto"`, unchanged for every other caller — `plots_euopenscreen.py`
+  also shares this function) and the two matrix classes pass `aspect="equal"`.
   Panel footprint narrowed from the 27-column-era `cells=(3, 6)` (180 x 90 mm landscape) to
   `cells=(3, 3.6)` (108 x 90 mm), sized for the new 17-column width; `aspect="equal"` makes the cells
   exactly square regardless of any residual mismatch between this footprint and the actual data
   aspect, rather than depending on getting the mm math exactly right.
 
 ### Physchem overlap redefined as "top extreme" — 2026-08-31 — **SUPERSEDED 2026-09-02**
+*History note: step numbers and script names below are as they were on its date; today's numbers are in the map at the top of this file.*
 
 **Physchem was dropped from the matrix entirely on 2026-09-02** (see the section above) — this whole
 mechanism (`_top_extreme_indices`, `OVERLAP_EXTREME_FAMILIES`, the `Δ`-prefixed column labels) no
@@ -2072,7 +1989,7 @@ property blocks). User-directed: MW/logP/TPSA can associate with pathogen activi
 far from typical in EITHER direction — an unusually small OR large molecule — not only by being
 heavy, lipophilic or polar, so "the top 1000 MW compounds" was a one-sided question where a two-sided
 one is more informative. **This changes only the overlap matrices' physchem columns**
-(`10_overlap_matrix_top{100,1000,10000}*.csv`); the AUROC matrix's physchem columns are unaffected —
+(`08_overlap_matrix_top{100,1000,10000}*.csv`); the AUROC matrix's physchem columns are unaffected —
 they were never a top-N selection to begin with, only a continuous Mann-Whitney rank against each
 organism's own top-N actives.
 
@@ -2084,7 +2001,7 @@ surfaces it. The two views are not measuring the same thing for physchem any mor
 stated wherever both are read together. No AUROC-side change has been made; flagged for a decision if
 a folded/extreme AUROC is wanted too.
 
-**Verified against the current library** (`10_physchem_matrix_named.csv`, medians:
+**Verified against the current library** (`08_physchem_matrix_named.csv`, medians:
 mw 374.09, clogp 3.32, tpsa 74.68): the switch is a near no-op for two of the three columns and a
 complete flip for the third.
 - **`clogp`: 0 of 1000 compounds in common** with the old top-1000-highest set — every one of the
@@ -2101,10 +2018,11 @@ complete flip for the third.
 
 ### Rebuild status
 
-`config/08_endpoint_selection.csv` selects **300** endpoints (up from 260: all 35 eos43d6
+*History (2026-08-06); today the selection is 315 endpoints.* `config/endpoint_selection.csv` then
+selected **300** endpoints (up from 260: all 35 eos43d6
 *M. tuberculosis* rows plus eos46ev/eos7kpb/eos9ivc).
 
-**Steps 07-14 were deleted and rebuilt from scratch on 2026-08-06** (27 GB -> 3.1 GB, 11 m 20 s,
+**Steps 07–11 and 13–16 were deleted and rebuilt from scratch on 2026-08-06** (27 GB -> 3.1 GB, 11 m 20 s,
 all eight exit 0). Every step's own internal assertion passed and every value reproduced the
 incremental runs, so the from-scratch result is consistent, not merely successful:
 
@@ -2120,9 +2038,9 @@ incremental runs, so the from-scratch result is consistent, not merely successfu
 | 14 | 34s | **diagonal exactly 1.0**, organism-score column means 0.5000, 15 x 27 |
 
 Two things only a from-scratch run surfaced:
-- **`14_excluded_targets.csv` is correctly absent** — it is written only when a selected endpoint is
+- **`12_excluded_targets.csv` is correctly absent** — it is written only when a selected endpoint is
   missing from the parquet, which was true when the cache lacked `eos9ivc`. The file had survived
-  every rename since as a stale artifact. Step 14 writes **5** CSVs, not 6.
+  every rename since as a stale artifact. Step 11 writes **5** CSVs, not 6.
 - **1,200 of the 30,300 pairs are undefined** — the 4 constant-zero abx endpoints x 300 targets. A
   constant column has no ranking, so no AUROC exists. Recorded, never imputed.
 
@@ -2130,10 +2048,11 @@ Two things only a from-scratch run surfaced:
 would ever be consumed, all by step 09, which derives them in memory instead) and they cost ~1 h 54 m.
 
 ### Partial rebuild at 307 endpoints — 2026-08-11
+*History note: step numbers and script names below are as they were on its date; today's numbers are in the map at the top of this file.*
 
 Triggered by adding `eos3f8h`'s 7 endpoints to the selection (300 -> 307). **Only the steps that read
-the endpoint selection or step 07's parquet were re-run** — 07, 08, 09, 10, 14, all exit 0. Steps 11,
-12 and 13 read neither (step 12 has its own separate parquet cache), so they were left alone and step
+the endpoint selection or step 05's parquet were re-run** — 07, 08, 09, 10, 14, all exit 0. Steps 09,
+12 and 13 read neither (step 10 has its own separate parquet cache), so they were left alone and step
 10 consumed their existing outputs. The prior outputs were moved aside to force the rebuild and then
 **deleted with `tmp/` on 2026-08-12** (user-directed), so the 300-endpoint values survive only as the
 figures quoted in this file.
@@ -2149,7 +2068,7 @@ figures quoted in this file.
 **Six organism aggregates each gained exactly one endpoint**, and none gained more: *A. baumannii*
 4->5, *C. albicans* 3->4, *E. coli* 11->12, *K. pneumoniae* 3->4, *P. aeruginosa* 5->6, *S. aureus*
 4->5. *P. falciparum* stays at 13 and the five single-endpoint organisms (Campylobacter, Enterobacter,
-*E. faecium*, *H. pylori*, *S. pneumoniae*) are unchanged, so step 10 is still **15 rows**.
+*E. faecium*, *H. pylori*, *S. pneumoniae*) are unchanged, so step 08 is still **15 rows**.
 
 **The AUROC matrix moved much more than "+7 of 307 endpoints" suggests: 210 of 405 cells changed**,
 max absolute delta **0.115**, mean **0.0098**. This is mechanical, not a new finding — a changed
@@ -2166,254 +2085,49 @@ with the others present. Whether that is acceptable weighting is a judgement cal
 
 **Still stale:** step 01 only, for an unrelated reason — the metadata refresh (Ready 208 -> 214).
 
-## 11_reference_library_projection.py
-Visualises where the reference library sits in chemical space, highlighting each pathogen's
-highest-predicted-activity compounds. `eos1klk` (fetched by `00_download_data.py`) computes four 2D
-projections of the library — PCA, UMAP, t-SNE, TMAP; each gets its own figure: a silver background of the
-full library's density, with each of the 15 pathogens in `config/pathogens_of_interest.csv` getting its own
-panel showing its `PROJECTION_TOP_N` highest-scoring compounds (by `consensus_score`) in crimson. This is a
-**rank cutoff (top-N), never a score threshold** — no `consensus_score` cutoff value is chosen or reviewed,
-only a compound count. Analysis in `src/eval_projection.py`, figures in `src/plots_projection.py`; writes to
-`output/11_reference_library_projection/`.
-**The UMAP panel is redrawn to match step 10's AUROC matrix exactly, so it now differs from the PCA/t-SNE/
-TMAP panels described above** (`Matrix14OrderedUmapGridPlot` in `src/plots_projection.py`,
-`matrix10_top_n_per_organism`/`run_matrix10_umap` in `src/eval_projection.py`):
-- **Row order** matches step 10's phylogeny-within-organism-class order exactly (read from
-  `output/10_auroc_matrix/10_row_order_comparison.csv`'s `phylo_position`), not the alphabetical order the
-  other three methods still use.
-- **Top-1000 selection** is step 10's own aggregate per-organism score (rank-pct-scaled endpoints averaged
-  per organism, read straight from `output/10_auroc_matrix/10_organism_scores.parquet`), not this script's
-  own per-pathogen `consensus_score`. **These are different compound sets** for any organism with 2+ merged
-  endpoints — only the five single-endpoint organisms (Campylobacter, Enterobacter, E. faecium, H. pylori,
-  S. pneumoniae) are guaranteed identical to the PCA/t-SNE/TMAP top-1000.
-- **Optional, not fatal, if `10_auroc_matrix.py` has not been run yet** (changed 2026-09-01 — see the
-  "Pipeline reorganization" note after step 07 for why). Every other output of this script — the
-  background grids, the per-pathogen PCA/t-SNE/TMAP panels, the coadd panels — has no dependency on
-  step 10 and is produced regardless. Only this one panel needs it; if step 10 hasn't run, the UMAP
-  panel falls back to this script's own per-pathogen `consensus_score` ranking (the same one PCA/
-  t-SNE/TMAP use) with a printed note, and rerunning this script after step 10 upgrades it to the
-  matched panel. Before this fix, the check ran at the top of the script and blocked EVERY output on
-  step 10 — which was one leg of a real circular dependency (this script's background also gates
-  steps 12/13/14's figures, and those steps' matrices used to gate step 10 in turn).
-- **Density-shaded scatter, one shared colour scale** — user-directed, revised 2026-09-01 (the original
-  4-hue `spectrum_cmap(OVERLAP_MATRIX_SPECTRUM)` read as busy/uneven at this scale): each panel's top-1000
-  points are shaded by local KDE density (`scipy.stats.gaussian_kde`) through
-  `stylia.DivergingColormap("crimson_cobalt").cmap.reversed()` — the house "coolwarm" equivalent (also the
-  hue pair matrix 14's own AUROC matrix uses), cool cobalt = sparse, warm crimson = dense, one shared scale
-  across all 15 panels. Points are drawn sparsest-first so the densest cluster in each panel is always on
-  top, never partly painted over by sparser points. Marker size is smaller than the PCA/t-SNE/TMAP panels'
-  (`MATRIX10_UMAP_POINT_SIZE = 2.5` vs `POINT_SIZE = 4`), sized for the smaller panel below.
-- **Footprint: `cells=(1.8, 3.0)` = 90 x 54 mm** — user-directed, "half of stylia's two-column print width"
-  (180 mm / 2 = 90 mm) for a 3-row x 5-col grid of strictly square 18 mm panels (90 mm / 5 cols = 18 mm;
-  3 rows x 18 mm = 54 mm). A fractional-cells figure per the sanctioned exception in
-  `docs/figure_conventions.md`.
-- **No frame, no ticks, no "UMAP 1"/"UMAP 2" axis labels, no marker legend, no class-colour swatch**
-  (the last two dropped 2026-09-01, user-directed) — the only panel chrome is the pathogen name, drawn as a
-  real `loc="left"` axis title (the same mechanism `plotting_utils.roc_panel` uses for its own per-cell
-  identifier) so it sits in the space above the axes and can never overlap a scatter point, however the
-  data happens to be laid out.
-- **Fixed axis range `(-1, 1)` both axes** — user-directed. The real UMAP extent runs slightly wider on both
-  axes (roughly `-1.17` to `1.09`, per `11_umap_background.csv`), so a thin sliver of the outer background —
-  and possibly a handful of top-1000 points — falls outside this fixed frame and is not drawn.
-**Memory:** only one pathogen's `key` + `consensus_score` columns (of each ~424 MB prediction file) are read
-at a time, immediately reduced to its `PROJECTION_TOP_N` highest rows and discarded — no more than one
-pathogen's raw scores, and never all 15 prediction files, are held in memory together. The score ranking
-does not depend on projection method, so each pathogen's top-N is computed once and reused across all four.
-**Second figure family — the same view from `eos3dys` (CoAdd), UMAP only.** Alongside the 15 ChEMBL-derived
-pathogen models, the script draws one more grid driven by a single independent predictor: `COADD_MODEL_ID`
-(`eos3dys`, `coadd-antimicrobial-activity`, an array of LazyQSAR models trained on CoADD screening data),
-which covers **9** of the same organisms. Same library, same layout, same background grid (reused, not
-recomputed) and the same top-1000 rank cutoff, so the two families can be read side by side: agreement is
-evidence from an independently trained model, disagreement is a finding.
-- **`eos3dys` has no `consensus_score`** — its 22 outputs are independent per-strain, per-assay endpoints —
-  so its top 1000 is ranked **per endpoint**, on that endpoint's own score, not per organism. Still a pure
-  rank cutoff.
-- **Endpoints are grouped onto organisms, one panel each** (9 panels, 3x3 grid). Seven organisms carry 1–2
-  endpoints; **E. coli and P. aeruginosa carry 4 each** (extra strains: `lpxC`/`tolC`, `PAO397`). Endpoints
-  sharing a panel are drawn as shades of one hue, with the **darkest shade the wild-type reference strain**
-  — that ordering comes from `config/08_endpoint_selection.csv` row order, which happens to list wild-type
-  before sensitised/resistant. Each endpoint's name is printed in its own shade, so the annotation is the
-  key (a shared legend cannot name endpoints that differ per panel).
-- **Endpoint set** = the `eos3dys` rows of `config/08_endpoint_selection.csv` with
-  `assay_type == "bioactivity"` → **20** endpoints. This excludes its two `Homo sapiens` columns
-  (`cytotoxicity_ic50`, `hemolitic_activity`), which are selected in `config/cytotoxicity_models.csv` and
-  belong to step 13 instead.
-- **UMAP only** (`COADD_PROJECTION_METHOD`) — 9 organism panels at four methods each is 4x the panels for
-  no added insight, and UMAP is the layout the pathogen figures are read from. Same rationale as
-  `TOX_PROJECTION_METHOD`; the engine takes the method as an argument, so this is revisable.
-**Key decisions, for review:**
-- **Top N per pathogen** (`PROJECTION_TOP_N`, in `src/default.py`) is **1000** — user-directed. The same
-  count is used per endpoint for the `eos3dys` family.
-- **Grid resolution** (`PROJECTION_BINS`) for the silver background density is **60x60** cells per method —
-  sized to stay legible at the ~30x30 mm panel size in a 15-pathogen small-multiples grid, not a fitted
-  value.
-**Known metadata gap (not fixed here):** `eos3dys`'s Airtable `Target Organism` field omits *Escherichia
-coli* although the model has four E. coli endpoints. This figure reads organisms from
-`config/08_endpoint_selection.csv`, so it is unaffected, but the Airtable record should be corrected.
+**The dendrogram diagnostic was removed (2026-12-06, user-directed).** Step 10 draws only the matrices.
 
-### Former `10_physchem_matrix.py` — folded away 2026-09-01, its stats/figures removed 2026-09-02
+**Overlap matrix format (2026-12-06, user-directed).** `10_overlap_matrix_top1000_phylo` and its
+non-abx twin have a fixed 62 × 46.24 mm heatmap frame (the grid only; 56 mm wide until 2026-12-07, widened so
+the 3-digit counts are not cramped, with the colour bar moved closer, 0.05 in instead of 0.12 in). The counts in the cells and the
+mean row are 5 pt; all other text is 6 pt. The x axis uses 3-letter organism codes (Cam, Hpy, Ngo,
+Ent, Eco, Kpn, Aba, Pae, Sau, Spn, Efm, Mtb, Cal, Pfa, Sma) and the blanked diagonal is grey stripes
+on white (both 2026-12-06), outlined by a dashed line in the same grey (black until 2026-12-07). The frame was raised
+from 38 to 43.9 mm tall to keep the 62.4 mm page height, then to 46.24 mm for a page 2.5 mm taller (2026-12-07,
+user-directed); the page is now 97.3 × 64.9 mm.
+The numbers in the cells and the mean row are centred on the digits (`CELL_TEXT_VA = "center_baseline"`; with
+"center" they sat slightly high), and every step 10 colour bar has ticks and outline at the frame's 0.5 pt
+(both 2026-12-07, user-directed).
 
-This script no longer exists as its own file/folder, and its history has two stages. **First
-(2026-09-01):** its matrix-building half (raw physchem calculation, column naming, the "all 22 kept
-though 5 are near-redundant" and "upstream spelling kept" notes) moved to `08_property_matrices.py`
-above, and its stats/figures half (endpoint stats CSV, the 22-panel distributions grid, the
-3-descriptor UMAP panel) moved to `14_confounder_analysis.py`, next to the predictor-performance
-analysis that was physchem's only remaining consumer. **Second (2026-09-02, user-directed):** that
-stats/figures half was removed from step 14 entirely, not moved again — it tested nothing about
-activity, and step 14's whole point is the confound check, so a purely descriptive block of physchem
-figures didn't belong there. Physchem itself is unaffected: its matrix (step 08) still feeds step
-14's predictor-performance analysis as one of the three property families, unchanged; only its
-standalone per-descriptor stats/distributions/UMAP are gone. **All prior findings quoted under this
-heading are historical** (from before the 2026-09-02 removal) and recoverable from `git log` if the
-per-descriptor stats/distributions are ever needed again: 5 near-redundant descriptors (verified on
-200k rows: `n_rings`/`n_aliphatic_rings`/`n_aromatic_rings`/`n_saturated_rings` each exactly the sum
-of their two carbocycle/heterocycle components; `n_radical_electrons` 0 for all but ~38 of 200,000),
-observed ranges MW 198.9–699.5 / cLogP −2.0–7.0 / `n_rings` ≤ 6 (the library's filter, not the
-model's), and the three misspelled Datamol column names kept verbatim to match the real CSV header.
-
-## 12_abx_projection.py
-The antibiotic-resemblance score matrix's endpoints on the library UMAP, plus their pathogen
-enrichment. **Matrix-building moved to `08_property_matrices.py` on 2026-09-01** (see the "Pipeline
-reorganization" note after step 07) — this step now reads `08_abx_matrix_named.csv` directly rather
-than rebuilding it from `config/antibiotic_resemblance.csv`'s 55 selected endpoints across 4 models,
-so it no longer needs a raw prediction file open. Everything below is otherwise unchanged: same
-column naming (`abx__{model_id}__{column_name}`, a constant group code in the pathogen slot), same
-un-normalized convention. Engine `src/eval_abx_matrix.py`, figure `src/plots_abx_projection.py`;
-writes to `output/12_abx_projection/`.
-**The highlight rule is not a rank cutoff.** 44 of the 55 endpoints are binary or small integer counts,
-so each panel shows every compound with a value > 0, capped at `PROJECTION_TOP_N` — never padded. **19
-endpoints hit that cap**, so their panels show an arbitrary key-ordered subset, not the full flagged
-set; read each panel's `n_shown/n_nonzero` annotation.
-**4 endpoints are constant zero library-wide** (`arsenic_cpds`, `b_lactamase_inhibitors`,
-`lipopeptides`, `polypeptides`) and are omitted from the **figure only** — they remain in the matrix and
-the stats CSV. 32 of 55 have fewer than 1000 non-zero compounds. 66 missing values, kept.
-**Reuses step 11's `11_umap_background.csv`** rather than recomputing the density, so its panels are
-directly comparable to the pathogen ones.
-
-### Pathogen top-1000 x eos19mt antibiotic-class Fisher enrichment (replaces the former Jaccard/UMAP
-overlap analysis, 2026-09-01)
-For every pathogen and every one of eos19mt's 38 antibiotic structural classes (not the mixed
-9-endpoint, 4-model set the earlier overlap version used — "belonging to specific antibiotic classes
-as defined by eos19mt" is the question actually asked), tests whether being in the pathogen's top
-`PROJECTION_TOP_N` (by `consensus_score`, from step 11) is associated with belonging to the class
-(value > 0), via a one-sided (`alternative="greater"`) Fisher exact test over the full ~1,355,109
-compound reference library. Analysis in `src/eval_abx_enrichment.py`, figure in
-`src/plots_abx_enrichment.py`; both replace and delete `src/eval_pathogen_abx_overlap.py` /
-`src/plots_pathogen_abx_overlap.py` and their outputs (user-directed).
-
-**Contingency table**, per (pathogen, class) pair, over the full library:
-
-```
-                      in top-N     not in top-N
-    class member         a              c
-    not class member     b              d
-```
-
-Compounds with a missing value in that class's column are **excluded from the pair's table**
-(never imputed to 0) — the class's own missingness. `scipy.stats.fisher_exact` on `[[a, b], [c, d]]`
-gives `(odds_ratio, p_value)`. A class with **no variance** over the resulting universe (e.g. the
-four constant-zero eos19mt columns — `arsenic_cpds`, `b_lactamase_inhibitors`, `lipopeptides`,
-`polypeptides`) has nothing to test: its `odds_ratio`/`p_value` are `NaN`, not a
-computed-but-meaningless value.
-
-**Row order** is eos19mt's 38 classes in `config/antibiotic_resemblance.csv`'s file order — verified
-to match the model's own native output order (`eos19mt_v2.csv`'s header). **Column order** is the 15
-pathogens in step 10's phylogenetic order, reusing `eval_auroc_matrix.bioactivity_order` /
-`organism_order` / `phylogeny_organism_order` rather than re-deriving it, so this matrix's columns can
-never disagree with the AUROC matrix's rows.
-
-**`12_abx_enrichment_long.csv`** — 570 rows (15 pathogens x 38 classes): `pathogen_code`, `pathogen`,
-`column_name`, contingency counts `a,b,c,d`, `n_class_nan`, `odds_ratio`, `p_value`, and a
-Benjamini-Hochberg-adjusted `p_value_fdr` (for reference only — the wide matrices below and the
-figure's asterisks always use the raw, unadjusted `p_value`, since multiple-testing correction was
-not part of what was asked).
-
-**`12_abx_enrichment_odds_ratio.csv` / `12_abx_enrichment_pvalue.csv`** — the two 38 x 15 wide
-matrices (rows = classes, columns = pathogens, both orders above), raw values, one metric each.
-
-**Figure** (`12_abx_enrichment_matrix`): colour = `log2(odds ratio)`, diverging around 0, clipped at
-`ABX_ENRICHMENT_LOG2OR_CAP` so the 0/infinite odds ratios that occur (e.g. `glycopeptides` has a
-single non-zero compound library-wide, so it lands either entirely inside or entirely outside a
-pathogen's top-N) still render at the scale's extreme rather than breaking the colormap — the printed
-cell text is always the TRUE odds ratio, never the clipped colour value. A trailing `*`/`**`/`***`
-marks the raw p-value at `ABX_ENRICHMENT_SIG_THRESHOLDS` (0.05/0.01/0.001) — a display convenience,
-not a multiple-testing claim. One top track shows each pathogen's `organism_class`.
-
-## 13_toxicity_projection.py
-Endpoint stats and the toxicity projection for the **cytotox** block (`config/cytotoxicity_models.csv`,
-24 selected endpoints across 4 models: `eos42ez`, `eos7m30`, `eos3le9`, `eos3dys`).
-**Matrix-building moved to `08_property_matrices.py` on 2026-09-01** (see the "Pipeline
-reorganization" note after step 07) — this step reads `08_cytotox_matrix_named.csv` directly rather
-than rebuilding it, so it no longer opens a raw prediction file for the matrix itself. Writes
-`output/13_toxicity_projection/`. Endpoint-stats logic shared with step 08 via `src/eval_property_matrix.py`.
-**Every column here is a prediction**, unlike the physchem block's deterministic descriptors. The two
-must not be treated interchangeably.
-**`eos7m30`'s own 8 physicochemical columns stay `No`** in the config, so `eos4djh` remains the single
-physchem source and no two blocks can disagree about molecular weight or logP.
-**Carrying the model ID matters here:** two models score HepG2 —
-`cytotox__eos42ez__cytotoxicity_hepg2` vs `cytotox__eos3le9__ic50_hepg2_72h_5um` — and the column name
-is what keeps them apart.
-**Endpoint selection is not made here** — it is the manually curated `selected` column. No threshold or
-cutoff is applied; raw outputs pass through unchanged. 0 missing values across all 24 endpoints.
-
-### Toxicity projection (merged in from the former step 13, 2026-08-06)
-The toxicity counterpart of step 11, on the same `eos1klk` chemical-space layout: a silver
-full-library density background with, in crimson, each toxicity endpoint's most toxic compounds. One
-small-multiples figure (`13_umap_top1000_toxicity`), 24 panels — one per `selected == "Yes"` endpoint in
-`config/cytotoxicity_models.csv` — scored from step 08's cytotox matrix. Analysis in
-`src/eval_tox_projection.py`, figure in `src/plots_tox_projection.py`; writes to
-`output/13_toxicity_projection/`. Panels are labelled with both the endpoint and its model ID, since
-several endpoints read overlapping biology from different models (two HepG2 readouts, three cytotoxicity
-readouts).
-**Top N per endpoint** is `PROJECTION_TOP_N` = **1000**, shared with step 11 — a **rank cutoff, never a
-score threshold**, so no score value is chosen or reviewed, only a compound count.
-**Projection method:** only UMAP (`TOX_PROJECTION_METHOD`) of the four `PROJECTION_METHODS` is drawn —
-24 endpoints x 4 methods would be 96 panels, and UMAP is the layout step 11's pathogen figures are read
-from, so the two are directly comparable. The engine takes the method as an argument if others are wanted.
-**Direction — which end is "most toxic":** all 24 endpoints are ranked **highest-first**
-(`TOX_RANK_DESCENDING`). For the 23 classification endpoints the score is the predicted probability of
-the toxic/active class, so this is direct. `ld50_zhu` is the one regression endpoint and the one genuine
-ambiguity: eos7m30 emits it in `log(1/(mol/kg))`, where the reciprocal inverts the dose scale, so a
-higher value is a *lower* LD50 and therefore more acutely toxic. Note that the eos7m30 column metadata
-labels it `direction: low`, which describes the underlying LD50 dose rather than the transformed value
-actually emitted — **the two disagree, and this was resolved in favour of highest-first by user sign-off**,
-corroborated by its positive Spearman correlation (+0.21 to +0.30) with all six independently-trained
-cytotoxicity models (eos42ez x3, eos3le9 x2, eos3dys) on a 150k-compound sample.
-**Score ranges of each top 1000 are printed to stdout** — worth reading before interpreting a panel, as
-the endpoints are very unevenly saturated: `dili`'s top 1000 spans 0.996-0.999 and `sr_are`'s 0.964-1.000
-(the cutoff separates almost nothing), whereas `nr_ar_lbd`'s spans 0.393-0.863.
-**Memory:** the ~720 MB step-13 cytotox matrix is streamed in chunks reading `key` + the 24 score columns only
-(never the `input` SMILES column, which is most of the file), with each endpoint's running top-N reduced
-after every chunk.
-
-## 14_confounder_analysis.py
+## 11_confounder_analysis.py
 
 **Physchem's own endpoint stats/distributions/UMAP panel — gained 2026-09-01, removed 2026-09-02.**
 This step briefly carried physchem's descriptive figures (moved here when the former standalone
-`10_physchem_matrix.py` was folded away), then had them removed again — user-directed, on review —
+`08_physchem_matrix.py` was folded away), then had them removed again — user-directed, on review —
 since they tested nothing about activity and this step's whole point is the confound check below; a
 purely descriptive block of physchem figures didn't belong in it. See the "Former
-`10_physchem_matrix.py`" note (in step 11's section) for the two-stage history and the historical
+`08_physchem_matrix.py`" note (in step 13's section) for the two-stage history and the historical
 findings. Physchem itself is unaffected — its raw matrix (step 08) still feeds the predictor
 performance analysis below as one of the three property families — only its standalone figures are
-gone, and this step no longer depends on step 11 (the projection background) at all.
+gone, and this step no longer depends on step 13 (the projection background) at all.
 
 The script asks whether the property/resemblance columns carry any signal about pathogen activity.
 Treats every column of step 08's physchem, abx and cytotox blocks as a
 **predictor**, and every curated activity endpoint as a binary **target**, giving one performance
-value per (predictor, target) pair — **101 x 307 = 31,007** as re-run on 2026-08-11 (was
-101 x 300 = 30,300 on 2026-08-06 and 101 x 260 = 26,260 at 260 endpoints). Predictors by family: abx
+value per (predictor, target) pair — **101 x 315 = 31,815** as re-run on 2026-12-06 (was
+101 x 307 = 31,007 on 2026-08-11, 101 x 300 = 30,300 on 2026-08-06 and 101 x 260 = 26,260 at 260
+endpoints). Predictors by family: abx
 55, cytotox 24, physchem 22 — all three read from step 08's cache directly, so this step needs
-nothing but steps 07, 08 and (for the confounder check below) 09 — no figure-drawing script (11, 12,
+nothing but steps 07, 06 and (for the confounder check below) 09 — no figure-drawing script (11, 12,
 13) has to run first. Three figures, one per predictor family, each a
-box-with-jitter per predictor over its distribution across all 260 targets, sorted by median, with a
+box-with-jitter per predictor over its distribution across all 315 targets, sorted by median, with a
 chance line at 0.5. Analysis in `src/eval_predictor_performance.py`, figures in
-`src/plots_predictor_performance.py`; writes to `output/14_confounder_analysis/`.
+`src/plots_predictor_performance.py`; writes to `output/11_confounder_analysis/`.
 **This is a descriptive association measure, NOT a trained model** — nothing is fitted, nothing is split,
 no random seed is involved. Every value is a rank statistic over the full library.
 **Target binarization:** `ACTIVITY_BINARIZE_TOP_N` = **1000** highest-scoring compounds = positive class,
 the remaining 1,354,109 = negative. A user-directed **rank cutoff on a fixed count, never a score
-threshold**, so prevalence is a constant 0.0738% across all targets. All 260 selected endpoints are
+threshold**, so prevalence is a constant 0.0738% across all targets. All 315 selected endpoints are
 asserted to be `direction == higher` — the engine raises rather than silently inverting a `lower` one.
 **Metric choice** is driven by the predictor's own value type, resolved on the **full column, never a
 subsample**: continuous -> AUROC, binary -> balanced accuracy. Both share a 0.5 chance baseline, which is
@@ -2421,25 +2135,25 @@ the only reason they can share a y-axis; box colour encodes which is which. The 
 pedantry — `n_radical_electrons` is 0 for all but ~1 compound in 5,000 and classifies as *binary* on any
 sample, but as *continuous* (correctly) on the full column.
 **AUROC is reported RAW and may fall below 0.5**, so anti-correlation stays visible rather than being
-folded to its mirror image. This is load-bearing: `qed` has a median AUROC of **0.31**, i.e. it is a
-strong *inverse* predictor of activity, which folding would have disguised as moderate signal.
+folded to its mirror image. This is load-bearing: `qed` has a median AUROC of **0.32** over the 315
+targets (an *inverse* association), which folding would have disguised as moderate positive signal.
 **AUROC is computed by the Mann-Whitney rank-sum identity**, not `sklearn.roc_auc_score`: the predictor is
-ranked once (ties averaged, so the result is exact) and each target is then a 1000-element gather. 31,007
+ranked once (ties averaged, so the result is exact) and each target is then a 1000-element gather. 31,815
 direct sklearn calls over 1.35M rows would run for hours. Verified identical to sklearn (<= 1e-16) on ten
 real (predictor, target) pairs plus synthetic no-tie/heavy-tie cases.
 **Missing values — nothing imputed, nothing dropped library-wide.** Two independent cases, both signed
-off and both recorded in the outputs: (1) one *target*, `eos4zfy:maip_score`, has 15 unscored compounds —
-an unscored compound cannot be claimed to be in the top 1000, so it is ineligible for the positive class
+off and both recorded in the outputs: (1) two *targets* have unscored compounds,
+`eos8bpb:activity_score` (12,193) and `eos4zfy:maip_score` (15) — an unscored compound cannot be claimed to be in the top 1000, so it is ineligible for the positive class
 and stays negative; (2) eleven *predictors* (all `eos6ojg`) share the same 6 unscored compounds and are
 evaluated **pairwise-complete** over 1,355,103, with `n_compounds`/`n_unscored` in the summary CSV.
 Filling 0 was rejected — these are similarity counts, where 0 asserts "no similar antibiotic found".
 **Degenerate predictors give NaN, never 0.5:** four `eos19mt` flags (`arsenic_cpds`,
 `b_lactamase_inhibitors`, `lipopeptides`, `polypeptides`) are all-zero library-wide, so balanced accuracy
-is undefined; they account for all 1,040 NaN values and appear as empty slots on the abx figure rather
+is undefined; they account for all 1,260 NaN values (4 x 315) and appear as empty slots on the abx figure rather
 than as chance-level boxes.
-**`same_model` flag:** `eos3dys` supplies 2 cytotoxicity predictors *and* 20 of the 260 targets, so those
+**`same_model` flag:** `eos3dys` supplies 2 cytotoxicity predictors *and* 20 of the 315 targets, so those
 40 pairs share training data and are not independent evidence. They are kept and flagged in
-`14_predictor_performance.csv` (exactly 40 rows) for exclusion downstream.
+`11_predictor_performance.csv` (exactly 40 rows) for exclusion downstream.
 **Note (2026-09-02): this step used to draw two more figures here** — activity endpoints as
 predictors of each other, and the same restricted to the 15 pathogens of interest — using data that
 turned out to be bioactivity-only (no property data entered either computation). Both moved to step 09
@@ -2447,14 +2161,14 @@ in the second reorg pass; see that step's "Part 3" section for the current `09_a
 / `09_pathogen_subset_self_performance.csv` and their figures.
 
 **The curated 12 predictors, three families in one panel**
-(`14_performance_curated_predictors`, from `14_curated_predictor_performance.csv`). A user-directed
+(`11_performance_curated_predictors`, from `11_curated_predictor_performance.csv`). A user-directed
 shortlist of the 101 property columns (`CURATED_PREDICTORS` in `src/default.py`) scored against the same
-59 consensus-collapsed pathogen endpoints step 09's `09_pathogen_subset_self_performance.csv` uses
-(`pathogen_subset_endpoints`) — 12 x 59 = 708 pairs. One box per
+78 consensus-collapsed pathogen endpoints step 09's `09_pathogen_subset_self_performance.csv` uses
+(`pathogen_subset_endpoints`) — 12 x 78 = 936 pairs. One box per
 predictor, families in contiguous blocks and sorted by median within each, coloured physchem /
 cytotox / abx.
 **Predictors:** physchem `mw, tpsa, clogp`; cytotox `cytotoxicity_hepg2, cytotoxicity_hskmc,
-cytotoxicity_imr90, cytotoxicity_ic50, ic50_hepg2_72h_5um, ic50_hepg2_72h_10um`; abx `abx_score,
+cytotoxicity_imr90, cytotoxicity_ic50, ic50_hepg2_72h_5um_rank, ic50_hepg2_72h_10um_rank`; abx `abx_score,
 num_sim_0_5_all, num_sim_0_5_subset`. Declared as bare column names and resolved against the
 `{family}__{model_id}__{column_name}` names at read time, so a model version bump needs no edit here.
 **All twelve are continuous, so the whole panel is one AUROC scale** — the engine asserts this rather
@@ -2467,10 +2181,10 @@ targets, giving 16 non-independent pairs, flagged in the CSV.
 
 ### Endpoint confounder check (absorbed from the former standalone `15_bioactivity_endpoints.py`, 2026-09-02)
 
-For every endpoint in step 09's `09_endpoint_quality.csv` ranking (255 endpoints, the same >5-endpoint
+For every endpoint in step 09's `09_endpoint_quality.csv` ranking (263 endpoints, the same >5-endpoint
 scope Part 3 of that step uses), finds the strongest non-same-model physchem/abx/cytotox predictor of
 its own top-1000, using `eval_endpoint_quality.confounder_stats` against this step's own
-`14_predictor_performance.csv`. The question is different from step 09's peer-agreement one: an
+`11_predictor_performance.csv`. The question is different from step 09's peer-agreement one: an
 endpoint whose top-1000 is recovered almost perfectly by a single property column is, whatever its
 peer agreement, largely reproducing a property filter rather than a bioactivity ranking.
 
@@ -2481,29 +2195,29 @@ selection, so leaving them in would let one of its columns "predict" another of 
 be reported as an external confounder.
 
 **Written as its own output for now, not merged into step 09's table** ("for the moment", per the
-review that decided this split): `14_endpoint_confounders.csv` (`endpoint`, `confounder_predictor`,
+review that decided this split): `11_endpoint_confounders.csv` (`endpoint`, `confounder_predictor`,
 `confounder_family`, `confounder_metric`, `confounder_value`, `confounder_abs_dev`), joined against
 step 09's ranking only for the printed report below, at read time rather than at write time — step 09
 runs before this step, so it cannot carry this step's confounder columns when its own table is built.
 
-**All 255 in-scope endpoints have a non-same-model confounder candidate** — physchem is the
-strongest predictor for 111 of them, cytotox for 89, abx-resemblance for 55.
+**All 263 in-scope endpoints have a non-same-model confounder candidate** — cytotox is the
+strongest predictor for 107 of them, physchem for 86, abx-resemblance for 70.
 
 **Among the 40 weakest endpoints by step 09's `auroc_out_same_median` ranking, 5 have a confounder at
 `|AUROC - 0.5| >= 0.4`:**
 
 | endpoint | confounder predictor | confounder value |
 |---|---|---|
-| `eos8jx6:chembl_dose_response_7` | `physchem__eos4djh__n_hetero_atoms` | 0.908 |
-| `eos4an7:chembl_single_point_5` | `physchem__eos4djh__sas` | 0.946 |
-| `eos8lcw:chembl_single_point_2` | `abx__eos11sm__abx_score` | 0.928 |
-| `eos21dr:chembl_dose_response_7` | `physchem__eos4djh__tpsa` | 0.056 |
-| `eos5eya:chembl_single_point_5` | `physchem__eos4djh__n_hetero_atoms` | 0.073 |
+| `eos8jx6:chembl_dose_response_8` | `physchem__eos4djh__n_aromatic_rings` | 0.932 |
+| `eos8lcw:chembl_single_point_2` | `abx__eos11sm__abx_score` | 0.916 |
+| `eos4an7:chembl_dose_response_21` | `physchem__eos4djh__mw` | 0.915 |
+| `eos6wb7:chembl_dose_response_4` | `physchem__eos4djh__n_hetero_atoms` | 0.904 |
+| `eos21dr:chembl_dose_response_7` | `physchem__eos4djh__qed` | 0.097 |
 
-e.g. `eos8lcw:chembl_single_point_2`'s (*S. aureus*) top-1000 is recovered at AUROC 0.928 by
+e.g. `eos8lcw:chembl_single_point_2`'s (*S. aureus*) top-1000 is recovered at AUROC 0.916 by
 `abx_score` alone, so its "actives" track antibiotic-resemblance at least as much as a genuine
-*S. aureus*-specific signal. The two lowest-value rows above are equally strong confounders read the
-other way: a LOW value means the predictor's own top-1000 (highest TPSA / most heteroatoms) is
+*S. aureus*-specific signal. The low-value row above is an equally strong confounder read the
+other way: a LOW value means the predictor's own top-1000 (highest QED) is
 enriched for the endpoint's *inactives*, which is exactly as informative as a high value once the
 sign is read correctly — this is why strength is measured as absolute deviation from chance rather
 than the raw value.
@@ -2518,8 +2232,8 @@ activity figure. It was also the only ChEMBL pathogen model not fully selected (
 1. `eos43d6,...,consensus_score` flipped `No -> Yes`, taking the selection **260 -> 261**. A minimum fix
    to get MTB into the figures at all.
 2. **All remaining MTB `bioactivity` endpoints selected, with two exceptions** (2026-08-06),
-   taking the selection **261 -> 300**. MTB now carries **40 endpoints**, second only to *P. falciparum*
-   (64). Per model:
+   taking the selection **261 -> 300**. MTB then carried **40 endpoints**, second only to *P. falciparum*
+   (64); today it carries 48 and *P. falciparum* 63. Per model (as of 2026-08-06):
 
 | model | endpoints | selected | rationale |
 |---|---|---|---|
@@ -2542,7 +2256,7 @@ toxicity 0/6, class_prediction 0/8, structural_alert 0/7 and physicochemical 0/2
 
 **`eos9ivc` (anti-mtb-seattle) arrived after the step-07 cache was built.** Its predictions were
 missing when the cache was written and were downloaded on 2026-08-06 as
-`annotation_preds_ref_library/eos9ivc_v2.csv` (1,355,109 rows, all 3 columns continuous in [0, 1], 0
+`isaura_preds_ref_library/eos9ivc_v2.csv` (1,355,109 rows, all 3 columns continuous in [0, 1], 0
 missing). It needs no registration beyond this config — *M. tuberculosis* is already in
 `config/pathogens_of_interest.csv`, so its columns name themselves `mtuberculosis__eos9ivc__*`.
 
@@ -2555,9 +2269,10 @@ adding eos9ivc does. Step 07 skips on file existence, not on content, so it will
 itself: the 1.5 GB parquet and the five CSVs (25 GB total, ~2 h to regenerate) have to be removed for it
 to rebuild.
 
-**Obsolete as of the 2026-08-06 rebuild:** steps 07-14 were all re-run at 300 endpoints, so the counts
+**Obsolete as of the 2026-08-06 rebuild:** steps 07–11 and 13–16 were all re-run at 300 endpoints, so the counts
 in their sections are current unless explicitly labelled historical. Any bare `260` / `67,600` /
-`26,260` still in this file is a superseded value kept for comparison, not a live one.
+`26,260` still in this file is a superseded value kept for comparison, not a live one. (Steps 07–12
+were rerun again at 315 endpoints on 2026-12-06.)
 
 ### Non-abx robustness check (absorbed from the former standalone `xx_non_abx_matrix.py`, 2026-09-02)
 
@@ -2650,12 +2365,13 @@ that produced them (raw physchem `clogp`, per-model cytotoxicity columns) no lon
 and raw cytotoxicity columns. Cross-checked at the time by an independent key-based join on one cell
 (returned 0.6848, matching the positional pipeline).
 
-**Re-run on the merged 15 x 17 columns, 2026-09-02:** over 255 cells (17 shared columns), max
-`|delta|` **0.5759**, median **0.0250** — a similar median to before, on a fifth as many cells. The
-largest shifts are all in the merged **abx** column, not cytotox: *Enterobacter* 0.9345 -> 0.3587
-(+0.5759), *S. pneumoniae* 0.7685 -> 0.3774 (+0.3912), *S. aureus* 0.9794 -> 0.6477 (+0.3317),
-*A. baumannii* (abx) 0.9963 -> 0.6712 (+0.3251) and (cytotox) 0.5115 -> 0.8392 (+0.3277). This is
-expected, not surprising: the abx block is now dominated by `abx_score`'s own truncated-to-(0.004,
+**Current run on the merged 15 x 17 columns (2026-12-06):** over 255 cells (17 shared columns), max
+`|delta|` **0.5309**, median **0.0351**; 11 cells cross the 0.5 chance line. The four largest shifts
+are in the merged **abx** column: *Enterobacter* 0.9976 -> 0.4666 (|delta| 0.5309), *S. pneumoniae*
+0.8259 -> 0.4124 (0.4135), *N. gonorrhoeae* 0.9409 -> 0.5879 (0.3530) and *A. baumannii*
+0.9960 -> 0.6529 (0.3431); the fifth is a bioactivity cell, *S. aureus* row against the
+*S. mansoni* column, 0.5568 -> 0.8847 (0.3279). (On 2026-09-02 the max was 0.5759 and the median
+0.0250.) This is expected for the abx column: the abx block is now dominated by `abx_score`'s own truncated-to-(0.004,
 0.5) range on this subset (see above), so an organism whose full-library abx AUROC leaned heavily on
 `abx_score` specifically will move the most under the filter. **No cell needs re-verification by an
 independent join this time** — the mechanism producing the largest shifts (a truncated single column
@@ -2665,259 +2381,389 @@ masking bug. The delta table is written to `10_nonabx_auroc_delta_vs_full.csv` a
 asserted against a bound — **this is an observation, not a conclusion**; the interpretation is a
 scientific call.
 
-## 15_pathogen_endpoint_matrix.py
+## 12_ecoli_endpoint_map.py
+Maps the selected *E. coli* endpoints (25 across 8 models in the 2026-12-06 snapshot) by how much their
+top-1000 compounds overlap: one dot per endpoint, placed by classical MDS (PCoA) of the pairwise
+distance `1 - s / (2N - s)`, where `s` is the number of compounds two endpoints share among their top
+`N`. It is a Figure 3 panel (`12_ecoli_endpoint_map`, saved at **45.0 x 45.0 mm**, declared 1.5 x 1.5 cells; it has no frame, axes or axis labels, so it saves at that size). The models legend, the dot-size key and the colour bar are
+inside the map, in 6 pt (the stylia legend size): the models legend at the top left, "Abx-like fraction" centred over the colour bar (0.26 of the axes wide) directly below it at the top right, and "Train size" (no colon) with the two key circles and their decades at the bottom left. The colour bar moved from the bottom right to the top right on 2026-12-07 (user-directed); its label sits on the same line as the first model entry (eos5eya), with the models legend moved up against the top edge, and the map was shifted down (`view_shift` (0.07, -0.10); the plot refits the view to clear the legends). Text is measured at 600 dpi, the resolution the panel is saved at, so the gaps hold in the saved file. Dot diameters and ring widths are 0.5 x those drawn for a 96 mm map
+(`ECOLI_MAP_DOT_SCALE`).
+It reads **only step 07's parquet**, so it needs neither step 08 (antibiotic matrix) nor step 09
+(Jaccard cache).
 
-The start of a "detailed analysis of enrichment for the endpoints of one single organism." Draws
-the raw endpoint x endpoint top-1000 shared-actives matrix for ONE pathogen at a time — the detailed
-view step 09's own same-pathogen/different-pathogen box plots average away. **Scope: `RUNS`, a short
-explicit list, not a loop over all 15 pathogens of interest** — looping over the rest of
-`config/pathogens_of_interest.csv` is a natural follow-up once the shape of the analysis is agreed
-with the user; this step is deliberately opt-in, one pathogen at a time.
+**Cutoff:** `N` = `ACTIVITY_BINARIZE_TOP_N` = 1,000 of 1,355,109 compounds, the same as step 09.
+The shared counts are checked against `eval_correlations.topn_overlap_matrix` (identical).
+**Dot colour:** (colour bar "Abx-like fraction", fixed 0 to 1 in 0.1 bins, ticks at 0, 0.5 and 1) share of the endpoint's top 1,000 flagged by `eos2xeq` `is_sim_known_ab` (the flag
+is `selected = No` in the endpoint selection but is kept in the step 07 parquet), in 0.1 bins.
+**Markers (user-directed, 2026-12-02):** every dot carries a small black filled marker at its centre, one shape per model, handed out in the legend order (most endpoints first; `_MODEL_MARKERS`). The first five are the user's list, the last three my choice: star `eos5eya`, triangle `eos3dys`, circle `eos5nqn`, filled plus `eos6m2k`, filled X `eos1soi`, diamond `eos3f8h`, square `eos4e40`, 4-point star `eos8bpb`. All are 2.0 pt (`_MARKER_PT`; the smallest dot is about 2.6 pt across), so shapes differ in visual weight; the legend markers are larger. The cross on the `eos5eya` consensus dot was removed.
+**Dot area:** training-set size, log scale (`ECOLI_MAP_*` constants in `src/default.py`; before scaling the smallest dot is 38 pt2 and the largest 1000 pt2; 28 and 750 before 2026-12-03, 20 and 550 until the PCoA swap on 2026-12-02, and 14 and 380 before; the ring is 0.6 x 0.5 pt wide, it was 0.8); the
+`eos5eya` consensus has no training set of its own; since 2026-12-05 its size in `config/ecoli_endpoints_summary.csv` is **375,280**, the unique InChIKeys across its 12 sub-model training sets (the same value as `config/model_training_sizes.csv`; verified against the staged `data/raw/chembl_model_datasets/ecoli/`). Before, it took the mean of the other 12 endpoints (31,988). The plot still falls back to that mean for any endpoint left without a size.
+**Grey lines (user-directed, 2026-12-02):** endpoints that share many of their top 1,000 compounds are joined by
+thin lines under the dots, in two tiers by the number shared: more than 250 (`ECOLI_MAP_EDGE_MIN`) a light grey
+line, 62 pairs; more than 500 (`ECOLI_MAP_EDGE_STRONG_MIN`) a darker, slightly heavier line drawn above, 11 pairs.
+That is 73 of the 300 endpoint pairs. A faint third tier above 150 (48 more pairs) was drawn until the same
+day and removed. Two random sets of 1,000 share about 0.7 by chance. The lines are gentle arcs, as if drawn by
+hand: each is a quadratic curve bowed to a random side by a random amount (`ECOLI_MAP_EDGE_BOW`, drawn with
+`RANDOM_SEED`, so the figure is the same on every run). A line never passes over a dot it does not join: if
+the first arc would, wider arcs on either side are tried (up to 0.8 of the line's length) and a line with no
+clear arc is left out (see the layout note below for the current count). The layout still uses every pair.
+**Ties:** a top-1000 set is not unique when compounds tie with its last member; the script prints
+those endpoints (six `eos5eya` endpoints, 1 to 5 compounds each at the last run) and does not
+resolve them.
+**Layout (user-directed, 2026-12-02): the PCoA layout is the Figure 3 panel (`12_ecoli_endpoint_map`); metric MDS from
+the PCoA start is `12_ecoli_endpoint_map_metric`.** Earlier the same day the metric map was the panel; it was swapped back
+to PCoA. Metric MDS (SMACOF) refines the PCoA solution by minimising the stress directly (deterministic, no random
+start). It fits better: stress 0.34 against 0.38 for PCoA (after the best uniform scale), Spearman rho -0.57
+against -0.52. The Figure 3 PCoA map is turned by 45 degrees (user-directed, 2026-12-06; a layout is only defined up to rotation, distances do not change). The script asks for `view_pad` 0.672, `view_shift` (0.07, 0.148); if a dot would then come within 1.5 pt of a legend or leave the axes, the plot fits the least zoom-out, and at that zoom the nearest shift, that keeps every dot clear, and logs "view refitted ..." (last run: `view_pad` 0.762, `view_shift` (0.26, 0.14)). The metric map asks for (0.92, (0.30, 0.10), no rotation) and was refitted to 0.960, (0.38, 0.04). Both layouts are in
+`12_ecoli_endpoint_summary.csv`. PCoA packs most dots into a tight cluster, so at the last run 6 of the 73 grey
+lines had no arc that clears the other dots and were left out; the script prints the count for the PCoA map.
+**Models legend (user-directed, 2026-12-02):** the model labels on the map were removed and the models legend is
+back, at the top left: one marker per model (the same shape as inside its dots) with its number of endpoints in brackets (every dot of the model, so 13 for `eos5eya`, which includes the consensus), sorted from most to fewest, ties alphabetical. Every ring is black (user-directed, 2026-12-02; the purple model tones were removed). The fitted view
+keeps the dots clear of the legend text. The label placement code
+(`EcoliEndpointMapPlot._callout_ring`, `CALLOUT_RING` and `CALLOUT_ADJUST` in the script) is kept but no longer
+used: pass `callout_ring=CALLOUT_RING, callout_adjust=CALLOUT_ADJUST` to draw the labels again, with the earlier
+view settings already in the script.
+**Seeds:** PCoA has no random start, so a seed changes nothing. `--n-seeds N` additionally draws N
+metric-MDS (SMACOF) layouts from random starts (seeds 42, 43, ...) into `output/12_ecoli_endpoint_map/seeds/`,
+each rotated or reflected onto the PCoA layout so they can be compared by eye (no distance changes).
+The seeded maps use the default view, not the one tuned for the main map, so a label can overlap a dot in a
+seeded map.
+**Layout quality:** Spearman rho between shared count and map distance is printed (-1 would be a
+perfect layout; -0.52 at the last run). Only distances between dots mean anything.
+**Annotations:** `config/ecoli_endpoints_summary.csv` is curated by hand. Its training sizes came
+from a table that is not in the repo, so they cannot be regenerated. The `eos8bpb` row comes from the MechGate
+preprint (arXiv 2610.33809, Section 2.7): training set 16,237 molecules (4,582 active), active = MIC <= 8 ug/mL,
+built on ChEMBL, no strain named; the same size is in `config/model_training_sizes.csv` (2026-12-03). The
+training-data sizes of the other `eos8bpb` measures (45 to 933 molecules) are not used here.
 
-**Cell value: the RAW top-1000 shared-actives COUNT, not Jaccard (user-directed, 2026-09-03,
-replacing an initial Jaccard-index version).** How many of the two endpoints' top-1000
-highest-scoring compounds are the literal same compounds — the quantity step 10's own overlap matrix
-draws (`eval_auroc_matrix.overlap_matrix`), here computed generically per column pair by
-`eval_correlations.topn_overlap_matrix` (a new sibling of `topn_jaccard_matrix`, ADDED rather than
-sharing code with it — that function's cached output already backs step 09's committed CSVs, so it
-was left untouched). The underlying top-1000 SETS still need no new computation for E. coli's 24
-endpoints (step 09 already validated them), but the cache stores the Jaccard ratio, not the count,
-so getting the count means one fresh top-1000 pass over the pathogen's raw columns (read from step
-07's parquet). Cross-checked against the step-09 cache by converting back to Jaccard
-(`jaccard = inter / (2*CUTOFF - inter)`, EXACT here since every endpoint has far more than 1000
-scored compounds, not merely approximate) — passed at max |delta| ~1e-8 on every run so far.
+## 13_reference_library_projection.py
+**Current format (2026-12-06, user-directed).** All four methods (PCA, UMAP, t-SNE, TMAP) are drawn in
+the UMAP format: a 2 × 8 grid of the 15 organisms in step 10's AUROC-matrix order, each showing its top
+1000 compounds by step 10's own aggregate score as a density-shaded scatter, with a vertical density
+key in the 16th cell. The same compounds are drawn in every method's figure. Step 10 must run first
+(the script stops otherwise). `13_top1000_per_pathogen.csv` (per-pathogen top 1000 by `consensus_score`)
+is still written because step 14 reads it. The eos3dys (CoAdd) figure, its CSV
+(`13_coadd_top1000_per_endpoint.csv`) and its code were removed, as were the older 4 × 4 per-pathogen
+grids for PCA/t-SNE/TMAP. The history below describes earlier versions.
 
-**An extra predictor node, one per pathogen, per `RUNS[*]["predictor_family"]` (user-directed,
-2026-09-03): `abx` (resemblance-to-known-antibiotics) for E. coli, `cytotox` (cytotoxicity) for
-P. falciparum.** Neither is in step 09's cache — step 09 is bioactivity-only by design — so each is
-folded into its pathogen's own fresh top-1000 pass above, over the pathogen's raw endpoint columns
-plus step 10's own merged `{family}__merged__rank_sum` column
-(`eval_auroc_matrix.merged_predictor_scores`, only the one family named in that pathogen's `RUNS`
-entry). `eval_predictor_performance._assert_key_alignment` verifies the parquet and each family's
-CSV (`08_abx_matrix_named.csv` / `08_cytotox_matrix_named.csv`, from `PREDICTOR_CSV`) share one row
-order before the two are combined positionally, the same guard step 10 runs before its own merge —
-checked once per distinct family actually used in `RUNS`, not once per pathogen.
+Visualises where the reference library sits in chemical space, highlighting each pathogen's
+highest-predicted-activity compounds. `eos1klk` (fetched by `00_download_data.py`) computes four 2D
+projections of the library — PCA, UMAP, t-SNE, TMAP; each gets its own figure: a silver background of the
+full library's density, with each of the 15 pathogens in `config/pathogens_of_interest.csv` getting its own
+panel showing its `PROJECTION_TOP_N` highest-scoring compounds (by `consensus_score`) in crimson. This is a
+**rank cutoff (top-N), never a score threshold** — no `consensus_score` cutoff value is chosen or reviewed,
+only a compound count. Analysis in `src/eval_projection.py`, figures in `src/plots_projection.py`; writes to
+`output/13_reference_library_projection/`.
+**The UMAP panel is redrawn to match step 10's AUROC matrix exactly, so it now differs from the PCA/t-SNE/
+TMAP panels described above** (`Matrix14OrderedUmapGridPlot` in `src/plots_projection.py`,
+`matrix10_top_n_per_organism`/`run_matrix10_umap` in `src/eval_projection.py`):
+- **Row order** matches step 10's phylogeny-within-organism-class order exactly (read from
+  `output/10_auroc_matrix/10_row_order_comparison.csv`'s `phylo_position`), not the alphabetical order the
+  other three methods still use.
+- **Top-1000 selection** is step 10's own aggregate per-organism score (rank-pct-scaled endpoints averaged
+  per organism, read straight from `output/10_auroc_matrix/10_organism_scores.parquet`), not this script's
+  own per-pathogen `consensus_score`. **These are different compound sets** for any organism with 2+ merged
+  endpoints — only the five single-endpoint organisms (Campylobacter, Enterobacter, E. faecium, H. pylori,
+  S. pneumoniae) are guaranteed identical to the PCA/t-SNE/TMAP top-1000.
+- **Optional, not fatal, if `10_auroc_matrix.py` has not been run yet** (changed 2026-09-01 — see the
+  "Pipeline reorganization" note after step 07 for why). Every other output of this script — the
+  background grids, the per-pathogen PCA/t-SNE/TMAP panels, the coadd panels — has no dependency on
+  step 10 and is produced regardless. Only this one panel needs it; if step 10 hasn't run, the UMAP
+  panel falls back to this script's own per-pathogen `consensus_score` ranking (the same one PCA/
+  t-SNE/TMAP use) with a printed note, and rerunning this script after step 10 upgrades it to the
+  matched panel. Before this fix, the check ran at the top of the script and blocked EVERY output on
+  step 10 — which was one leg of a real circular dependency (this script's background also gates
+  steps 11/14/16's figures, and those steps' matrices used to gate step 10 in turn).
+- **Density-shaded scatter, one shared colour scale** — user-directed, revised 2026-09-01 (the original
+  4-hue `spectrum_cmap(OVERLAP_MATRIX_SPECTRUM)` read as busy/uneven at this scale): each panel's top-1000
+  points are shaded by local KDE density (`scipy.stats.gaussian_kde`) through
+  `stylia.DivergingColormap("crimson_cobalt").cmap.reversed()` — the house "coolwarm" equivalent (also the
+  hue pair matrix 14's own AUROC matrix uses), cool cobalt = sparse, warm crimson = dense, one shared scale
+  across all 15 panels. Points are drawn sparsest-first so the densest cluster in each panel is always on
+  top, never partly painted over by sparser points. Marker size is smaller than the PCA/t-SNE/TMAP panels'
+  (`MATRIX10_UMAP_POINT_SIZE = 2.5` vs `POINT_SIZE = 4`), sized for the smaller panel below.
+- **Footprint: `cells=(1.8, 3.0)` = 90 x 54 mm** — user-directed, "half of stylia's two-column print width"
+  (180 mm / 2 = 90 mm) for a 3-row x 5-col grid of strictly square 18 mm panels (90 mm / 5 cols = 18 mm;
+  3 rows x 18 mm = 54 mm). A fractional-cells figure per the sanctioned exception in
+  `docs/figure_conventions.md`.
+- **No frame, no ticks, no "UMAP 1"/"UMAP 2" axis labels, no marker legend, no class-colour swatch**
+  (the last two dropped 2026-09-01, user-directed) — the only panel chrome is the pathogen name, drawn as a
+  real `loc="left"` axis title (the same mechanism `plotting_utils.roc_panel` uses for its own per-cell
+  identifier) so it sits in the space above the axes and can never overlap a scatter point, however the
+  data happens to be laid out.
+- **Fixed axis range `(-1, 1)` both axes** — user-directed. The real UMAP extent runs slightly wider on both
+  axes (roughly `-1.17` to `1.09`, per `13_umap_background.csv`), so a thin sliver of the outer background —
+  and possibly a handful of top-1000 points — falls outside this fixed frame and is not drawn.
+**Memory:** only one pathogen's `key` + `consensus_score` columns (of each ~424 MB prediction file) are read
+at a time, immediately reduced to its `PROJECTION_TOP_N` highest rows and discarded — no more than one
+pathogen's raw scores, and never all 15 prediction files, are held in memory together. The score ranking
+does not depend on projection method, so each pathogen's top-N is computed once and reused across all four.
+**Second figure family — the same view from `eos3dys` (CoAdd), UMAP only.** Alongside the 15 ChEMBL-derived
+pathogen models, the script draws one more grid driven by a single independent predictor: `COADD_MODEL_ID`
+(`eos3dys`, `coadd-antimicrobial-activity`, an array of LazyQSAR models trained on CoADD screening data),
+which covers **9** of the same organisms. Same library, same layout, same background grid (reused, not
+recomputed) and the same top-1000 rank cutoff, so the two families can be read side by side: agreement is
+evidence from an independently trained model, disagreement is a finding.
+- **`eos3dys` has no `consensus_score`** — its 22 outputs are independent per-strain, per-assay endpoints —
+  so its top 1000 is ranked **per endpoint**, on that endpoint's own score, not per organism. Still a pure
+  rank cutoff.
+- **Endpoints are grouped onto organisms, one panel each** (9 panels, 3x3 grid). Seven organisms carry 1–2
+  endpoints; **E. coli and P. aeruginosa carry 4 each** (extra strains: `lpxC`/`tolC`, `PAO397`). Endpoints
+  sharing a panel are drawn as shades of one hue, with the **darkest shade the wild-type reference strain**
+  — that ordering comes from `config/endpoint_selection.csv` row order, which happens to list wild-type
+  before sensitised/resistant. Each endpoint's name is printed in its own shade, so the annotation is the
+  key (a shared legend cannot name endpoints that differ per panel).
+- **Endpoint set** = the `eos3dys` rows of `config/endpoint_selection.csv` with
+  `assay_type == "bioactivity"` → **20** endpoints. This excludes its two `Homo sapiens` columns
+  (`cytotoxicity_ic50`, `hemolitic_activity`), which are selected in `config/cytotoxicity_models.csv` and
+  belong to step 16 instead.
+- **UMAP only** (`COADD_PROJECTION_METHOD`) — 9 organism panels at four methods each is 4x the panels for
+  no added insight, and UMAP is the layout the pathogen figures are read from. Same rationale as
+  `TOX_PROJECTION_METHOD`; the engine takes the method as an argument, so this is revisable.
+**Key decisions, for review:**
+- **Top N per pathogen** (`PROJECTION_TOP_N`, in `src/default.py`) is **1000** — user-directed. The same
+  count is used per endpoint for the `eos3dys` family.
+- **Grid resolution** (`PROJECTION_BINS`) for the silver background density is **60x60** cells per method —
+  sized to stay legible at the ~30x30 mm panel size in a 15-pathogen small-multiples grid, not a fitted
+  value.
+**Known metadata gap (not fixed here):** `eos3dys`'s Airtable `Target Organism` field omits *Escherichia
+coli* although the model has four E. coli endpoints. This figure reads organisms from
+`config/endpoint_selection.csv`, so it is unaffected, but the Airtable record should be corrected.
 
-**P. falciparum (malaria) added 2026-09-03, with a `consensus_only` collapse (user-directed).**
-P. falciparum has 64 selected bioactivity endpoints — `eos4an7` ("antimicrobial-activity-
-pfalciparum") alone contributes 24 raw ChEMBL/PubChem sub-assay columns plus its own
-`consensus_score`. At the fixed 180x180 mm page-width footprint this step draws at (see below), a
-65 x 65 matrix (64 + the extra predictor node) would put each cell at ~2.8 mm — too small to keep
-the printed values legible. Asked how to handle it; the user's answer was to shrink the node count
-rather than resize the figure: `_select_endpoints` collapses any model with a `consensus_score`
-among its selected columns down to just that one column (models without one are untouched). This
-takes `eos4an7` from 24 columns to 1, bringing P. falciparum to 13 bioactivity nodes + 1 predictor =
-14 — close in scale to E. coli's 25. The rule is opt-in per `RUNS` entry
-(`consensus_only=True`/`False`); E. coli's `False` draws every one of its 24 bioactivity endpoints.
+### Former `08_physchem_matrix.py` — folded away 2026-09-01, its stats/figures removed 2026-09-02
+*History note: step numbers and script names below are as they were on its date; today's numbers are in the map at the top of this file.*
 
-Figure (`src/plots_pathogen_endpoint_matrix.py`, `PathogenEndpointMatrixPlot`) follows the same
-conventions as step 10's matrices (`src/plots_auroc_matrix.py`): diagonal blanked to NaN with a
-dashed outline (self-overlap is `CUTOFF` by construction, not a measurement), continuous colour
-scale via `plotting_utils.spectrum_cmap(OVERLAP_MATRIX_SPECTRUM)` with `Normalize(0, top_n)` —
-literally step 10's own raw-count `continuous_color=True` overlap-matrix scale, now reused here
-instead of diverging from it. A left-hand colour track (one swatch per source model — plus the
-extra predictor as its own group — via `plotting_colors.distinct_colors`) plus a legend groups
-same-model endpoints (e.g. E. coli's eos5eya, 11 ChEMBL sub-columns) so cross-model vs. same-model
-agreement is visible at a glance, not just readable off the axis labels. `cells=(6, 6)` — full
-180x180 mm page width — for every pathogen currently in `RUNS`.
+This script no longer exists as its own file/folder, and its history has two stages. **First
+(2026-09-01):** its matrix-building half (raw physchem calculation, column naming, the "all 22 kept
+though 5 are near-redundant" and "upstream spelling kept" notes) moved to `06_property_matrices.py`
+above, and its stats/figures half (endpoint stats CSV, the 22-panel distributions grid, the
+3-descriptor UMAP panel) moved to `12_confounder_analysis.py`, next to the predictor-performance
+analysis that was physchem's only remaining consumer. **Second (2026-09-02, user-directed):** that
+stats/figures half was removed from step 12 entirely, not moved again — it tested nothing about
+activity, and step 12's whole point is the confound check, so a purely descriptive block of physchem
+figures didn't belong there. Physchem itself is unaffected: its matrix (step 06) still feeds step
+14's predictor-performance analysis as one of the three property families, unchanged; only its
+standalone per-descriptor stats/distributions/UMAP are gone. **All prior findings quoted under this
+heading are historical** (from before the 2026-09-02 removal) and recoverable from `git log` if the
+per-descriptor stats/distributions are ever needed again: 5 near-redundant descriptors (verified on
+200k rows: `n_rings`/`n_aliphatic_rings`/`n_aromatic_rings`/`n_saturated_rings` each exactly the sum
+of their two carbocycle/heterocycle components; `n_radical_electrons` 0 for all but ~38 of 200,000),
+observed ranges MW 198.9–699.5 / cLogP −2.0–7.0 / `n_rings` ≤ 6 (the library's filter, not the
+model's), and the three misspelled Datamol column names kept verbatim to match the real CSV header.
 
-Console summary reports strongest/weakest pairs (as integer counts), per-group and per-sensitivity
-(wild-type/sensitized/resistant/predictor) counts, and flags (not filters) any node whose median
-shared-actives count against every other node in that pathogen's own matrix sits below
-`round(0.05 * CUTOFF)` — an informal report threshold carried over from the metric this step used
-before switching to counts, not a scientific cutoff (nothing is dropped on it). E.g. E. coli's
-`eos5nqn` sensitized-strain columns, or (unsurprisingly, given the aggressive collapse) most of
-P. falciparum's 14 nodes. Interpreting *why* is left to the user, per `CLAUDE.md`'s sign-off rules.
+## 14_abx_projection.py
+**Enrichment figure (2026-12-06, user-directed).** Only the bubble grid (`14_abx_enrichment_bubbles` +
+`_key`) is kept alongside the heatmap; the triangle variant, its key and its code were removed. Bubble
+size is now |log2(odds ratio)| capped at `ABX_ENRICHMENT_LOG2OR_CAP` (10), as the triangles were, so
+depleted (blue) cells are sized like enriched ones; odds ratio 0 is the smallest bubble. The raw
+odds-ratio size cap `ABX_ENRICHMENT_OR_SIZE_CAP` (1000) was removed from `src/default.py`.
+**Layout (2026-12-07, user-directed):** pathogens down the rows (left), shortened class names along the
+bottom, colour bar on the right (ticks every 2.5, tick marks and outline as thin as the 0.5 pt frame); the page was set to
+**94 × 60 mm** and is now **97.7 × 60 mm** after adding, left of the grid, step 10's pathogen-class colour band (no text; names
+moved left of it). Columns keep the eos19mt order except Penams, placed right after Penicillins (`BUBBLE_CLASS_AFTER`; it is the
+penicillin core). The grid frame is fixed at
+61.48 × 31.6 mm (`BUBBLE_FRAME_MM`, tuned so the page comes out at that size), so cells are 2.46 × 2.11 mm;
+bubbles are sized in points and drawn as true circles. (A vertical layout with classes as rows was tried the
+same day and dropped.) Class names are shortened only where the dropped word is implied by the kept one
+(`BUBBLE_CLASS_LABELS`): Aminoglycosides (aminocyclitols), Aminopyrimidines (the eos19mt class is any
+2- or 4-aminopyrimidine, CHEBI:38338; trimethoprim is only its drawn example), Ansamycins, macrolides (rifamycins are ansamycins), β-lactams (all), Carbapenems, Cephalosporins,
+Penicillins (all β-lactams), Phosphonates (phosphonic acid der.), Polyketides I / II, Quat. ammonium.
 
-**Output filenames changed with the metric switch** (`15_{code}_overlap_top1000_matrix.csv` /
-`15_{code}_endpoint_overlap_top1000_matrix.*`, was `..._jaccard_...`) — the earlier Jaccard-named
-files are left on disk from the prior run rather than deleted automatically (`CLAUDE.md`: never
-delete files without explicit confirmation).
+The antibiotic-resemblance score matrix's endpoints on the library UMAP, plus their pathogen
+enrichment. **Matrix-building moved to `08_property_matrices.py` on 2026-09-01** (see the "Pipeline
+reorganization" note after step 07) — this step now reads `08_abx_matrix_named.csv` directly rather
+than rebuilding it from `config/antibiotic_resemblance.csv`'s 55 selected endpoints across 4 models,
+so it no longer needs a raw prediction file open. Everything below is otherwise unchanged: same
+column naming (`abx__{model_id}__{column_name}`, a constant group code in the pathogen slot), same
+un-normalized convention. Engine `src/eval_abx_matrix.py`, figure `src/plots_abx_projection.py`;
+writes to `output/14_abx_projection/`.
+**The highlight rule is not a rank cutoff.** 44 of the 55 endpoints are binary or small integer counts,
+so each panel shows every compound with a value > 0, capped at `PROJECTION_TOP_N` — never padded. **19
+endpoints hit that cap**, so their panels show an arbitrary key-ordered subset, not the full flagged
+set; read each panel's `n_shown/n_nonzero` annotation.
+**4 endpoints are constant zero library-wide** (`arsenic_cpds`, `b_lactamase_inhibitors`,
+`lipopeptides`, `polypeptides`) and are omitted from the **figure only** — they remain in the matrix and
+the stats CSV. 32 of 55 have fewer than 1000 non-zero compounds. 66 missing values, kept.
+**Reuses step 13's `13_umap_background.csv`** rather than recomputing the density, so its panels are
+directly comparable to the pathogen ones. **Point colour (2026-12-07, user-directed):** the points are coloured by their own density on step
+15's scale (cobalt → periwinkle → crimson, `plots_projection.density_scatter`), with step 13's vertical
+"Relative density" key in the grid's first empty cell, captioned "Non-zero compounds (max 1000)".
 
-**Chord (circos-style) diagrams, one per mode in `RUNS[*]["chord"]` (a list; currently
-`["cluster", "abx"]` for E. coli only), added 2026-09-03 (user-directed) as ALTERNATIVE views of the
-exact same matrix — no new data, the same `sub`/`model_id` `run_pathogen` already built.**
-`PathogenChordPlot` (`src/plots_pathogen_endpoint_matrix.py`) places the bioactivity endpoints on a
-ring and draws a proper circos RIBBON (wide where it leaves each endpoint's own arc span, pinched
-toward the centre) between every pair with a nonzero shared-actives count — coloured by that count,
-on the identical `Normalize(0, CUTOFF)` scale the matrix's own colorbar uses, so the two figures read
-as one system. No filtering happens: a zero-count pair is simply not drawn, so an endpoint that turns
-out to correlate with nothing in this set shows exactly that — a ring position with no ribbons —
-rather than being pre-judged out.
+### Pathogen top-1000 x eos19mt antibiotic-class Fisher enrichment (replaces the former Jaccard/UMAP
+overlap analysis, 2026-09-01)
+For every pathogen and every one of eos19mt's 38 antibiotic structural classes (not the mixed
+9-endpoint, 4-model set the earlier overlap version used — "belonging to specific antibiotic classes
+as defined by eos19mt" is the question actually asked), tests whether being in the pathogen's top
+`PROJECTION_TOP_N` (by `consensus_score`, from step 13) is associated with belonging to the class
+(value > 0), via a one-sided (`alternative="greater"`) Fisher exact test over the full ~1,355,109
+compound reference library. Analysis in `src/eval_abx_enrichment.py`, figure in
+`src/plots_abx_enrichment.py`; both replace and delete `src/eval_pathogen_abx_overlap.py` /
+`src/plots_pathogen_abx_overlap.py` and their outputs (user-directed).
 
-**Built on pyCirclize (`Circos.chord_diagram`), an explicit, user-confirmed exception to this repo's
-"stylia only" plotting rule (`CLAUDE.md`), scoped to the chord figure alone.** The first version drew
-ribbons as plain matplotlib line strokes (uniform width along their length); that can never produce
-the wide-at-the-rim, pinched-at-the-centre shape a real circos ribbon needs — that shape comes from
-each ribbon claiming a genuine ARC SPAN on both its endpoints, proportional to that link's share of
-the endpoint's total connectivity, which pyCirclize solves rather than hand-rolled Bezier geometry.
-`pycirclize==1.10.1` was added to `requirements.txt` (pulls in `biopython` transitively — pyCirclize's
-own genomic-track features, unused here). Two correctness/integration issues found and fixed while
-building this:
-- **`Circos.chord_diagram` treats its input as a DIRECTED matrix.** Fed the full symmetric
-  shared-count matrix it draws every pair TWICE (verified against toy data: a 3-node symmetric matrix
-  produced 6 links and double-counted sector sizes). Fixed by zeroing the lower triangle before
-  handing the matrix over, using a rule fixed by each label's position in the ORIGINAL column order —
-  independent of whichever ring `order` is active — so the same pair is never dropped or duplicated
-  regardless of ring order.
-- **The predictor bar track needs a visible edge colour, not just a fill.** `Track.bar(..., ec="none")`
-  rendered completely invisibly in the full pipeline (though NOT in simplified reproductions using a
-  contrasting palette) — the ribbons converge from the ideogram ring right through the bar track's own
-  radius band, and a same-magnitude ribbon is the exact same colour as the bar sitting on top of it.
-  Caught by forcing a black edge on the bars during debugging and comparing; fixed with a permanent
-  `ec=INK, lw=0.5` on every bar.
-- Separately, `circos.colorbar(...)` must be called BEFORE `circos.plotfig(...)`, not after — it only
-  queues a deferred draw function that `plotfig()` executes once; called afterward, the queued draw
-  never fires and the colorbar silently never appears.
+**Contingency table**, per (pathogen, class) pair, over the full library:
 
-`Circos.plotfig(ax=polar_ax)` accepts an existing `PolarAxes` — `_new_polar_axes(cells)` builds one
-sized by the exact same cells-grid maths `BasePlot.__init__` uses (`stylia.create_figure` has no
-`projection="polar"` support), then hands it to `BasePlot.__init__`'s normal "ax was supplied"
-branch, so `BasePlot.save()` (PNG + PDF via `stylia.save_figure`) needed no changes.
+```
+                      in top-N     not in top-N
+    class member         a              c
+    not class member     b              d
+```
 
-**Known cosmetic limitation, not fixed:** pyCirclize's own sector-label placement can crowd two
-very-low-connectivity neighbouring sectors' labels together (E. coli's `eos5nqn:hts_activity` /
-`eos5nqn:tolc_activity`, both near-zero-degree nodes) — a real circos-diagram trade-off when sector
-arc width is proportional to connectivity, not something worth fighting pyCirclize's own layout for.
+Compounds with a missing value in that class's column are **excluded from the pair's table**
+(never imputed to 0) — the class's own missingness. `scipy.stats.fisher_exact` on `[[a, b], [c, d]]`
+gives `(odds_ratio, p_value)`. A class with **no variance** over the resulting universe (e.g. the
+four constant-zero eos19mt columns — `arsenic_cpds`, `b_lactamase_inhibitors`, `lipopeptides`,
+`polypeptides`) has nothing to test: its `odds_ratio`/`p_value` are `NaN`, not a
+computed-but-meaningless value.
 
-**Two ring-ordering modes** (`_ordered_labels`), because the FIRST version placed endpoints in the
-matrix's model-grouped order and — with ribbons between essentially every pair — looked like an
-arbitrary mandala rather than showing structure:
-- `order="cluster"`: hierarchical clustering on `CUTOFF - shared_count` as the dissimilarity
-  (`scipy.cluster.hierarchy.linkage(..., optimal_ordering=True)`, SciPy's actual optimal-leaf-
-  ordering algorithm — minimizes the sum of distances between RING-ADJACENT leaves, not just a plain
-  dendrogram traversal — the same family of technique step 10's phylogeny dendrogram already uses in
-  this repo, applied here to connectivity instead of taxonomy). Endpoints that share a lot of
-  compounds end up adjacent, so strong ribbons become short local arcs and real structure becomes
-  visible: on the current data this pulls out one visibly tight, highly-connected block (the
-  wild-type/ATCC/consensus-heavy endpoints) with the weak/near-isolated columns (several `eos5eya`
-  ChEMBL sub-columns, `eos5nqn`'s two sensitized-strain columns) pushed to the opposite arc, barely
-  linked to anything. This generally does NOT keep same-model endpoints adjacent — it orders by
-  actual connectivity instead, which is the point.
-- `order="abx"` (by convention, the pathogen's own `predictor_family`): a direct descending sort by
-  overlap with the predictor node, placed clockwise from 12 o'clock — verified on the rendered figure
-  to run monotonically from `eos3f8h:ecoli` (348 of 1000) down to `eos5nqn:tolc_activity` (0). A
-  different question from clustering, answered independently of ribbon structure: "which endpoints
-  look most like a known antibiotic," as a ranking.
+**Row order** is eos19mt's 38 classes in `config/antibiotic_resemblance.csv`'s file order — verified
+to match the model's own native output order (`eos19mt_v2.csv`'s header). **Column order** is the 15
+pathogens in step 10's phylogenetic order, reusing `eval_auroc_matrix.bioactivity_order` /
+`organism_order` / `phylogeny_organism_order` rather than re-deriving it, so this matrix's columns can
+never disagree with the AUROC matrix's rows.
 
-Output filenames carry the mode (`15_ecoli_endpoint_chord_top1000_cluster.*` /
-`..._abx.*`) — the original unsuffixed `15_ecoli_endpoint_chord_top1000.*` from the single-order
-version is left on disk, not deleted (`CLAUDE.md`: never delete without confirmation).
+**`14_abx_enrichment_long.csv`** — 570 rows (15 pathogens x 38 classes): `pathogen_code`, `pathogen`,
+`column_name`, contingency counts `a,b,c,d`, `n_class_nan`, `odds_ratio`, `p_value`, and a
+Benjamini-Hochberg-adjusted `p_value_fdr` (for reference only — the wide matrices below and the
+figure's asterisks always use the raw, unadjusted `p_value`, since multiple-testing correction was
+not part of what was asked).
 
-**The chord figures ALSO collapse each model to its consensus score (user-directed, 2026-09-03) —
-`_collapse_to_consensus` (`scripts/15_pathogen_endpoint_matrix.py`), applied to a `chord_sub`/
-`chord_model_id` copy right before the chord loop, never to `sub` itself, so the matrix keeps every
-endpoint unchanged.** Same rule as `_select_endpoints`'s `consensus_only` (any model with a
-`"{model}:consensus_score"` label among its columns keeps only that label; a model with none,
-including the predictor node, is untouched), just applied post-hoc by label instead of pre-hoc on
-the selection CSV. For E. coli this takes `eos5eya` from 13 raw ChEMBL/PubChem sub-columns down to
-its own `consensus_score`, and the chord node count from 25 to 13 — a reader comparing 24 crowded
-ribbons gets more signal from one ribbon per model than from a model's own sub-assays mostly talking
-to each other. Printed when it changes anything (`"chord figures collapsed N -> M nodes"`).
+**`14_abx_enrichment_odds_ratio.csv` / `14_abx_enrichment_pvalue.csv`** — the two 38 x 15 wide
+matrices (rows = classes, columns = pathogens, both orders above), raw values, one metric each.
 
-**The predictor node (`abx` for E. coli) is deliberately NOT a 25th ribbon node.** Per the user's
-explicit request, it is drawn as a radial bar track around the ring instead — one
-`matplotlib.patches.Wedge` (an annular sector; its own `width` argument makes it a polar bar with no
-custom geometry needed) per endpoint, length/colour on the same scale as the ribbons, plus one dashed
-reference circle at a round value for scale. This keeps "how antibiotic-like does this endpoint's
-own top-1000 look" a single glance around the ring rather than one more crowded ribbon.
+**Figure** (`14_abx_enrichment_matrix`): colour = `log2(odds ratio)`, diverging around 0, clipped at
+`ABX_ENRICHMENT_LOG2OR_CAP` so the 0/infinite odds ratios that occur (e.g. `glycopeptides` has a
+single non-zero compound library-wide, so it lands either entirely inside or entirely outside a
+pathogen's top-N) still render at the scale's extreme rather than breaking the colormap — the printed
+cell text is always the TRUE odds ratio, never the clipped colour value. A trailing `*`/`**`/`***`
+marks the raw p-value at `ABX_ENRICHMENT_SIG_THRESHOLDS` (0.05/0.01/0.001) — a display convenience,
+not a multiple-testing claim. One top track shows each pathogen's `organism_class`.
 
-A small `_model_color_map(model_id)` helper was extracted from `PathogenEndpointMatrixPlot`'s
-previously-inline 2 lines and is now shared by both classes, so a model always gets the exact same
-colour on the matrix's track and the chord diagram's node dots — checked visually, not just by
-construction. The legend's vertical position is measured (`Text.get_window_extent`, not guessed) to
-sit just below the lowest rendered endpoint label — chord labels radiate outward by varying amounts
-depending on rotation, so a fixed axes-fraction offset (the matrix figure's approach) either
-overlapped the bottom labels or left an oversized gap.
+## 15_abx_class_scaffolds.py
+Draws one structure figure per eos19mt antibiotic class motif from `config/abx_class_scaffolds.csv`
+(no network, no other input). Figure code in `src/plots_abx_structures.py`; writes to
+`output/15_abx_class_scaffolds/`.
+**Scope: 24 of eos19mt's 38 classes** (user-selected, 2026-12-03). eos19mt defines each class by ChEBI
+ontology terms (its `criteria.py`), not by a structure, so every motif is a drawing chosen for this
+paper: the ChEBI term's generic SMILES where it has one (beta-lactams, penicillins, carbapenems,
+cephalosporins, phenols, quaternary ammonium, sulfonamides), otherwise hand-drawn from the ChEBI
+definition and reviewed by the user. The `smarts` column is only used to check example molecules; it
+does not define class membership. The two macrocycle classes (`ansamycins_rifamycins_macrolides`,
+`polyketides_type_1`) draw a 14-membered lactone as a typical size; their label states the rule
+(ring >= 12 atoms).
+**Drawing:** the molecule-auditing skill's `svg_for()` recipe (CoordGen, `bondLineWidth = 1` at its 250
+px panel, `clearBackground = False`, `PrepareAndDrawMolecule`) plus black atoms, rendered at 600 dpi
+with line width and labels scaled up to keep that look. **One shared scale** for all motifs (the
+largest at which every motif fits a 1 x 1 cell; set by the tetracycline core), so bonds and labels are
+the same size in every file; `15_motif_scales.csv` records each drawing's measured scale. The RDKit
+image is placed in a `BasePlot`, so the PDF holds it as a raster image, not vector paths
+(user-directed, to keep the exact RDKit look; confirmed acceptable 2026-12-05).
+**Class-list check:** the 24 motifs are the 24 classes step 14 draws on the 2026-11-30 snapshot.
+Because the list is curated by hand, step 15 compares it with step 14's
+`14_abx_enrichment_odds_ratio.csv` (same "drawn" rule as step 14) and prints a WARNING if they differ;
+it does not stop. Run step 14 first for the check to apply.
+**Cropped files (2026-12-07, user-directed):** each motif file is cut to its drawing plus a 0.5 mm white
+margin (`CROP_MARGIN_MM`) instead of a 30 x 30 mm panel, so files range from about 7.6 x 6.7 mm
+(quaternary ammonium) to 28.1 x 10.8 mm (tetracycline core). The drawing scale is unchanged and shared,
+so placed at 100% the structures keep their relative sizes.
+**File numbers (2026-12-07, user-directed):** each motif file is `17_<NN>_<class>`, where `NN` is the class's
+row in step 14's bubble grid (01 = top), so the files sort in that order for placing by hand. A row
+with no motif keeps its number unused (14, Nucleosides, on the current snapshot; the numbers follow the bubble grid's order,
+so Penams is 10).
+**Transparent background (2026-12-07, user-directed):** every step 15 file (single motifs and the row) is
+saved with a transparent background: PNGs carry an alpha channel, PDFs have no page fill and hold each
+structure as an image with an alpha mask (`BasePlot.transparent`, read on the fixed-page save path).
+**Top-10 row (2026-12-07, user-directed):** `15_motif_row_top10`, one horizontal row of 100 x 15 mm (at most
+100 mm long and 15 mm tall) under step 14's bubble grid, in step 14's column order. **Selection:** the
+10 classes with the most filled red bubbles in step 14 (odds ratio > 1 and p < 0.05, over the 15
+pathogens): β-lactams (all) 10, Cephalosporins 9, Fluoroquinolones 8, Quinolines 11, Quinolones 8,
+Polyketides II 6, Carbapenems 5, Depsipeptides 5; four classes tie for the last two places at 4
+(Aminoglycosides, Ansamycins/macrolides, Penicillins, Polyketides I) and the user chose Aminoglycosides and
+Penicillins. Each motif is turned (0-165° in 15° steps; atom labels stay upright) to the angle that
+lets the whole row be drawn largest (`plan_row`): all at one shared scale (73% of the single files),
+at least 1 mm apart, centred on one line, the first and last at the page edges.
+**Bubble figure with the motifs (2026-12-07, user-directed):** `15_abx_enrichment_bubbles_motifs` (100.0 x 75.7
+mm) is step 14's bubble figure, unchanged (rebuilt from step 14's saved odds-ratio and p-value tables), with
+the top-10 row centred on the whole bubble page (pathogen names to colour-bar label), so it overhangs both ends equally, and a 4 mm band between them
+(`LINK_BAND_MM`; 8 mm before, shortened for shorter lines); the motifs sit on the band's top edge (bottom-aligned). Each motif is joined from its bottom centre to the top of its class column by figure 19's
+leader line (thin silver cubic S-curve, `LEADER_WIDTH` 0.4 pt); motifs and columns share one order, so no
+two lines cross.
 
-## xx_eosquality.py
-Scores an Ersilia pathogen model's predictions with [`eosquality`](https://github.com/ersilia-os/eosquality),
-which quantifies how *trustworthy* a run output looks — explicitly **not** the probability
-that a prediction is correct. Two stages: `fit` builds a reference population from the
-model's own predictions on the full Ersilia reference library, then `run` scores an
-arbitrary query set against it. First applied to E. coli / `eos5eya` (2026-09-15).
+## 16_toxicity_projection.py
+Endpoint stats and the toxicity projection for the **cytotox** block (`config/cytotoxicity_models.csv`,
+24 selected endpoints across 4 models: `eos42ez`, `eos7m30`, `eos3le9`, `eos3dys`).
+**Matrix-building moved to `08_property_matrices.py` on 2026-09-01** (see the "Pipeline
+reorganization" note after step 07) — this step reads `08_cytotox_matrix_named.csv` directly rather
+than rebuilding it, so it no longer opens a raw prediction file for the matrix itself. Writes
+`output/16_toxicity_projection/`. Endpoint-stats logic shared with step 08 via `src/eval_property_matrix.py`.
+**Every column here is a prediction**, unlike the physchem block's deterministic descriptors. The two
+must not be treated interchangeably.
+**`eos7m30`'s own 8 physicochemical columns stay `No`** in the config, so `eos4djh` remains the single
+physchem source and no two blocks can disagree about molecular weight or logP.
+**Carrying the model ID matters here:** two models score HepG2 —
+`cytotox__eos42ez__cytotoxicity_hepg2` vs `cytotox__eos3le9__ic50_hepg2_72h_5um` — and the column name
+is what keeps them apart.
+**Endpoint selection is not made here** — it is the manually curated `selected` column. No threshold or
+cutoff is applied; raw outputs pass through unchanged. 0 missing values across all 24 endpoints.
 
-**Full-library fit, no subsampling — forced by the package, not chosen.** `eosquality`
-requires `len(reference) == len(index)` exactly (`quality.py:204-209`) *and* that the
-reference SMILES match the canonical library row-for-row (`quality.py:914-938`). The
-Isaura predictions already staged at `data/processed/annotation_preds_ref_library/{eosid}_v*.csv`
-satisfy both as-is, so they are passed to `fit` directly, uncopied and unmodified.
+### Toxicity projection (merged in from a former standalone script, 2026-08-06)
+The toxicity counterpart of step 13, on the same `eos1klk` chemical-space layout: a silver
+full-library density background with each toxicity endpoint's most toxic compounds, coloured by their
+own density on step 13's scale with step 13's vertical "Relative density" key to the right of the grid
+(captioned "Top 1000 most toxic"; 2026-12-07, user-directed; they were plain crimson before). One
+small-multiples figure (`16_umap_top1000_toxicity`), 24 panels — one per `selected == "Yes"` endpoint in
+`config/cytotoxicity_models.csv` — scored from step 08's cytotox matrix. Analysis in
+`src/eval_tox_projection.py`, figure in `src/plots_tox_projection.py`; writes to
+`output/16_toxicity_projection/`. Panels are labelled with both the endpoint and its model ID, since
+several endpoints read overlapping biology from different models (two HepG2 readouts, three cytotoxicity
+readouts).
+**Top N per endpoint** is `PROJECTION_TOP_N` = **1000**, shared with step 13 — a **rank cutoff, never a
+score threshold**, so no score value is chosen or reviewed, only a compound count.
+**Projection method:** only UMAP (`TOX_PROJECTION_METHOD`) of the four `PROJECTION_METHODS` is drawn —
+24 endpoints x 4 methods would be 96 panels, and UMAP is the layout step 13's pathogen figures are read
+from, so the two are directly comparable. The engine takes the method as an argument if others are wanted.
+**Direction — which end is "most toxic":** all 24 endpoints are ranked **highest-first**
+(`TOX_RANK_DESCENDING`). For the 23 classification endpoints the score is the predicted probability of
+the toxic/active class, so this is direct. `ld50_zhu` is the one regression endpoint and the one genuine
+ambiguity: eos7m30 emits it in `log(1/(mol/kg))`, where the reciprocal inverts the dose scale, so a
+higher value is a *lower* LD50 and therefore more acutely toxic. Note that the eos7m30 column metadata
+labels it `direction: low`, which describes the underlying LD50 dose rather than the transformed value
+actually emitted — **the two disagree, and this was resolved in favour of highest-first by user sign-off**,
+corroborated by its positive Spearman correlation (+0.21 to +0.30) with all six independently-trained
+cytotoxicity models (eos42ez x3, eos3le9 x2, eos3dys) on a 150k-compound sample.
+**Score ranges of each top 1000 are printed to stdout** — worth reading before interpreting a panel, as
+the endpoints are very unevenly saturated: `dili`'s top 1000 spans 0.996-0.999 and `sr_are`'s 0.964-1.000
+(the cutoff separates almost nothing), whereas `nr_ar_lbd`'s spans 0.393-0.863.
+**Memory:** the ~720 MB step-16 cytotox matrix is streamed in chunks reading `key` + the 24 score columns only
+(never the `input` SMILES column, which is most of the file), with each endpoint's running top-N reduced
+after every chunk.
 
-**Four scores, not five:** `typicality`, `extremity`, `support`, `consistency`. The fifth,
-`signal`, is excluded (user-directed, 2026-09-15) — it is opt-in upstream, self-labelled
-provisional (`SIGNAL_FORMULA_VERSION = "gini_v2"`), not exported from `eosquality`'s
-`__init__.py`, and defaults to only 1,000 XGBoost training rows.
-
-**`--max-features` left at eosquality's default of 10** (user-directed, 2026-09-15). This
-is the #1 open TODO in eosquality's own README, and it means any model with more than 10
-numeric columns has the rest dropped by correlation-cluster medoid reduction — for
-`eos5eya`, 3 of 13. The script names the dropped columns on every run so the choice stays
-reviewable. `consensus_score` is likewise kept in the fit, despite being a derived
-aggregate of the other 12 endpoints.
-
-**Two query sets**, both reusing predictions already on disk, no new inference:
-- `random10000` — an **in-sample** random draw (seeded with `RANDOM_SEED`), not a held-out
-  set, because the fit necessarily covers the whole library. It is the null control: every
-  calibrated score is a CDF lookup against the reference's own distribution, so a random
-  draw from that same reference must centre near **0.5 by construction**. If it does not,
-  the fit is wrong and the top-1000 numbers should not be read.
-- `top1000` — the pathogen's 1,000 top-ranked compounds from
-  `output/11_reference_library_projection/11_top1000_per_pathogen.csv`, joined back on `key`.
-
-**Two upstream bugs in eosquality 0.1.0 are worked around, neither by patching it:**
-1. `library/identity.py:52` hardcodes the S3 prefix `.../eosvc-public/eosquality/indices/`,
-   but eosvc publishes to `.../eosvc-public/eosquality/data/indices/` — the `data/` segment
-   is missing and every file 403s. Fixed by setting `EOSQUALITY_REFERENCE_BASE_URL`, which
-   corrects both the index folder and the sibling `libraries/` CSV.
-2. `VectorIndex._check_rdkit_version` (`vectorindex.py:363-377`) compares the running RDKit
-   against the index's build version with a strict string `!=`. The published index is
-   pinned to RDKit **2026.03.1**, hence the `rdkit==2026.3.1` pin in `requirements.txt`.
-   The script checks this up front rather than letting `fit` die inside a subprocess.
-
-**Cross-pathogen table.** `output/xx_eosquality/xx_all_pathogens_summary.csv` is merged
-incrementally — re-running one pathogen replaces only its own rows — so the 15 can be run
-one at a time, using `src/chembl_models_analyses_common.py`'s `merge_into_combined_summary`.
-
-All 15 models ran clean (2026-09-15, ~150 s each): every control median within **0.017** of
-0.50, zero NaNs. Note `support` is identical (0.497) across all 15 controls by construction —
-it reads only fingerprint space, never model outputs, and the seeded control draws the same
-molecules each time.
-
-**Figure 3 panel** (`xx_eosquality_pathogen_quality`, 3 × 6 cells, drawn by `src/plots_eosquality.py`).
-One file, four score columns (typicality, extremity, support, consistency), 15 pathogen rows in the
-step 10 / 12 phylogenetic order (`pathogen_phylo_order`). Each row pairs the top-1000 box (crimson)
-with the random-control box (silver). Only the calibrated scores are shown, never the `_raw` ones.
-Boxes come from the summary CSV's quartiles, and **whiskers span min–max** because the summary
-holds no per-compound values to compute 1.5 × IQR whiskers. The dashed line is the 0.5 null.
-Typicality ≈ 0 and extremity ≈ 1 on every top-1000 set **by construction**: the selection is made on
-extreme outputs. They are shown anyway (user-directed, 2026-10-01). The panel is drawn automatically
-once the summary covers all 15 pathogens; `--plot-only` redraws it without re-scoring.
-
-The ~2.2 GB reference library is fetched into the `~/.eosquality/` **package cache**, not
-into `data/` — the same status as the ersilia models under `~/eos`, and the reason this is
-not routed through `00_download_data.py`. See the `NOTE:` in Section 1 of that script.
-**Run this script in the `paper` conda env** (which includes eosquality).
-
-## 16_eosquality_training.py
+## 17_eosquality_training.py
 Scores a seeded random sample of the Ersilia reference library against each model's **training sets**
 with the **pre-fitted eosquality artifacts** (nothing is fitted here): how far does the library sit from what
 each Figure-3 model was trained on? Artifacts are `<eos_id>_<vN>_domain.zip` files fetched by
 `00_download_data.py` (`--eosquality-only`, uses `eosquality.catalog()` / `fetch()`) into
-`data/raw/eosquality_artifacts/`, fitted on the Ersilia reference library v0 with eosquality 0.4.0.
-One group per (model, organism) of the pathogen-subset endpoints (`config/08_endpoint_selection.csv`),
+`data/raw/eosquality_artifacts/`, fitted on the Ersilia reference library v0 with eosquality 0.4.0 (0.4.1 for the
+15 ChEMBL antimicrobial models at v1; eos7s53 0.3.2).
+One group per (model, organism) of the pathogen-subset endpoints (`config/endpoint_selection.csv`),
 plus the cytotoxicity models and `eos11sm` `abx_score`. An artifact holds all training columns of its model;
 a group is scored with eosquality's public `run(columns=<group columns>)`, which searches only those columns'
 training sets and combines them at the 66th percentile (eosquality's own rule; no extra rule is added here).
 A `consensus_score` group uses every non-consensus column of the artifact.
-Writes per-molecule scores, a per-group summary (`16_summary.csv`) and, with `--plot-only` (needs stylia: use
-`gradi`), five panels (`src/plots_eosquality_training.py`): `16_eosquality_training`, `16_eosquality_inner_outer`
-(+ `_nolabels`), the pathogen-activity dumbbell `16_eosquality_dumbbell` and its violin version
-`16_eosquality_dumbbell_violin` (outer = library sample vs training, inner = training vs itself, dot area =
+Writes per-molecule scores, a per-group summary (`17_summary.csv`) and, with `--plot-only` (in the `paper`
+env), five panels (`src/plots_eosquality_training.py`): `17_eosquality_training`, `17_eosquality_inner_outer`
+(+ `_nolabels`), the pathogen-activity dumbbell `17_eosquality_dumbbell` and its violin version
+`17_eosquality_dumbbell_violin` (outer = library sample vs training, inner = training vs itself, dot area =
 training-set size).
+**Violin layout (2026-12-07, user-directed):** the plot frame of `17_eosquality_dumbbell_violin` is fixed at
+**53.808 x 45.268 mm** (`VIOLIN_FRAME_MM`; the page, 87.2 x 79.6 mm, is cropped round the content). X ticks,
+tick labels and the axis title are on the top axis; the title sits on the line of the first model label. The reference-library key sits below the frame, centred on
+it, 3 columns; the training-set size key sits right of the frame, centred on its height, titled "Training
+set / molecules" on two lines, with sizes 10², 10³, 10⁴, 10⁵. The model-label column starts half a line below the top of the tick band and runs 5 mm past the bottom of
+the reference-library key (`VIOLIN_LABEL_OVERFLOW_MM`). The plain dumbbell keeps its layout.
 **Pooled rows (dumbbell only):** `eos3f8h` (EU OpenScreen) and `eos3dys` (CO-ADD) are each drawn as ONE row,
 because every pathogen of these models was trained on one compound library (user-directed, 2026-12-01; constant
 `EQ_POOLED_MODELS` in `src/default.py`): E. coli, K. pneumoniae and P. aeruginosa of `eos3f8h` share one identical
-training set, so their per-pathogen dots were identical. A pooled group (`pooled_<model>` in `16_groups.csv`,
+training set, so their per-pathogen dots were identical. A pooled group (`pooled_<model>` in `17_groups.csv`,
 kind `pooled`) is scored with `run(columns=<all the model's pathogen columns>)` (`eos3dys`: all 16 columns, user-chosen,
 including the small MIC panels, which lowers its value to 0.268 against 0.267 to 0.351 per pathogen). Its inner values
 pool the distinct training sets once each, and its dot area is the library size (largest column), not the sum.
@@ -2927,15 +2773,34 @@ in the CSVs and the other panels.
 are read from the zip's `training_distance` files); for groups with several columns they are pooled across
 columns, which is not eosquality's per-molecule 66th-percentile rule (only defined for query molecules).
 **Sample:** 10,000 library molecules (`EQ_TRAINING_QUERY_N`, seed `RANDOM_SEED` = 42), the same for every model.
-**Not covered** (listed with the reason in `output/16_eosquality_training/16_groups_skipped.csv`): models with no
-artifact in the store (eos2l0q, eos4rta, eos4zfy, eos7kpb, eos9ivc, eos3le9), and group columns that are not in the
-artifact because the output column was renamed (eos1soi, eos5cl7, eos5nqn `hts_activity`, eos7yti): the artifact
-holds `*_rank` / other columns, so they are not mapped silently.
-**Environment:** the `eosquality` conda env with eosquality >= 0.4.0 (RDKit 2026.3.1, FPSim2 0.7.4, eosframes
-1.2.0 are exact pins of that release). The `paper` env still pins the older reference-only commit used by
-`xx_eosquality.py`.
+**Not covered** (listed with the reason in `output/17_eosquality_training/17_groups_skipped.csv`): models with no
+artifact in the store (checked 2026-12-05: eos2l0q, eos3le9, eos4rta, eos4zfy, eos7kpb, eos8bpb, eos9ivc;
+the published artifacts all match the snapshot versions, rechecked 2026-12-07 against the 2026-12-06 snapshot;
+eos7s53 was added 2026-12-05), and group columns that
+are not in the artifact (2026-12-05: eos5nqn `hts_activity`, whose artifact holds only `tolc_activity`, so the
+E. coli eos5nqn group is scored on `tolc_activity` alone; eos3le9 uses its v2 `*_rank` names). Such columns are
+listed, never mapped silently.
+**Environment:** the `paper` env, with eosquality 0.4.1 since 2026-12-05 (its exact pins RDKit 2026.3.1, FPSim2
+0.7.4 and eosframes 1.2.0 match the env; it brought pandas 3). It replaced the older git commit of the exploratory
+`xx_eosquality.py`, removed 2026-12-05.
 
-## 17_molecule_atlas_map.py
+## 18_endpoint_cache.py
+First stage of the endpoints atlas (Figure 4); was `xx_endpoint_cache.py` until 2026-12-05. Lists every output column
+of the Ready Annotation and Projection models in the snapshot (from the run_columns of step 00), and saves each numeric
+one as a `.npy` array in reference-library order under `data/processed/isaura_endpoint_cache/` (about 12 GB; not on
+eosvc, it is rebuilt from the Isaura files). `endpoints_all.csv` there records, per endpoint, the model version and why
+an endpoint is not used; it goes to this repo's eosvc. Runs locally. `--models` caches only some models;
+`--spot-check N` re-downloads random compounds from Isaura and compares them with the files on disk.
+
+## 19_endpoint_pairs.py / 19_endpoint_pairs.sh
+Second stage (was `xx_endpoint_pairs.*`): Pearson / Spearman and top- / bottom-k overlap, AUROC, AUPR and enrichment
+(k = 100, 1,000, 10,000, 100,000) for every pair of cached endpoints. Too heavy for a laptop: the `.sh` runs it as a
+SLURM job array (`plan`, `run` per batch, `validate` against a plain reference implementation), and `merge` joins the
+batches into `output/19_endpoint_pairs/endpoint_pairs_all.csv.gz` (46 statistics per pair, 1.1 GB) and then calls
+`slim`, which writes `endpoint_pairs_slim.csv.gz` (the columns step 20 reads; nothing filtered). Both files go to this
+repo's eosvc. Ties are broken by a seeded random order per endpoint (`RANDOM_SEED` and the file name).
+
+## 20_endpoint_atlas_layout.py
 Lays the weighted tiles of the endpoints atlas out on a square grid. Endpoint columns that agree in their
 top-scoring compounds are clustered into one tile; tiles that agree are placed close together; countries and
 provinces become contiguous territories whose area is the summed weight of their tiles. Writes the tiles, their
@@ -2966,22 +2831,25 @@ affinity to another is the mean over the pairs of their columns.
 holds cells in proportion to its weight, scaled so that the grid is filled exactly (largest-remainder rounding, at least
 one cell per tile; the map covers the whole square, no sea; user decision 2026-12-01): each country, then
 each province, gets exactly its cell count, then a greedy swap repair makes every country (and province) one blob.
-Neighbouring tiles agree at 0.22 against 0.08 for all pairs. Deterministic, no seed. The grid is a scaffold: step 19
+Neighbouring tiles agree at 0.22 against 0.08 for all pairs. Deterministic, no seed. The grid is a scaffold: step 22
 draws the tiles as organic regions.
-**Source:** `data/raw/endpoint_pairs_slim.csv.gz`, made by `tools/slim_endpoint_pairs.py` from the full matrix
-received 2026-12-01 (no automated source yet, see step 00).
-**Chemical space:** `17_atlas_layout.csv` adds the Chemical space country, which takes 100 grid cells of the map
+**Source:** `output/19_endpoint_pairs/endpoint_pairs_slim.csv.gz` (step 19; until 2026-12-05 it was
+`data/raw/endpoint_pairs_slim.csv.gz`, made by the retired `tools/slim_endpoint_pairs.py`). The current file was
+computed 2026-12-01 on 136 models: 10 numeric models have no Isaura precalculation and are left out (user
+decision 2026-12-05: keep 136), and 2 have text outputs only. `20_layout_diagnostics.csv` can differ in the
+last digit between runs (summation order follows Python's string hashing); the layout itself does not.
+**Chemical space:** `20_atlas_layout.csv` adds the Chemical space country, which takes 100 grid cells of the map
 (`ATLAS_CHEM_AREA_CELLS`), anchored in the middle (`ATLAS_CHEM_ANCHOR`), as 100 pseudo-tiles (`chem:<model>:area<i>`, no
 columns) that only reserve its area. It has four provinces of 25 grid cells, one per reference space (user decision
 2026-12-01; `ATLAS_CHEM_PROVINCES`): natural products (`eos26a4`), the Ersilia reference library (`eos1klk`), the Enamine Hit
 Locator (`eos45di`) and, as a fourth, medicinal chemistry (`eos19dk`, MolCompass), in the quadrants of the country in that
 order. A country whose cells are all pinned is placed first, as a blob around its anchor, and the others share the remaining
 cells; left to the global assignment, the large countries pushed it off the middle. 38 x 38 grid, 1,444 of 1,444 cells used.
-Step 19 divides each province into the 8 x 8 lattice of its SOM (see step 18), so Chemical space cells are smaller than
+Step 22 divides each province into the 8 x 8 lattice of its SOM (see step 21), so Chemical space cells are smaller than
 endpoint cells.
-**Environment:** needs `stylia` (use `gradi`).
+**Environment:** needs `stylia` (in the `paper` env).
 
-## 18_molecule_atlas_maps.py
+## 21_molecule_atlas_maps.py
 Builds the molecule x tile matrix for the 214 example molecules in `config/atlas_molecules.csv`: each column's value
 is read from the local per-model prediction files (fetched from Isaura by step 00) and converted to a percentile
 against the full 1.35M-compound library; a tile's percentile is the mean of its member columns' percentiles. The
@@ -2993,11 +2861,11 @@ withdrawn-or-black-box and 30 random other approved drugs (seed 42). Built by `t
 the model's own prediction file. The pair matrix was computed from newer releases of some models than the local
 files, so 56 columns have another name in the file: matched by case (20), by dropping `rank` / `proba` /
 `probability` and reading Roman numerals as digits (35), or as the only unmatched column of a one-column model (1);
-every match is listed in `18_column_map.csv`. **Assumption:** a `*_rank` column is a monotone transform of the file's
+every match is listed in `21_column_map.csv`. **Assumption:** a `*_rank` column is a monotone transform of the file's
 score, so its percentile against the library is the same; not checked against the newer release.
 **Missing models:** `eos2b6f`, `eos531m`, `eos7eos`, `eos7s53` and `eos8bpb` had no local prediction file on
 2026-12-01 (37 columns, 21 flat tiles). They were fetched from Isaura the same day with
-`00_download_data.py --annotation-only` (1,355,109 compounds each; NaN in `eos2b6f` 3.6%, `eos8bpb` 0.9%, none in the others), and
+`00_download_data.py --annotation-only` (now `--only`; 1,355,109 compounds each; NaN in `eos2b6f` 3.6%, `eos8bpb` 0.9%, none in the others), and
 every tile now has values.
 **Chemical space (SOM):** one province per reference space (`ATLAS_CHEM_PROVINCES`, user decision 2026-12-01); the
 province is an 8 x 8 lattice (`ATLAS_CHEM_LATTICE`, 64 cells, row-major) of a self-organizing map trained on the 2D projections of
@@ -3011,7 +2879,7 @@ joint SOM: ending at 0.5 cells gave topographic error 18%, 1.0 gave 4%, 1.5 gave
 Fit on 2026-12-01 at 8 x 8, topographic error 2.3% / 3.4% / 3.0% / 0.1% (natural products / reference library / Enamine / ChEMBL),
 no empty cells, 7,000 to 57,000 compounds per cell. All compounds are assigned to a cell. Each molecule gets, per cell, the
 share of library compounds that lie farther from the cell's weight than the molecule does (a closeness percentile, ties
-mid-rank), added to `18_percentiles.csv` as `chem:<model>:<i>`. Written: `18_som_cells_<model>.csv` (cell, row, col,
+mid-rank), added to `21_percentiles.csv` as `chem:<model>:<i>`. Written: `21_som_cells_<model>.csv` (cell, row, col,
 weights, compounds per cell). A molecule far from a reference space (a drug in natural-product space) has no close cell there:
 that province stays flat, which is information, not a failure. Distances are in the projection frames, not chemical
 distances. 2D projections carry only position, so the terrain is a hill around the molecule's region; the SOM sets its shape
@@ -3053,7 +2921,7 @@ cell (10th percentile 0.05), because reference-library compounds and drugs are o
 four together cluster classes least well (z -4.3). Equal weighting means each model's blocks count in proportion to their
 number (`eos1klk`, `eos26a4`, `eos45di` four each, `eos19dk` one).
 
-## 19_atlas_terrain_maps.py
+## 22_atlas_terrain_maps.py
 Draws the atlas as a map: territories rebuilt on a fine raster (`ATLAS_GEO_RES` = 40 pixels per cell) with seeded
 noise so borders wind, borders traced once per pair of neighbours with a category-colour stripe on each side, names
 set along each territory's main axis, hatched out-of-bounds cells and a map-sheet frame. Then, per molecule, the tile
@@ -3074,24 +2942,24 @@ comparable. Contours every 2.5%, index lines every 10%, bold at 50%. The palette
 and reaches white at 0.975, where the highest values peak, so only the true summits glow pale while high
 ground stays vivid (user decision, 2026-11-30). The palette has 4096 steps so the short ramp to white shows no banding.
 **Chemical space:** one more country of the square map, in the middle so it borders several countries. Its 100 cells,
-in four provinces (one SOM each, step 18), carry a value per molecule like any tile, so the standard terrain code draws it: a
+in four provinces (one SOM each, step 21), carry a value per molecule like any tile, so the standard terrain code draws it: a
 landscape per molecule whose summit sits near the molecule's best cells. In `relative` mode a cell is the difference
 from the average example molecule, as for every endpoint. Designs tried and rejected (user, 2026-12-01): margin insets; a terrain of the percentile of distance; a
 separate landmass; a fixed library density with a dot (the same for every molecule).
 **Output:** molecule maps are PNG only (hundreds of files); the base map and colour keys also get a PDF.
-Names: a small country with several provinces (Chemical space) gets a shorter name so its provinces find room for theirs; long province names have short display forms (`SHORT_NAMES` in `src/atlas_geography.py`). Border and name placement are indicative, not data. Needs `stylia` (use `gradi`).
+Names: a small country with several provinces (Chemical space) gets a shorter name so its provinces find room for theirs; long province names have short display forms (`SHORT_NAMES` in `src/atlas_geography.py`). Border and name placement are indicative, not data. Needs `stylia` (in the `paper` env).
 
-## 20_atlas_legend_panel.py
+## 23_atlas_legend_panel.py
 Draws the legend panel of the atlas figure: a numbered miniature of the base map with its tile outlines, and the numbered key of countries and provinces in the
 colours of the map. Numbers (1 to 21, in key order) sit on the provinces and inside the key chips.
 **Size:** 2 x 3 cells = 60 x 90 mm, portrait, one third of the 180 mm page width (user decision, 2026-12-05: the earlier tile
 close-up added little, so the square was dropped for a larger miniature).
 **Antibiotic classes is a country of its own (user decision, 2026-12-05):** `eos19mt` is a class-level model whose 37 tiles
 do not correlate with the antibacterial-activity tiles, so `config/atlas_categories.csv` now sets it as a country (fuchsia).
-Steps 17 and 19 were re-run: it takes 39 cells and Antibacterial keeps 632. Country hues are now fixed in
+Steps 20 and 22 were re-run: it takes 39 cells and Antibacterial keeps 632. Country hues are now fixed in
 `COUNTRY_HUES` (`src/plots_atlas.py`), so a new country no longer shifts the others.
-**Environment:** needs `stylia` (use `gradi`).
-**Position swap (user decision, 2026-12-05):** Antibiotic classes sits above Drug-likeness on the right edge. Step 17 exchanges
+**Environment:** needs `stylia` (in the `paper` env).
+**Position swap (user decision, 2026-12-05):** Antibiotic classes sits above Drug-likeness on the right edge. Step 20 exchanges
 the centroids of the paired countries in `ATLAS_SWAP_COUNTRIES` (`src/default.py`) before the layout; contiguity is unchanged
 (country 1.000, province 0.997). This removed the small tongue of the Absorption province (tiles `eos39dp:ppb` and
 `eos81ew:pampa5_proba1`) that poked into Drug-likeness.
@@ -3102,7 +2970,7 @@ of its tiles, and country and province borders run along the shared tile edges, 
 segments. The old construction stays available as `style="smooth"`. Chemical space cells are stored apart as
 `tiles["lattice_polys"]` and drawn by the legend. Known limits: Antibacterial / Mycobacteria is in two pieces (a small
 fragment next to Permeability) and the country names of Drug-likeness and Chemical space can touch province names.
-The terrain maps in `output/19_atlas_terrain_maps/png` predate this and need step 19 re-run.
+The terrain maps in `output/22_atlas_terrain_maps/png` predate this and need step 22 re-run.
 **Border smoothing:** after the power diagram, every border chain is smoothed (25 Laplacian steps of 0.5, `smooth_iter` and
 `smooth_step` in `_build_segment_geography`), junctions and sheet edges pinned, so Chemical space and the other countries lose
 the spikes where small and large tiles interlock; tiles and borders move together and stay straight-edged.
@@ -3112,19 +2980,41 @@ tile edge is now cut into pieces of at most 0.3 cells and the whole diagram is d
 and edge points move together, so tile outlines and borders still coincide; border smoothing was lowered to 8 steps.
 
 
-## 21_atlas_compound_panel.py
-Panel B of the atlas figure: nine compound terrain maps (percentile mode) in a 3 x 3 grid, 120 x 90 mm (4 x 3 cells), each captioned with name, class and ATC code, and the province where the compound's mean tile percentile is highest. Maps come from `19_atlas_terrain_maps.py --mode percentile --export-arrays`.
-**Compounds:** the four step 19 review drugs plus five placeholders (Linezolid, Meropenem, Rifamycin, Terbinafine, Praziquantel); the list is `COMPOUNDS` in the script, to be replaced.
+## 24_atlas_compound_panel.py
+Panel B of the atlas figure: nine compound terrain maps (percentile mode) in a 3 x 3 grid, 120 x 90 mm (4 x 3 cells), each captioned with name, class and ATC code, and the province where the compound's mean tile percentile is highest. Maps come from `22_atlas_terrain_maps.py --mode percentile --export-arrays`.
+**Compounds:** the four step 22 review drugs plus five placeholders (Linezolid, Meropenem, Rifamycin, Terbinafine, Praziquantel); the list is `COMPOUNDS` in the script, to be replaced.
 **"Highest in" line:** unweighted mean of tile percentiles per province. It is a descriptive reading only; it often names ADMET or drug-likeness provinces, so its use as a caption needs sign-off.
 
 ## Layout compactness and geography (2026-12-05)
-Step 17 adds a capacity-constrained Lloyd iteration to the country and province splits (`ATLAS_COMPACT_PULL = 0.25`, `ATLAS_COMPACT_ITERS = 12`). It removed the Mycobacteria exclave (province contiguity 0.997 to 1.000) and raised neighbour affinity (0.232 to 0.240). Step 19 uses the smooth border style with `ATLAS_GEO_SEED = 1`, chosen by eye (seed 42 folded the Chemical space edge). Country names on the maps and in the legend are bold title case, never all capitals.
+Step 20 adds a capacity-constrained Lloyd iteration to the country and province splits (`ATLAS_COMPACT_PULL = 0.25`, `ATLAS_COMPACT_ITERS = 12`). It removed the Mycobacteria exclave (province contiguity 0.997 to 1.000) and raised neighbour affinity (0.232 to 0.240). Step 22 uses the smooth border style with `ATLAS_GEO_SEED = 1`, chosen by eye (seed 42 folded the Chemical space edge). Country names on the maps and in the legend are bold title case, never all capitals.
 
-**Geography spikes (2026-12-05).** Step 19 now uses `ATLAS_GEO_SEED = 6` (compared with seeds 1-6 on the current layout), `ATLAS_GEO_SMOOTH = 0.9` and `ATLAS_GEO_OPEN = 0.7`: after the noise, each territory is morphologically opened (`atlas_geography._open_labels`), which removes slivers and peninsulas narrower than 1.4 cells and rounds wedge tips. All three values were chosen by eye.
+**Geography spikes (2026-12-05).** Step 22 now uses `ATLAS_GEO_SEED = 6` (compared with seeds 1-6 on the current layout), `ATLAS_GEO_SMOOTH = 0.9` and `ATLAS_GEO_OPEN = 0.7`: after the noise, each territory is morphologically opened (`atlas_geography._open_labels`), which removes slivers and peninsulas narrower than 1.4 cells and rounds wedge tips. All three values were chosen by eye.
 
 ## Atlas panels B and terrain colour (2026-12-05)
-**Cell swaps:** `ATLAS_CELL_SWAPS` (`src/default.py`) exchanges three pairs of cells in the finished step 17 layout, chosen by eye, so Toxicity no longer reaches the bottom edge as a wedge. Each tile keeps its province; neighbour affinity changed from 0.240 to 0.239.
+**Cell swaps:** `ATLAS_CELL_SWAPS` (`src/default.py`) exchanges three pairs of cells in the finished step 20 layout, chosen by eye, so Toxicity no longer reaches the bottom edge as a wedge. Each tile keeps its province; neighbour affinity changed from 0.240 to 0.239.
 
-**Panel B (step 21):** 5 x 3 maps of 21.6 mm, name and class under each, a percentile colour key along the bottom (ticks at 0, 25, 50, 75, 100 placed through the step 19 logistic stretch). The first four compounds are the review drugs, the other eleven are placeholders. Country borders are a plain white line and contours are thinned (`LINE_SCALE = 0.4`) because the maps are about 22 mm.
+**Panel B (step 24):** 5 x 3 maps of 21.6 mm, name and class under each, a percentile colour key along the bottom (ticks at 0, 25, 50, 75, 100 placed through the step 22 logistic stretch). The first four compounds are the review drugs, the other eleven are placeholders. Country borders are a plain white line and contours are thinned (`LINE_SCALE = 0.4`) because the maps are about 22 mm.
 
 **Terrain saturation:** `ATLAS_TERRAIN_SATURATION = 1.0` (`src/default.py`), the palette signed off on 2026-11-30. On 2026-12-05 70% saturation and three alternative palettes (muted hypsometric, even-lightness, cool-to-warm earth with lighter blues) were compared by eye and rejected; the setting stays available for lower values.
+
+## x01_chembl_data_curation.py
+Reproduces the ChEMBL data-curation story (upstream step 27 of `chembl-antimicrobial-tasks`) as 15
+individual panels, rebuilt **entirely from the staged summary CSVs** in `data/raw/chembl_curation/`
+— no molecule-level data needed. Outputs to `output/x01_chembl_data_curation/`.
+**Snapshot:** ChEMBL `chembl_36` (read from `general/27_chembl_space.json`).
+**Caveat:** the staged summaries' numeric `discard_step` codes do not match the upstream
+`STEP_LABELS` constant, so the curation-outcome figures key on the `discard_reason` **text**, not the
+step number (otherwise the largest bucket, `≤5 molecules`, is mislabelled and dropped).
+**Not reproduced (by design):** chemical-space overlap heatmaps, binarisation agreement, embeddings,
+and molecule-level panels — their values are not written to the summary CSVs.
+
+## x02_pathogen_model_summary_table.py
+Supplementary table: one row per retained ChEMBL/PubChem sub-model of the 15 pathogen models (193 rows): training
+compounds before and after added negatives, actives, ratios, cross-validation AUROC (random and scaffold split), and the
+public output column of each sub-model, mapped through the model's `reports.csv` (stage 4 of step 00). Reads only
+staged files; writes `output/x02_pathogen_model_summary_table/pathogen_model_summary_table.csv`.
+
+## x03_lazyqsar_benchmark.py
+Supplementary figure: LazyQSAR v3.4.2 on 13 TDC benchmarks (AUROC and AUPR) against the best Polaris leaderboard score
+of each benchmark's official metric. Reads `data/raw/lazyqsar_benchmark/all_results.csv` and `polaris_reference.csv`
+(both staged by step 00); writes `output/x03_lazyqsar_benchmark/`.

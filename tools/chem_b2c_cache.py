@@ -24,7 +24,7 @@ K_MAX = 1000
 
 
 def main():
-    mols = pd.read_csv(os.path.join(b2.atlas_dir, "18_molecules.csv"))
+    mols = pd.read_csv(os.path.join(b2.atlas_dir, "21_molecules.csv"))
     lib = pd.read_csv(b2.lib_path)
     keys = lib["input"].map(lambda s: hashlib.md5(str(s).encode()).hexdigest()).to_numpy()
     row = pd.Series(np.arange(len(keys)), index=keys)

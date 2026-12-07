@@ -17,7 +17,7 @@ import pandas as pd
 root = os.path.dirname(os.path.abspath(__file__))
 trial_dir = os.path.join(root, "..", "tmp", "19_trials", "A_weights")
 members = os.path.join(
-    root, "..", "output", "17_molecule_atlas_maps", "17_tile_members.csv"
+    root, "..", "output", "20_endpoint_atlas_layout", "20_tile_members.csv"
 )
 SKIP = ("17_", "18_", "19_", "atlas")
 MAX_BYTES = 5e6

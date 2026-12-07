@@ -12,7 +12,8 @@ multi-hue palette from violet through teal, lime and orange to a saturated magen
 summits, and a three-direction soft-light hillshade that leaves flat ground at its exact palette
 colour.
 
-Depends on numpy / scipy / matplotlib and the palette saturation in ``default.py``.
+Depends on numpy / scipy / matplotlib, on plotting_colors for the terrain colours and on the palette
+saturation in ``default.py``.
 """
 
 import numpy as np
@@ -20,24 +21,10 @@ from matplotlib.colors import LinearSegmentedColormap, to_rgb
 from scipy.ndimage import distance_transform_edt, find_objects, gaussian_filter
 
 from default import ATLAS_TERRAIN_SATURATION
+from plotting_colors import ATLAS_TERRAIN_STOPS
 
-#: Violet -> blue -> teal -> lime -> yellow -> orange -> red -> magenta -> white. White is reached at
-#: 0.975 on the stretched scale, just where the highest values peak (a 100th-percentile endpoint
-#: sits at about 0.96-0.97), so only the true summits glow pale while high ground stays vivid magenta
-#: (user decision, 2026-11-30: a magenta-only top lost the summit landmark that the white gave).
-PALETTE_STOPS = [
-    (0.00, "#4B2C99"),
-    (0.14, "#2F55D4"),
-    (0.28, "#1FA2D8"),
-    (0.42, "#25C6A5"),
-    (0.55, "#9BD94A"),
-    (0.66, "#F5E050"),
-    (0.78, "#F59E2E"),
-    (0.88, "#E8472E"),
-    (0.92, "#D6249F"),
-    (0.95, "#FFFFFF"),
-    (1.00, "#FFFFFF"),
-]
+#: Terrain colour stops: ATLAS_TERRAIN_STOPS in src/plotting_colors.py.
+PALETTE_STOPS = ATLAS_TERRAIN_STOPS
 # 4096 steps, not 512: with fewer, the short magenta-to-white ramp showed concentric colour bands with
 # jagged edges (checked on 214 molecules, 2026-11-30). Jittering the bump centres or blurring the
 # field were tried and rejected: no measurable gain across molecules, and blurring dims the peaks.

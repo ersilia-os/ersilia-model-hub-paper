@@ -13,7 +13,7 @@ and by the abx block (:mod:`eval_abx_matrix`, where it is a constant group code)
 ID keeps provenance readable where two models cover overlapping biology.
 
 :func:`property_endpoint_stats` / :func:`report_missing` are re-used downstream, on step 08's cached
-matrices rather than a rebuild: by step 12 (abx), step 13 (cytotox) and step 14 (physchem).
+matrices rather than a rebuild: by step 14 (abx), step 16 (cytotox) and step 11 (physchem).
 
 **Un-normalized only**, matching the abx block: no scaling and no row normalization. Choosing a
 transform is a decision for after the family blocks are joined, and the stats these functions write

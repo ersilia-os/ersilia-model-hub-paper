@@ -27,7 +27,7 @@ from eval_projection import load_chem_blocks  # noqa: E402
 
 lib_path = os.path.join(root, "..", "data", "raw", "compound_lists", "reference_library_smiles.csv")
 processed_dir = os.path.join(root, "..", "data", "processed")
-atlas_dir = os.path.join(root, "..", "output", "18_molecule_atlas_maps")
+atlas_dir = os.path.join(root, "..", "output", "21_molecule_atlas_maps")
 cache_dir = os.path.join(root, "..", "tmp", "19_trials", "B2_cache")
 out_dir = os.path.join(root, "..", "tmp", "19_trials", "C5_som")
 os.makedirs(out_dir, exist_ok=True)
@@ -72,7 +72,7 @@ def main():
     lib = pd.read_csv(lib_path)
     smi_keys = lib["input"].map(lambda s: hashlib.md5(str(s).encode()).hexdigest()).to_numpy()
     pos = pd.Series(np.arange(len(smi_keys)), index=smi_keys)
-    mols = pd.read_csv(os.path.join(atlas_dir, "18_molecules.csv"))
+    mols = pd.read_csv(os.path.join(atlas_dir, "21_molecules.csv"))
     rows = []
     for province, model in ATLAS_CHEM_PROVINCES:
         library, blocks = load_chem_blocks(processed_dir, {model: ATLAS_CHEM_MODELS[model]})
@@ -93,7 +93,7 @@ def main():
             np.savez_compressed(os.path.join(out_dir, f"C5_{model}_{side}.npz"), weights=w, lattice=lattice)
             print(rows[-1], flush=True)
         # reference: the current 8x8 SOM, scored on all 8 dimensions
-        cw = pd.read_csv(os.path.join(atlas_dir, f"18_som_cells_{model}.csv"))
+        cw = pd.read_csv(os.path.join(atlas_dir, f"21_som_cells_{model}.csv"))
         w0 = cw[[c for c in cw.columns if c.startswith("weight_")]].to_numpy(float)
         z8 = joint_frame([library[[x, y]].to_numpy(float) for _, x, y in blocks])
         rho, empty = score(fps, fp_row, ok, z8, w0, key_rows, np.random.default_rng(RANDOM_SEED))

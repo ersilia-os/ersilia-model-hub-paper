@@ -32,7 +32,7 @@ from default import (  # noqa: E402
 from eval_projection import load_chem_blocks  # noqa: E402
 
 processed_dir = os.path.join(root, "..", "data", "processed")
-atlas_dir = os.path.join(root, "..", "output", "18_molecule_atlas_maps")
+atlas_dir = os.path.join(root, "..", "output", "21_molecule_atlas_maps")
 audit_dir = os.path.join(root, "..", "tmp", "19_trials", "audit")
 os.makedirs(audit_dir, exist_ok=True)
 
@@ -41,12 +41,12 @@ def main():
     side = ATLAS_CHEM_LATTICE
     sigma = (max(ATLAS_SOM_SIGMA[0], 0.6 * side), ATLAS_SOM_SIGMA[1])
     lattice = np.array([(r, c) for r in range(side) for c in range(side)])
-    mols = pd.read_csv(os.path.join(atlas_dir, "18_molecules.csv"))
+    mols = pd.read_csv(os.path.join(atlas_dir, "21_molecules.csv"))
     rows = []
     for prov, model in ATLAS_CHEM_PROVINCES:
         library, bl = load_chem_blocks(processed_dir, {model: ATLAS_CHEM_MODELS[model]})
         lib_xy = joint_frame([library[[x, y]].to_numpy(float) for _, x, y in bl])
-        cw = pd.read_csv(os.path.join(atlas_dir, f"18_som_cells_{model}.csv"))
+        cw = pd.read_csv(os.path.join(atlas_dir, f"21_som_cells_{model}.csv"))
         w = cw[[c for c in cw.columns if c.startswith("weight_")]].to_numpy(float)
         key_to_row = pd.Series(np.arange(len(library)), index=library["key"])
         sel = key_to_row.reindex(mols["key"]).to_numpy()

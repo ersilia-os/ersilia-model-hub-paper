@@ -1,9 +1,9 @@
-"""Step 12 analysis engine — Fisher enrichment of pathogen top-1000 sets against eos19mt's
+"""Step 14 analysis engine — Fisher enrichment of pathogen top-1000 sets against eos19mt's
 antibiotic structural classes.
 
 Pure statistics over two things script 12 already has: the named abx matrix built in its section 1
-(:func:`eval_abx_matrix.build_abx_named_matrix`) and each pathogen's top-N compounds from step 11
-(``11_top{PROJECTION_TOP_N}_per_pathogen.csv``). For every (pathogen, eos19mt class) pair, tests
+(:func:`eval_abx_matrix.build_abx_named_matrix`) and each pathogen's top-N compounds from step 13
+(``13_top{PROJECTION_TOP_N}_per_pathogen.csv``). For every (pathogen, eos19mt class) pair, tests
 whether being in the pathogen's top-N is associated with belonging to the class, via a one-sided
 Fisher exact test over the full reference library.
 
@@ -41,7 +41,7 @@ def eos19mt_classes(sel, model_id=ABX_ENRICHMENT_MODEL_ID, group=GROUP_CODE):
     :func:`eval_abx_matrix.build_abx_named_matrix`), in file/native order.
 
     File order matches the model's own output order — confirmed against
-    ``data/processed/annotation_preds_ref_library/eos19mt_v2.csv``'s header — so this IS "the same
+    ``data/processed/isaura_preds_ref_library/eos19mt_v2.csv``'s header — so this IS "the same
     order as in the eos19mt model", not an editorial re-sort.
     """
     classes = sel[sel["model_id"] == model_id].reset_index(drop=True).copy()
@@ -100,7 +100,7 @@ def fisher_table(matrix, classes, pathogen_top, pathogens, alternative=ABX_ENRIC
     """Long-format result: one row per (pathogen, class) pair.
 
     ``matrix`` is the full-library named abx matrix (script 12 section 1, indexed by ``key``).
-    ``pathogen_top`` is step 11's ``11_top{N}_per_pathogen.csv``. ``pathogens``/``classes`` fix the
+    ``pathogen_top`` is step 13's ``13_top{N}_per_pathogen.csv``. ``pathogens``/``classes`` fix the
     row/column order this table is later pivoted into.
     """
     rows = []
@@ -145,8 +145,8 @@ def enrichment_matrices(long_df, classes, pathogens):
 
 def run_all(matrix, sel, pathogen_top_csv, selection_csv, pathogens_csv, taxonomy_csv, output_dir,
            model_id=ABX_ENRICHMENT_MODEL_ID, alternative=ABX_ENRICHMENT_ALTERNATIVE):
-    """Orchestrator (step 12). Writes ``12_abx_enrichment_long.csv``,
-    ``12_abx_enrichment_odds_ratio.csv`` and ``12_abx_enrichment_pvalue.csv``.
+    """Orchestrator (step 14). Writes ``14_abx_enrichment_long.csv``,
+    ``14_abx_enrichment_odds_ratio.csv`` and ``14_abx_enrichment_pvalue.csv``.
     """
     classes = eos19mt_classes(sel, model_id=model_id)
     pathogens = pathogen_phylo_order(selection_csv, pathogens_csv, taxonomy_csv)
@@ -159,9 +159,9 @@ def run_all(matrix, sel, pathogen_top_csv, selection_csv, pathogens_csv, taxonom
 
     odds_ratio, p_value = enrichment_matrices(long_df, classes, pathogens)
 
-    long_path = os.path.join(output_dir, "12_abx_enrichment_long.csv")
-    or_path = os.path.join(output_dir, "12_abx_enrichment_odds_ratio.csv")
-    p_path = os.path.join(output_dir, "12_abx_enrichment_pvalue.csv")
+    long_path = os.path.join(output_dir, "14_abx_enrichment_long.csv")
+    or_path = os.path.join(output_dir, "14_abx_enrichment_odds_ratio.csv")
+    p_path = os.path.join(output_dir, "14_abx_enrichment_pvalue.csv")
     long_df.to_csv(long_path, index=False)
     odds_ratio.to_csv(or_path)
     p_value.to_csv(p_path)

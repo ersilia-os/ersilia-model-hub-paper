@@ -42,7 +42,7 @@ stylia.set_style("article")
 
 lib_path = os.path.join(root, "..", "data", "raw", "compound_lists", "reference_library_smiles.csv")
 processed_dir = os.path.join(root, "..", "data", "processed")
-atlas_dir = os.path.join(root, "..", "output", "18_molecule_atlas_maps")
+atlas_dir = os.path.join(root, "..", "output", "21_molecule_atlas_maps")
 cache_dir = os.path.join(root, "..", "tmp", "19_trials", "B2_cache")
 out_dir = os.path.join(root, "..", "tmp", "19_trials", "B2_neighbours")
 os.makedirs(cache_dir, exist_ok=True)
@@ -107,7 +107,7 @@ def draw_lattice(ax, values, cm):
 
 
 def main():
-    allm = pd.read_csv(os.path.join(atlas_dir, "18_molecules.csv"))
+    allm = pd.read_csv(os.path.join(atlas_dir, "21_molecules.csv"))
     mols = allm.set_index("key", drop=False) if args.all else allm.set_index("name").loc[NAMES]
     labels = list(mols["key"]) if args.all else NAMES
     lib = pd.read_csv(lib_path)
@@ -131,7 +131,7 @@ def main():
     for province, model in ATLAS_CHEM_PROVINCES:
         library, blocks = load_chem_blocks(processed_dir, {model: ATLAS_CHEM_MODELS[model]})
         xy = joint_frame([library[[x, y]].to_numpy(float) for _, x, y in blocks])
-        cells = pd.read_csv(os.path.join(atlas_dir, f"18_som_cells_{model}.csv"))
+        cells = pd.read_csv(os.path.join(atlas_dir, f"21_som_cells_{model}.csv"))
         weights = cells[[c for c in cells.columns if c.startswith("weight_")]].to_numpy(float)
         best_by_key = pd.Series(cKDTree(weights).query(xy)[1], index=library["key"])
         cell_of = best_by_key.reindex(keys.to_numpy()).to_numpy()  # per library row (SMILES-file order)

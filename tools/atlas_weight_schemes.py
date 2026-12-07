@@ -79,7 +79,7 @@ def scheme_tiles(members, ev, mult, scheme, total):
     Parameters
     ----------
     members : pandas.DataFrame
-        ``17_tile_members.csv`` indexed by endpoint (``tile``, ``tier``, ``country``, ``province``).
+        ``20_tile_members.csv`` indexed by endpoint (``tile``, ``tier``, ``country``, ``province``).
     ev : pandas.DataFrame
         Evidence table (unused columns ignored).
     mult : pandas.DataFrame
@@ -126,15 +126,15 @@ def scheme_tiles(members, ev, mult, scheme, total):
 if __name__ == "__main__":
     ev = load_evidence()
     mult = column_multipliers(ev)
-    mem = pd.read_csv(os.path.join(atlas_dir, "17_tile_members.csv")).set_index("endpoint")
-    tiles0 = pd.read_csv(os.path.join(atlas_dir, "17_tiles.csv"))
+    mem = pd.read_csv(os.path.join(atlas_dir, "20_tile_members.csv")).set_index("endpoint")
+    tiles0 = pd.read_csv(os.path.join(atlas_dir, "20_tiles.csv"))
     total = int(tiles0["cells"].sum())
     out = {s: scheme_tiles(mem, ev, mult, s, total) for s in ("S0", "S1", "S2", "S3", "S4")}
     chk = (out["S0"]["cells"].to_numpy() == tiles0["cells"].to_numpy()).all()
     print(f"{total} cells, {len(tiles0)} tiles; S0 reproduces the stored cells: {chk}")
     if not chk:
         diff = (out["S0"]["cells"].to_numpy() != tiles0["cells"].to_numpy()).sum()
-        print(f"  WARNING {diff} tiles differ from 17_tiles.csv")
+        print(f"  WARNING {diff} tiles differ from 20_tiles.csv")
     for s, t in out.items():
         t.to_csv(os.path.join(out_dir, f"A2_tiles_{s}.csv"), index=False)
 

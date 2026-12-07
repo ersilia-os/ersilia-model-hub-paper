@@ -1,14 +1,13 @@
-"""Step 17 figures — the endpoints atlas: category map per layout, key, and |rho| decay.
+"""Step 20 figures — the endpoints atlas: category map per layout, key, and |rho| decay.
 
-Reads only the small summary tables written by ``scripts/17_molecule_atlas_map.py``
-(``17_layout_*.csv`` and ``17_layout_diagnostics.csv``), never the 105k-row correlations file.
+Reads only the small summary tables written by ``scripts/20_endpoint_atlas_layout.py``
+(``20_layout_*.csv`` and ``20_layout_diagnostics.csv``), never the 105k-row correlations file.
 """
 
 import os
 
 import numpy as np
 import pandas as pd
-import stylia as st
 
 from default import ATLAS_DECAY_MAX_DIST
 from plotting_base import BasePlot
@@ -61,7 +60,7 @@ class CategoryMapPlot(BasePlot):
 
     def __init__(self, layout, colors, name, grid, ax=None, cells=(3, 3)):
         BasePlot.__init__(self, ax=ax, cells=cells)
-        self.name = f"17_category_map_{name}"
+        self.name = f"20_category_map_{name}"
         self.is_available = len(layout) > 0
         img = np.ones((grid, grid, 3))
         from matplotlib.colors import to_rgb
@@ -83,7 +82,7 @@ class CategoryKeyPlot(BasePlot):
 
     def __init__(self, counts, colors, ax=None, cells=(4, 3)):
         BasePlot.__init__(self, ax=ax, cells=cells)
-        self.name = "17_category_key"
+        self.name = "20_category_key"
         self.is_available = len(counts) > 0
         self.ax.set_axis_off()
         labels = {
@@ -98,7 +97,7 @@ class DecayPlot(BasePlot):
 
     def __init__(self, diagnostics, ax=None, cells=(2, 3)):
         BasePlot.__init__(self, ax=ax, cells=cells)
-        self.name = "17_layout_decay"
+        self.name = "20_layout_decay"
         self.is_available = len(diagnostics) > 0
         dists = np.arange(1, ATLAS_DECAY_MAX_DIST + 1)
         ws = list(diagnostics["layout"])
@@ -111,7 +110,7 @@ class DecayPlot(BasePlot):
                 label=row["layout"],
             )
         self.ref_line(1.0, axis="y")
-        self.ax.legend(fontsize=st.FONTSIZE_SMALL, frameon=False)
+        self.ax.legend(frameon=False)
         self.label(xlabel="Grid distance (cells)", ylabel="Tail affinity / background")
 
 

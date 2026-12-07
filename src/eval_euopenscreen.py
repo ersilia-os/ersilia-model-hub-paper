@@ -1,7 +1,7 @@
 """Step 05 analysis engine — evaluate the ChEMBL pathogen models on EU OpenScreen.
 
-Consumes the step-04 Ersilia prediction CSVs
-(``output/04_ersilia_predictions/euopenscreen/{eosid}_{vMajor}.csv``, headline column ``consensus_score``,
+Consumes the ChEMBL model prediction CSVs
+(``data/raw/chembl_predictions/euopenscreen/{eosid}_{vMajor}.csv``, headline column ``consensus_score``,
 SMILES column ``input``) plus the EU OpenScreen ground-truth label files, and writes small
 pre-aggregated summary CSVs into ``output/05_euopenscreen_validation/`` that the figures
 (``plots_euopenscreen``) consume. The figures never touch per-molecule data.
@@ -20,7 +20,7 @@ Analyses:
 
 Every metric is reported both ``raw`` and ``dedup`` (InChIKey-deduplicated against the model's
 ChEMBL training set); dedup degrades gracefully to raw-only if the training repo is absent.
-Missing step-04 model files are skipped with a logged message (no silent caps). The shared
+Missing prediction files are skipped with a logged message (no silent caps). The shared
 IO/merge/metric primitives live in :mod:`eval_common`; CoAdd validation lives in
 :mod:`eval_coadd`.
 """
@@ -33,12 +33,13 @@ from sklearn.metrics import roc_auc_score, roc_curve
 
 from default import (
     ACTIVITY_CLASSES,
+    CHANCE_PERMUTATIONS,
     DEDUP_SUBDIR,
     EUOS_ASSAY_CODE,
     EUOS_PATHOGEN_LABEL,
-    FULL_SUBDIR,
     HIT_CLASSES,
     NARROW_MAX_PATHOGENS,
+    RANDOM_SEED,
     SHARED_ORGANISMS,
 )
 from metrics import compute_metrics
@@ -93,7 +94,7 @@ def load_euos_primary(euos_root, code, assay_id):
     read against. The primary assay is the only uniformly screened, unbiased set, so it is the source
     of truth for "did this compound inhibit this organism". ``02_merged`` is used here ONLY for the
     InChIKey lookup (it is a superset of every primary assay's SMILES, so the join is complete), and
-    elsewhere only as ``02_only_smiles.csv``, the step-04 prediction input.
+    elsewhere only as ``02_only_smiles.csv``, the prediction input.
 
     **Why the de-duplication.** The per-assay file is MEASUREMENT-level: one row per assay well. The
     EU OpenScreen library registers some structures more than once as separate compounds, so those
@@ -286,7 +287,7 @@ def _check_percentiles_match_auroc(pct_df, excl_df, tol=1e-4):
 
     ``tol`` cannot go below 1e-4. ``metrics.compute_metrics`` stores ``round(auroc, 4)``, so the
     comparison is against a value already quantised to 1e-4 and a deviation of up to 5e-5 is the
-    rounding, not a defect — measured worst case is 4.86e-05. Tightening this further would fail
+    rounding, not a defect — measured worst case is 4.98e-05. Tightening this further would fail
     on correct data; catching a real mis-join does not need more resolution than this, since a
     wrong compound set moves the mean percentile by orders of magnitude more.
     """
@@ -329,18 +330,14 @@ def _load_exclusivity_task(euos_root, code, mode, inactives):
 def run_individual_performance(pred_dir, euos_root, config, train_cache):
     """Per shared pathogen, look at ALL sub-model outputs (not just consensus_score).
 
-    Returns (auroc_records, corr_mats):
-      - auroc_records: per (pathogen, feature, set) AUROC + metrics on the pathogen's own
-        EU OpenScreen assay — to see whether the ensemble members differ in quality.
-      - corr_mats: {code: DataFrame} pairwise Spearman correlation between the sub-model
-        score columns over the full prediction library — to see whether they rank compounds
-        differently (label-free, so computed on all rows).
+    Returns per (pathogen, feature, set) AUROC + metrics on the pathogen's own EU OpenScreen
+    assay — to see whether the ensemble members differ in quality.
     """
     code_to_assay = euos_code_to_assay(euos_root)
     name_by_code = dict(zip(config["code"], config["pathogen"]))
     eosid_by_code = dict(zip(config["code"], config["eosid"]))
 
-    auroc_records, corr_mats = [], {}
+    auroc_records = []
     for code in SHARED_ORGANISMS:
         assay_id, eosid = code_to_assay.get(code), eosid_by_code.get(code)
         if assay_id is None or eosid is None:
@@ -356,9 +353,6 @@ def run_individual_performance(pred_dir, euos_root, config, train_cache):
         feature_cols = [c for c in pred.columns if c not in ("key", "smiles")]
         if len(feature_cols) < 2:  # nothing to compare
             continue
-
-        # score-ranking agreement: Spearman corr between sub-model scores over the library
-        corr_mats[code] = pred[feature_cols].corr(method="spearman").round(3)
 
         # per-feature AUROC on the pathogen's own assay (raw + dedup)
         lab = load_euos_primary(euos_root, code, assay_id)
@@ -376,7 +370,7 @@ def run_individual_performance(pred_dir, euos_root, config, train_cache):
                        "feature": feat, "set": set_name}
                 rec.update({k: m[k] for k in METRIC_KEYS})
                 auroc_records.append(rec)
-    return auroc_records, corr_mats
+    return auroc_records
 
 
 def build_specificity_index(cross_df):
@@ -561,7 +555,7 @@ def run_hit_promiscuity(euos_root, config):
     return dist_rows, hit_rows
 
 
-def shared_training_inchikeys(models_root):
+def shared_training_inchikeys(datasets_dir):
     """Union of the 7 shared-organism models' ChEMBL training InChIKeys, or None if unavailable.
 
     The leakage filter for the multi-model analyses (summed/max consensus, own-model rank). Those
@@ -572,7 +566,7 @@ def shared_training_inchikeys(models_root):
     """
     keys = set()
     for code in SHARED_ORGANISMS:
-        k = training_inchikeys(models_root, code)
+        k = training_inchikeys(datasets_dir, code)
         if k:
             keys.update(k)
     if not keys:
@@ -627,7 +621,7 @@ def _consensus_scores_with_hit_counts(pred_dir, euos_root, config, agg, normaliz
     With ``normalize=True`` each model's score is first replaced by its percentile within that
     model's OWN library distribution (over all scored compounds, before any label filtering), which
     puts the 7 models on a common scale before aggregating — the models' raw scores are not
-    calibrated to each other (library medians range from ~0.35 to ~0.61), so a raw ``max`` partly
+    calibrated to each other (library medians range from ~0.07 to ~0.21), so a raw ``max`` partly
     reflects which model happens to output the highest values. Same transform as the ``percentile``
     ranking in :func:`run_exclusive_hit_model_rank`.
 
@@ -829,8 +823,8 @@ def run_consensus_max_by_activity(pred_dir, euos_root, config, normalize=False,
     # percentile is ranked over the whole scored library while the AUROC is over the smaller
     # evaluated subset (unlabelled compounds removed, then training-set compounds removed). The two
     # sets differ non-randomly: dedup preferentially drops high scorers, since promiscuous hits are
-    # the ones ChEMBL trained on. Deriving it from the shipped actives that way gives 0.7511 against
-    # a true 0.7574. The inactive scores are never shipped per-molecule (~10^5 rows), so this column
+    # the ones ChEMBL trained on. Deriving it from the shipped actives that way gives 0.7795 against
+    # a true 0.7937 (2026-12-06 snapshot). The inactive scores are never shipped per-molecule (~10^5 rows), so this column
     # is the only route to the number.
     y = (df["hit_class"] == "active").to_numpy(dtype=int)
     score = df["consensus_max"].to_numpy()
@@ -864,11 +858,11 @@ def run_exclusive_hit_model_rank(pred_dir, euos_root, config, train_keys=None,
     is the "right" one. The 7 models' scores for that compound are ranked best-first and we record
     the position of the right model: rank 1 = the compound's own pathogen scores it highest, rank 2
     = one other pathogen's model ranks it above its own, and so on to rank 7. The figure histograms
-    those ranks (chance level = n_hits / 7).
+    those ranks against a shuffled-label chance level (see ``n_chance_shuffled`` below).
 
     Two rankings are computed, because the models' raw ``consensus_score`` values are NOT calibrated
-    to a common scale (per-library medians range from ~0.35 to ~0.61), so a raw ranking partly
-    reflects each model's output offset rather than the compound:
+    to a common scale (per-library medians range from ~0.07 to ~0.21), so a raw ranking partly
+    reflects each model's output scale rather than the compound:
 
       - ``raw``        — rank the raw consensus scores, as-is.
       - ``percentile`` — rank each model's score converted to its percentile within that model's own
@@ -884,7 +878,9 @@ def run_exclusive_hit_model_rank(pred_dir, euos_root, config, train_keys=None,
 
     Returns (rank_rows, compound_rows):
       - rank_rows: per (ranking, rank) the number of compounds, plus fraction, cumulative count and
-        the chance baseline — what the figure reads. Also carries one ``n_<code>`` column per
+        two chance baselines — ``n_chance`` (n_total / 7, uniform ranks) and ``n_chance_shuffled``
+        (mean count over ``CHANCE_PERMUTATIONS`` shuffles of the own-pathogen labels across the
+        same hits, seeded with ``RANDOM_SEED``) — what the figure reads. Also carries one ``n_<code>`` column per
         organism with that rank bin's breakdown by the hit's own pathogen, so the bars can be
         stacked by pathogen without touching per-compound data.
       - compound_rows: per compound and ranking, its pathogen, the rank of its own model and the
@@ -947,6 +943,16 @@ def run_exclusive_hit_model_rank(pred_dir, euos_root, config, train_keys=None,
         top_code = sub.idxmax(axis=1)
         true_code = pd.Series([truth[s] for s in order], index=order)
         counts = true_rank.value_counts()
+        # Shuffled-label chance: reassign the observed own-pathogen labels at random across the same
+        # hits and re-read each compound's rank. Unlike n_total / 7 this keeps how many hits each
+        # pathogen has and how the 7 models' scores co-vary, so it is the level to beat per rank.
+        rank_mat = ranks[list(mat.columns)].to_numpy()
+        col_idx = np.array([list(mat.columns).index(truth[s]) for s in order])
+        rng = np.random.default_rng(RANDOM_SEED)
+        perm = np.array([rng.permutation(col_idx) for _ in range(CHANCE_PERMUTATIONS)])
+        null_ranks = rank_mat[np.arange(len(order))[None, :], perm]
+        n_chance_shuffled = {k: float((null_ranks == k).sum(axis=1).mean())
+                             for k in range(1, n_models + 1)}
         # rank x own-pathogen breakdown, so the bars can be stacked by pathogen
         by_pathogen = pd.crosstab(true_rank, true_code)
         total = len(true_rank)
@@ -957,6 +963,8 @@ def run_exclusive_hit_model_rank(pred_dir, euos_root, config, train_keys=None,
                 "frac_molecules": round(n / total, 5) if total else 0.0,
                 "n_molecules_le": int(sum(int(counts.get(j, 0)) for j in range(1, k + 1))),
                 "n_total": total, "n_chance": round(total / n_models, 2),
+                "n_chance_shuffled": round(n_chance_shuffled[k], 2),
+                "n_chance_permutations": CHANCE_PERMUTATIONS,
                 "n_models_ranked": n_models, "n_tied_scores": n_ties,
                 "leakage": "dedup" if train_keys else "raw",
             }
@@ -973,7 +981,8 @@ def run_exclusive_hit_model_rank(pred_dir, euos_root, config, train_keys=None,
                 "leakage": "dedup" if train_keys else "raw",
             })
         print(f"  {ranking}: rank-1 = {int(counts.get(1, 0))}/{total} "
-              f"(chance {total / n_models:.1f}); {n_ties} compounds had tied scores")
+              f"(chance {total / n_models:.1f}, shuffled labels {n_chance_shuffled[1]:.1f}); "
+              f"{n_ties} compounds had tied scores")
     return rank_rows, compound_rows
 
 
@@ -1007,25 +1016,23 @@ def _filter_set(df, set_name, fname):
     return sub
 
 
-def run_all(pred_dir, euos_root, models_root, config_path, output_dir):
+def run_all(pred_dir, euos_root, datasets_dir, config_path, output_dir):
     """Run the EU OpenScreen analyses and write the summary CSVs into ``output_dir``.
 
-    Outputs are split three ways so the leakage status of every number is unambiguous: the FULL
-    analysis (training-set compounds kept) under ``full/``, the DEDUPLICATED one (leakage-filtered)
-    under ``deduplicated/``, and anything with no leakage dimension — label-only tables, and the
-    leakage audit itself — at the top level. ``individual_performance/`` and (in the caller)
-    ``eos3dys_validation/`` are separate analysis families and keep their own layout.
+    Every model-based result is leakage-filtered (training-set compounds removed) and written under
+    ``deduplicated/``; anything with no leakage dimension — label-only tables, and the leakage audit
+    itself — goes to the top level. ``individual_performance/`` is a separate analysis family and keeps its own layout.
 
     Returns a dict of the written DataFrames keyed by path relative to ``output_dir`` (also useful
-    for testing). Prints a short coverage summary; nothing here mutates git-tracked or step-04 data.
+    for testing). Prints a short coverage summary; nothing here mutates git-tracked or raw data.
     """
     config = load_euos_config(config_path)  # columns: pathogen, code, eosid
 
     # Cache training InChIKeys per pathogen once (dedup source; may be None if absent).
-    train_cache = {code: training_inchikeys(models_root, code) for code in config["code"]}
+    train_cache = {code: training_inchikeys(datasets_dir, code) for code in config["code"]}
     if all(v is None for v in train_cache.values()):
         print("[leakage] no training sets found under "
-              f"{os.path.join(models_root, 'output', '07_datasets')} — reporting RAW only")
+              f"{datasets_dir} — reporting RAW only (run 00_download_data.py)")
 
     print("[EU OpenScreen] evaluating own-assay, exclusivity and cross-organism ...")
     own, excl, cross, roc, excl_pct = run_euopenscreen(pred_dir, euos_root, config, train_cache)
@@ -1033,26 +1040,19 @@ def run_all(pred_dir, euos_root, models_root, config_path, output_dir):
     overlap = run_active_overlap(euos_root, config)
     print("[EU OpenScreen] hit promiscuity (actives shared across pathogens) ...")
     prom_dist, prom_hits = run_hit_promiscuity(euos_root, config)
-    print("[EU OpenScreen] summed consensus score by hit class ...")
-    sum_stats, sum_actives = run_consensus_sum_by_hit_class(pred_dir, euos_root, config)
-    print("[EU OpenScreen] maximum consensus score, active vs inactive ...")
-    max_stats, max_actives, max_roc = run_consensus_max_by_activity(
-        pred_dir, euos_root, config)
-    print("[EU OpenScreen] maximum within-model percentile, active vs inactive ...")
-    maxp_stats, maxp_actives, maxp_roc = run_consensus_max_by_activity(
-        pred_dir, euos_root, config, normalize=True)
-    print("[EU OpenScreen] own-model rank for exclusive hits ...")
-    rank_dist, rank_compounds = run_exclusive_hit_model_rank(pred_dir, euos_root, config)
 
-    # Leakage-filtered twins of the two multi-model figures: every compound present in ANY of the 7
-    # models' ChEMBL training sets is dropped (both classes, so the comparison stays like-for-like).
-    print("[EU OpenScreen] leakage-filtered (dedup) twins ...")
-    shared_train = shared_training_inchikeys(models_root)
+    # Multi-model analyses (summed / maximum consensus score, own-model rank), leakage-filtered:
+    # every compound present in ANY of the 7 models' ChEMBL training sets is dropped (from both
+    # classes, so the comparison stays like-for-like).
+    print("[EU OpenScreen] multi-model consensus analyses (dedup) ...")
+    shared_train = shared_training_inchikeys(datasets_dir)
     key_map = euos_inchikeys(euos_root, config) if shared_train else None
     maxd_stats, maxd_actives, maxd_roc = [], [], []
     sumd_stats, sumd_actives = [], []
     rankd_dist, rankd_compounds = [], []
-    if shared_train:
+    if not shared_train:
+        print("  [skip] no training sets found — the multi-model analyses need them for dedup")
+    else:
         sumd_stats, sumd_actives = run_consensus_sum_by_hit_class(
             pred_dir, euos_root, config, train_keys=shared_train, smiles_to_key=key_map)
         maxd_stats, maxd_actives, maxd_roc = run_consensus_max_by_activity(
@@ -1075,37 +1075,23 @@ def run_all(pred_dir, euos_root, models_root, config_path, output_dir):
     leak_df = build_leakage_report(config, euos_root, train_cache)
     overlap_df = pd.DataFrame(overlap)
 
-    # Outputs are grouped by whether they describe the FULL (training-set compounds kept) or the
-    # DEDUPLICATED (leakage-filtered) analysis, so the two can never be confused:
+    # Output layout:
     #   <output_dir>/                — no leakage dimension at all (label-only, or about leakage)
-    #   <output_dir>/full/           — training-set compounds INCLUDED
     #   <output_dir>/deduplicated/   — training-set compounds REMOVED
-    # The long-form metric tables carry both variants in a ``set`` column, so they are written into
-    # BOTH subfolders, each filtered to that folder's variant (see SPLIT_BY_SET).
+    # The long-form metric tables carry raw and dedup rows in a ``set`` column; only the dedup rows
+    # are written.
     main_outputs = {
         "05_leakage_report.csv": leak_df,          # the leakage audit itself
         "05_active_overlap.csv": overlap_df,       # label-only, no model involved
         "05_hit_promiscuity.csv": pd.DataFrame(prom_dist),
         "05_promiscuous_hits.csv": pd.DataFrame(prom_hits),
     }
-    split_outputs = {                              # both variants, filtered per folder
+    split_outputs = {                              # filtered to the dedup rows
         "05_euopenscreen_auroc.csv": own_df,
         "05_euopenscreen_roc.csv": roc_df,
         "05_hit_exclusivity.csv": excl_df,
         "05_hit_exclusivity_percentiles.csv": excl_pct_df,
         "05_cross_organism_euos.csv": cross_df,
-    }
-    full_outputs = {
-        "05_consensus_sum_boxstats.csv": pd.DataFrame(sum_stats),
-        "05_consensus_sum_actives.csv": pd.DataFrame(sum_actives),
-        "05_consensus_max_boxstats.csv": pd.DataFrame(max_stats),
-        "05_consensus_max_actives.csv": pd.DataFrame(max_actives),
-        "05_consensus_max_percentile_boxstats.csv": pd.DataFrame(maxp_stats),
-        "05_consensus_max_percentile_actives.csv": pd.DataFrame(maxp_actives),
-        "05_consensus_max_roc.csv": pd.DataFrame(max_roc),
-        "05_consensus_max_percentile_roc.csv": pd.DataFrame(maxp_roc),
-        "05_exclusive_hit_model_rank.csv": pd.DataFrame(rank_dist),
-        "05_exclusive_hit_model_rank_compounds.csv": pd.DataFrame(rank_compounds),
     }
     dedup_outputs = {
         # built from the dedup cross matrix when available (see build_specificity_index)
@@ -1121,22 +1107,18 @@ def run_all(pred_dir, euos_root, models_root, config_path, output_dir):
 
     outputs = {}
     outputs.update(_write_csvs(main_outputs, output_dir, ""))
-    outputs.update(_write_csvs(full_outputs, os.path.join(output_dir, FULL_SUBDIR), FULL_SUBDIR))
-    outputs.update(_write_csvs(dedup_outputs, os.path.join(output_dir, DEDUP_SUBDIR), DEDUP_SUBDIR))
-    for subdir, set_name in ((FULL_SUBDIR, "raw"), (DEDUP_SUBDIR, "dedup")):
-        filtered = {f: _filter_set(df, set_name, f) for f, df in split_outputs.items()}
-        outputs.update(_write_csvs(filtered, os.path.join(output_dir, subdir), subdir))
+    dedup_dir = os.path.join(output_dir, DEDUP_SUBDIR)
+    outputs.update(_write_csvs(dedup_outputs, dedup_dir, DEDUP_SUBDIR))
+    filtered = {f: _filter_set(df, "dedup", f) for f, df in split_outputs.items()}
+    outputs.update(_write_csvs(filtered, dedup_dir, DEDUP_SUBDIR))
 
     # Individual sub-model performance, per shared pathogen → subfolder.
-    print("[individual] per-pathogen sub-model AUROC + score correlations ...")
+    print("[individual] per-pathogen sub-model AUROC ...")
     indiv_dir = os.path.join(output_dir, "individual_performance")
     os.makedirs(indiv_dir, exist_ok=True)
-    ip_auroc, ip_corr = run_individual_performance(pred_dir, euos_root, config, train_cache)
+    ip_auroc = run_individual_performance(pred_dir, euos_root, config, train_cache)
     pd.DataFrame(ip_auroc).to_csv(
         os.path.join(indiv_dir, "05_submodel_auroc.csv"), index=False)
-    for code, cm in ip_corr.items():
-        cm.to_csv(os.path.join(indiv_dir, f"{code}_submodel_corr.csv"))
-    print(f"  wrote individual_performance/ ({len(ip_auroc)} auroc rows, "
-          f"{len(ip_corr)} corr matrices)")
+    print(f"  wrote individual_performance/ ({len(ip_auroc)} auroc rows)")
 
     return outputs

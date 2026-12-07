@@ -1,9 +1,9 @@
-"""Step 13 — cytotoxicity/safety endpoint stats, and the toxicity projection.
+"""Step 16 — cytotoxicity/safety endpoint stats, and the toxicity projection.
 
 Reads the ``cytotox`` block step 08 already built and cached (``config/cytotoxicity_models.csv``,
 ``selected == "Yes"`` rows: 24 endpoints across 4 models) — no raw prediction file is read here, and
 no matrix is rebuilt. The matrix-building half of this step moved to :mod:`08_property_matrices` so
-it can be shared with step 14 without pulling in this step's own dependency on step 11's chemical-
+it can be shared with step 11 without pulling in this step's own dependency on step 13's chemical-
 space background (see that step's docstring and ``scripts/README.md`` for why that split matters —
 it is what breaks a real circular dependency this pipeline used to have).
 
@@ -16,16 +16,16 @@ The four source models:
 **Every column here is a prediction**, unlike the physchem block, which is deterministic RDKit
 arithmetic. The two must not be treated interchangeably.
 
-Toxicity projection (merged in from the former step 13, 2026-08-06)
+Toxicity projection (merged in from a former standalone script, 2026-08-06)
 -------------------------------------------------------------------
 Also draws the reference-library chemical-space projection coloured by predicted toxicity: a silver
 full-library density background with, in crimson, each endpoint's ``PROJECTION_TOP_N`` most toxic
 compounds, as one small-multiples figure with one panel per endpoint. The pathogen counterpart is
-step 11, on the same ``eos1klk`` layout.
+step 13, on the same ``eos1klk`` layout.
 
-**The background grid is step 11's, reused not recomputed** (2026-08-07). All three property
-families now sit on ONE full-library density grid — pathogens (step 11), abx (step 12) and toxicity
-(here) — so their panels are directly comparable. This step now REQUIRES step 11 to have run.
+**The background grid is step 13's, reused not recomputed** (2026-08-07). All three property
+families now sit on ONE full-library density grid — pathogens (step 13), abx (step 14) and toxicity
+(here) — so their panels are directly comparable. This step now REQUIRES step 13 to have run.
 
 **A rank cutoff, never a score threshold** — the top ``PROJECTION_TOP_N`` compounds per endpoint by
 count, with no score value chosen or reviewed.
@@ -35,18 +35,18 @@ class for the 23 classification endpoints, and for the one regression endpoint `
 convention its own model uses. See ``src/eval_tox_projection.py``.
 
 **Only the UMAP layout is drawn** (``default.TOX_PROJECTION_METHOD``): 24 endpoints x 4 methods would
-be 96 panels, and UMAP is the layout step 11's pathogen figures are read on.
+be 96 panels, and UMAP is the layout step 13's pathogen figures are read on.
 
     python 08_property_matrices.py
-    python 11_reference_library_projection.py
-    python 13_toxicity_projection.py
+    python 13_reference_library_projection.py
+    python 16_toxicity_projection.py
 
 Outputs
 -------
-    output/13_toxicity_projection/13_cytotox_endpoint_stats.csv
-    output/13_toxicity_projection/13_top{PROJECTION_TOP_N}_per_endpoint.csv
-    output/13_toxicity_projection/{png,pdf}/13_umap_top{PROJECTION_TOP_N}_toxicity.{png,pdf}
-    output/13_toxicity_projection/figure_cells.json
+    output/16_toxicity_projection/16_cytotox_endpoint_stats.csv
+    output/16_toxicity_projection/16_top{PROJECTION_TOP_N}_per_endpoint.csv
+    output/16_toxicity_projection/{png,pdf}/16_umap_top{PROJECTION_TOP_N}_toxicity.{png,pdf}
+    output/16_toxicity_projection/figure_cells.json
 """
 
 import os
@@ -57,32 +57,38 @@ import pandas as pd
 root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
+from airtable_utils import prediction_version  # noqa: E402
 from default import (  # noqa: E402
-    PROJECTION_MODEL_ID, PROJECTION_PREDS_SUBDIR, TOX_PREFIX, TOX_PROJECTION_METHOD,
+    ISAURA_PREDS_SUBDIR,
+    PROJECTION_MODEL_ID,
+    TOX_PREFIX,
+    TOX_PROJECTION_METHOD,
 )
 from eval_property_matrix import property_endpoint_stats, report_missing  # noqa: E402
 from eval_tox_projection import run_all as run_tox_projection  # noqa: E402
 from plots_tox_projection import save_tox_projection_figures  # noqa: E402
 
 projection_file = os.path.join(
-    root, "..", "data", "processed", PROJECTION_PREDS_SUBDIR, f"{PROJECTION_MODEL_ID}_v1.csv")
+    root, "..", "data", "processed", ISAURA_PREDS_SUBDIR,
+    f"{PROJECTION_MODEL_ID}_{prediction_version(PROJECTION_MODEL_ID)}.csv",
+)
 config_dir = os.path.join(root, "..", "config")
-output_dir = os.path.join(root, "..", "output", "13_toxicity_projection")
+output_dir = os.path.join(root, "..", "output", "16_toxicity_projection")
 property_matrices_dir = os.path.join(root, "..", "output", "08_property_matrices")
-#: Step 11's full-library density grid, reused rather than recomputed — see the docstring above.
-projection_output_dir = os.path.join(root, "..", "output", "11_reference_library_projection")
+#: Step 13's full-library density grid, reused rather than recomputed — see the docstring above.
+projection_output_dir = os.path.join(root, "..", "output", "13_reference_library_projection")
 background_path = os.path.join(
-    projection_output_dir, f"11_{TOX_PROJECTION_METHOD}_background.csv")
+    projection_output_dir, f"13_{TOX_PROJECTION_METHOD}_background.csv")
 os.makedirs(output_dir, exist_ok=True)
 
 PREFIX = TOX_PREFIX
 config_csv = os.path.join(config_dir, "cytotoxicity_models.csv")
 named_path = os.path.join(property_matrices_dir, "08_cytotox_matrix_named.csv")
-stats_path = os.path.join(output_dir, "13_cytotox_endpoint_stats.csv")
+stats_path = os.path.join(output_dir, "16_cytotox_endpoint_stats.csv")
 
 for path, step in [(named_path, "08_property_matrices.py"),
                    (projection_file, "00_download_data.py"),
-                   (background_path, "11_reference_library_projection.py")]:
+                   (background_path, "13_reference_library_projection.py")]:
     if not os.path.exists(path):
         sys.exit(f"Missing {path}. Run `python {step}` first.")
 
@@ -110,7 +116,7 @@ report_missing(matrix, endpoints)
 del matrix
 
 # --------------------------------------------------------------------------- #
-# 2. Toxicity projection (former step 13)                                      #
+# 2. Toxicity projection (former standalone script)                              #
 # --------------------------------------------------------------------------- #
 # Reads back step 08's matrix CSV rather than an in-memory frame: the projection streams it in
 # chunks (key + the 24 score columns only), which is what keeps a 1.35M x 24 top-N scan off the

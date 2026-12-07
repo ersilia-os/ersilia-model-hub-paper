@@ -6,9 +6,9 @@ a country of its own (``config/atlas_categories.csv``).
 
 Outputs
 -------
-output/20_atlas_legend_panel/png/20_atlas_legend.png
-output/20_atlas_legend_panel/pdf/20_atlas_legend.pdf
-output/20_atlas_legend_panel/figure_cells.json
+output/23_atlas_legend_panel/png/23_atlas_legend.png
+output/23_atlas_legend_panel/pdf/23_atlas_legend.pdf
+output/23_atlas_legend_panel/figure_cells.json
 """
 
 import json
@@ -25,11 +25,11 @@ from plots_atlas import category_colors  # noqa: E402
 from plots_atlas_legend import AtlasLegendPlot  # noqa: E402
 from plotting_utils import merge_figure_cells  # noqa: E402
 
-atlas_dir = os.path.join(root, "..", "output", "17_molecule_atlas_maps")
+atlas_dir = os.path.join(root, "..", "output", "20_endpoint_atlas_layout")
 geo_path = os.path.join(
-    root, "..", "output", "19_atlas_terrain_maps", "19_geography.json"
+    root, "..", "output", "22_atlas_terrain_maps", "22_geography.json"
 )
-output_dir = os.path.join(root, "..", "output", "20_atlas_legend_panel")
+output_dir = os.path.join(root, "..", "output", "23_atlas_legend_panel")
 os.makedirs(output_dir, exist_ok=True)
 
 
@@ -46,7 +46,7 @@ def _save_keeping_layout(plot, folder):
 
 
 def main():
-    layout = pd.read_csv(os.path.join(atlas_dir, "17_atlas_layout.csv"))
+    layout = pd.read_csv(os.path.join(atlas_dir, "20_atlas_layout.csv"))
     with open(geo_path) as f:
         geo = json.load(f)
     geo["provinces"] = [tuple(k) for k in geo["provinces"]]

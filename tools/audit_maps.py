@@ -1,7 +1,7 @@
 """Audit (trial) — do the atlas maps of the example molecules agree with what is known about them?
 
 Ground truth is knowledge outside the maps: the therapeutic group of each molecule (``config/atlas_molecules.csv`` via
-``18_molecules.csv``), its ATC class and whether it was withdrawn or carries a black-box warning. Checks (all written to
+``21_molecules.csv``), its ATC class and whether it was withdrawn or carries a black-box warning. Checks (all written to
 ``tmp/19_trials/audit/``):
 
 1. ``audit_group_vs_province.csv``  AUROC of each therapeutic group (one vs the other molecules) against the province score
@@ -40,7 +40,7 @@ def auroc(score, positive):
 
 
 def landscapes(path, kind):
-    """Molecule x (4 x 64 cells) matrix of Chemical space values from ``18_percentiles.csv``."""
+    """Molecule x (4 x 64 cells) matrix of Chemical space values from ``21_percentiles.csv``."""
     p = pd.read_csv(path, index_col=0)
     return p[[c for c in p.columns if c.startswith("chem:")]]
 
@@ -58,13 +58,13 @@ def loo_nn(sim, labels, min_size=2):
 
 
 def main():
-    mols = pd.read_csv(os.path.join(new_dir, "18_molecule_atlas_maps", "18_molecules.csv"))
-    # 18_molecules.csv from before the comment fix has SMILES cut at '#': take them from the config file instead.
+    mols = pd.read_csv(os.path.join(new_dir, "21_molecule_atlas_maps", "21_molecules.csv"))
+    # 21_molecules.csv from before the comment fix has SMILES cut at '#': take them from the config file instead.
     cfg = pd.read_csv(os.path.join(root, "..", "config", "atlas_molecules.csv"), skiprows=1).set_index("key")
     mols["smiles"] = mols["key"].map(cfg["smiles"])
     keys = list(mols["key"])
-    tiles = pd.read_csv(os.path.join(new_dir, "17_molecule_atlas_maps", "17_tiles.csv"))
-    pct = pd.read_csv(os.path.join(new_dir, "18_molecule_atlas_maps", "18_percentiles.csv"), index_col=0).loc[keys]
+    tiles = pd.read_csv(os.path.join(new_dir, "20_endpoint_atlas_layout", "20_tiles.csv"))
+    pct = pd.read_csv(os.path.join(new_dir, "21_molecule_atlas_maps", "21_percentiles.csv"), index_col=0).loc[keys]
     pct = pct[[c for c in pct.columns if c.startswith("tile")]]
     tiles["unit"] = tiles["country"] + " / " + tiles["province"].fillna("")
     groups = {
@@ -89,7 +89,7 @@ def main():
     grp = mols["group"].fillna("")
     out = []
     for name, d in (("new (no-PCA SOM, rank)", new_dir), ("previous (4 projections, percentile)", old_dir)):
-        x = landscapes(os.path.join(d, "18_molecule_atlas_maps", "18_percentiles.csv"), name).loc[keys].to_numpy(float)
+        x = landscapes(os.path.join(d, "21_molecule_atlas_maps", "21_percentiles.csv"), name).loc[keys].to_numpy(float)
         x = np.nan_to_num(x - np.nanmean(x, axis=1, keepdims=True))
         x /= np.linalg.norm(x, axis=1, keepdims=True) + 1e-12
         sim = x @ x.T
@@ -113,7 +113,7 @@ def main():
     print(ck.round(3).to_string(index=False))
 
     # Top tiles for named molecules.
-    cols = pd.read_csv(os.path.join(new_dir, "17_molecule_atlas_maps", "17_tile_members.csv"))
+    cols = pd.read_csv(os.path.join(new_dir, "20_endpoint_atlas_layout", "20_tile_members.csv"))
     rows = []
     for name in ("RIFAMYCIN", "CIPROFLOXACIN", "ARTESUNATE", "MILTEFOSINE", "ALBENDAZOLE", "FLUCONAZOLE", "AZTREONAM", "PRAZIQUANTEL"):
         i = mols.index[mols["name"] == name]

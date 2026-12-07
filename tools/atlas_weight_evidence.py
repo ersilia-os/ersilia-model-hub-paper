@@ -2,7 +2,7 @@
 
 Joins the measurable evidence of the other analysis steps to the 686 tiered atlas columns and prints how
 many columns each source covers. Also checks that the current weights (tier weight / cluster size) are
-reproduced from ``17_tile_members.csv``, so alternative schemes can be trusted. Nothing canonical is written:
+reproduced from ``20_tile_members.csv``, so alternative schemes can be trusted. Nothing canonical is written:
 the table goes to ``tmp/19_trials/A_weights/``.
 
     python tools/atlas_weight_evidence.py
@@ -21,7 +21,7 @@ sys.path.append(os.path.join(root, "..", "src"))
 
 from default import ATLAS_TIER_WEIGHTS  # noqa: E402
 
-atlas_dir = os.path.join(root, "..", "output", "17_molecule_atlas_maps")
+atlas_dir = os.path.join(root, "..", "output", "20_endpoint_atlas_layout")
 out_dir = os.path.join(root, "..", "tmp", "19_trials", "A_weights")
 os.makedirs(out_dir, exist_ok=True)
 
@@ -129,11 +129,11 @@ def load_evidence():
 
 def check_current_weights(ev):
     """Reproduce the stored tile weights from tier and cluster size; returns the max absolute error."""
-    mem = pd.read_csv(os.path.join(atlas_dir, "17_tile_members.csv")).set_index("endpoint")
+    mem = pd.read_csv(os.path.join(atlas_dir, "20_tile_members.csv")).set_index("endpoint")
     size = mem.groupby("tile")["tile"].transform("size")
     w = mem["tier"].map(ATLAS_TIER_WEIGHTS) / size
     err = (w - mem["weight"]).abs().max()
-    tiles = pd.read_csv(os.path.join(atlas_dir, "17_tiles.csv")).set_index("tile")
+    tiles = pd.read_csv(os.path.join(atlas_dir, "20_tiles.csv")).set_index("tile")
     tw = w.groupby(mem["tile"]).sum().reindex(tiles.index)
     return err, (tw - tiles["weight"]).abs().max(), len(mem), tiles.shape[0]
 

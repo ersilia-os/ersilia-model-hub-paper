@@ -1,5 +1,5 @@
-"""One-off generator for config/08_endpoint_selection.csv — the manually-curated master list of
-which (model_id, column_name) endpoints enter the step-08 same-pathogen vs. different-pathogen
+"""One-off generator for config/endpoint_selection.csv — the manually-curated master list of
+which (model_id, column_name) endpoints enter the step-10 same-pathogen vs. different-pathogen
 comparison.
 
 This REPLACED an earlier automatic filter (minimum-models-per-organism plus single-organism-only,
@@ -11,7 +11,7 @@ multi-organism models, from the column-name convention itself. Everything here i
 for manual review, not a final answer — see the column-by-column notes below.
 
 Run once: `python tools/build_endpoint_selection_template.py`. Refuses to overwrite an existing
-config/08_endpoint_selection.csv (it is meant to be hand-edited after the first generation) — delete
+config/endpoint_selection.csv (it is meant to be hand-edited after the first generation) — delete
 it first if you deliberately want to regenerate from scratch.
 
 Columns
@@ -64,7 +64,7 @@ from airtable_utils import load_airtable_metadata  # noqa: E402
 
 col_index_path = os.path.join(root, "..", "output", "07_prediction_correlations", "07_column_index.csv")
 config_dir = os.path.join(root, "..", "config")
-out_path = os.path.join(config_dir, "08_endpoint_selection.csv")
+out_path = os.path.join(config_dir, "endpoint_selection.csv")
 
 NON_PATHOGEN_HOSTS = {"Homo sapiens", "Rattus norvegicus", "Mus musculus"}
 

@@ -1,7 +1,7 @@
 # Realistic endpoints atlas: decision log (2026-12-01)
 
 Decisions taken with the user while moving the atlas from 164 hand-picked endpoints on a 15 x 15 grid to the full
-Model Hub endpoint matrix (2,159 endpoints, 136 models). Implementation: steps 17 to 19 (`scripts/README.md`).
+Model Hub endpoint matrix (2,159 endpoints, 136 models). Implementation: steps 14 to 16 (`scripts/README.md`).
 
 ## Taxonomy
 - Countries: Antibacterial, Antifungal, Antiparasitic, Bacterial permeability and accumulation, ADMET, Drug-likeness and
@@ -23,7 +23,7 @@ Model Hub endpoint matrix (2,159 endpoints, 136 models). Implementation: steps 1
 ## Tiers and weights
 Tier 1, 2, 3 per column (`config/atlas_tiers.csv`), weights 4 / 2 / 1. Consensus and derived columns are tier 3 (the matrix
 supports it: a consensus sits between its components), individual Ersilia models and peer-reviewed pathogen-specific models
-are tier 1, internal ADMET columns stay tier 1. Rules and the per-column table: step 17 in `scripts/README.md`.
+are tier 1, internal ADMET columns stay tier 1. Rules and the per-column table: step 14 in `scripts/README.md`.
 
 ## Redundancy
 Columns whose top-tail affinity averages at least 0.7 inside a cluster share one tile (average linkage, across all columns);

@@ -1,19 +1,25 @@
 """Four-track hub timeline on one shared year axis.
 
-Requires data/raw/github_stats/ (run tools/fetch_github_stats.py first) and
-output/01_models_metadata/models_over_time_by_task.csv (run 01_ersilia_metadata.py first).
+Requires output/01_models_metadata/models_over_time_by_task.csv (run 01_ersilia_metadata.py first) and the
+GitHub activity snapshot in data/raw/github_stats/, which this step collects itself:
 
-Numbered 01b because it READS 01's output: the Models track is 01's cumulative series, so this
+    python 02_community_stats.py             # draw from the snapshot on disk (stops if there is none)
+    python 02_community_stats.py --refresh   # collect a new snapshot first, then draw
+
+The GitHub data is the one moving input of the pipeline (commits, issues and people change daily), so it is
+NOT staged by 00_download_data.py, whose inputs are all pinned (user decision 2026-12-05). A refresh is a
+deliberate, dated action: the previous snapshot is kept, renamed data/raw/github_stats_<its date>/, never
+overwritten. Collecting needs an authenticated ``gh`` CLI and takes about 15 minutes.
+
+Numbered 02, right after 01, because it READS 01's output: the Models track is 01's cumulative series, so this
 step must run after it. The other three tracks are aggregated here from the GitHub collector's
-raw CSVs — this script is the merge of the former steps 08 (community aggregation) and 09 (the
+raw CSVs — this script is the merge of two former scripts (community aggregation and the
 timeline figure), reduced to only what the timeline needs.
 
-EXPLORATORY. Unlike steps 01-07 the GitHub input is not routed through 00_download_data.py — the
-collector is a standalone tool because this figure may not survive review. See the header of
-tools/fetch_github_stats.py.
+The GitHub input is collected by src/github_stats.py, from PUBLIC repositories only.
 
 Every GitHub count is a snapshot of a moving target. The snapshot date is read from
-data/raw/github_stats/snapshot.json, printed, and copied into 01b_snapshot.txt beside the figure
+data/raw/github_stats/snapshot.json, printed, and copied into 02_snapshot.txt beside the figure
 so no caption can be written without it.
 
 The four tracks mix two kinds of quantity, and a caption must say so:
@@ -21,20 +27,21 @@ The four tracks mix two kinds of quantity, and a caption must say so:
     flows  (commits, issues)             per month  — the height is a rate
 Vertical comparison ACROSS tracks is therefore meaningless. Horizontal comparison is the point.
 
-SCOPE: the three GitHub tracks are scoped to the ~247 repositories that ARE the Model Hub (the
+SCOPE: the three GitHub tracks are scoped to the public repositories that ARE the Model Hub (the
 CLI, the packaging / maintenance / workflow infrastructure, the model template, and one repo per
 model — see repo_set.csv, written by the collector). That is deliberately NOT the whole
 ersilia-os organisation, which also holds websites, grant repos and capstones.
 
 Output
 ------
-    output/01b_community_stats/01b_timeline_series.csv   # every series on one month index
-    output/01b_community_stats/01b_snapshot.txt          # GitHub collection date
-    output/01b_community_stats/png/hub_timeline.png
-    output/01b_community_stats/pdf/hub_timeline.pdf
-    output/01b_community_stats/figure_cells.json
+    output/02_community_stats/02_timeline_series.csv   # every series on one month index
+    output/02_community_stats/02_snapshot.txt          # GitHub collection date
+    output/02_community_stats/png/hub_timeline.png
+    output/02_community_stats/pdf/hub_timeline.pdf
+    output/02_community_stats/figure_cells.json
 """
 
+import argparse
 import json
 import os
 import sys
@@ -46,13 +53,41 @@ sys.path.append(os.path.join(root, "..", "src"))
 
 from plots_timeline import save_timeline_figure  # noqa: E402
 from default import GITHUB_BOT_ACCOUNTS  # noqa: E402
+from github_stats import collect_github_stats  # noqa: E402
+
+parser = argparse.ArgumentParser(description="Four-track hub timeline (Figure 1).")
+parser.add_argument(
+    "--refresh",
+    action="store_true",
+    help="Collect a new GitHub activity snapshot first (keeps the old one, renamed with its date).",
+)
+args = parser.parse_args()
 
 stats_dir = os.path.join(root, "..", "data", "raw", "github_stats")
 metadata_dir = os.path.join(root, "..", "output", "01_models_metadata")
-outpath = os.path.join(root, "..", "output", "01b_community_stats")
+outpath = os.path.join(root, "..", "output", "02_community_stats")
 os.makedirs(outpath, exist_ok=True)
 
-with open(os.path.join(stats_dir, "snapshot.json")) as f:
+snapshot_path = os.path.join(stats_dir, "snapshot.json")
+if args.refresh:
+    if os.path.exists(snapshot_path):
+        with open(snapshot_path) as f:
+            old_date = json.load(f)["snapshot_date"]
+        archive = f"{stats_dir}_{old_date.replace('-', '')}"
+        if os.path.exists(archive):
+            raise SystemExit(f"{archive} already exists; move it before refreshing again.")
+        os.rename(stats_dir, archive)
+        print(f"Previous snapshot ({old_date}) kept as {os.path.relpath(archive, os.path.join(root, '..'))}")
+    elif os.path.isdir(stats_dir) and os.listdir(stats_dir):
+        raise SystemExit(f"{stats_dir} has files but no snapshot.json; move them before refreshing.")
+    os.makedirs(stats_dir, exist_ok=True)
+    print("Collecting GitHub activity (public repositories; about 15 minutes)...")
+    collect_github_stats(stats_dir)
+elif not os.path.exists(snapshot_path):
+    raise SystemExit(f"No GitHub activity snapshot in {os.path.relpath(stats_dir, os.path.join(root, '..'))}.\n"
+                     f"  Run `python 02_community_stats.py --refresh` to collect one (needs `gh` logged in).")
+
+with open(snapshot_path) as f:
     snapshot = json.load(f)
 snapshot_date = snapshot["snapshot_date"]
 print(f"GitHub snapshot: {snapshot_date}  (three of four tracks move daily)")
@@ -66,10 +101,11 @@ print(f"GitHub snapshot: {snapshot_date}  (three of four tracks move daily)")
 # keeps the two scripts from holding two copies of the same date logic.
 #
 # NOTE its denominator differs from every panel in step 01: the series runs on the UNFILTERED
-# metadata (all 224 models on the frozen 2026-08-07 snapshot, whatever their Status), because a model
-# in maintenance was still incorporated on its date. Step 01's panels are the 220 Ready models. The
-# plotted series reaches 213 rather than 224 because it is trimmed to the last complete month and
-# four models carry no Incorporation Date. A caption using this track must quote the plotted number.
+# metadata (whatever their Status), because a model in maintenance was still incorporated on its date.
+# Step 01's panels count Ready models only. On the 2026-11-30 Airtable snapshot the two coincide (244
+# models, all Ready after the In-maintenance remap, all dated) and the plotted series reaches 244; they
+# differ again as soon as a non-Ready or undated model appears, or a model lands in the partial month.
+# A caption using this track must quote the plotted number.
 models_path = os.path.join(metadata_dir, "models_over_time_by_task.csv")
 if not os.path.exists(models_path):
     raise SystemExit(f"Missing {os.path.relpath(models_path, os.path.join(root, '..'))}\n"
@@ -81,7 +117,7 @@ models.index = pd.to_datetime(models.index)
 # Hub repo set
 # ---------------------------------------------------------------------------
 # Membership only — the collector records a core/model group per repo, but every track here is a
-# total, so the group is never used. (The former step 08 stacked its commit and issue panels by
+# total, so the group is never used. (The former community-aggregation script stacked its commit and issue panels by
 # group; those panels are gone.)
 repo_set = pd.read_csv(os.path.join(stats_dir, "repo_set.csv"))
 hub_repos = set(repo_set["repo"])
@@ -156,7 +192,7 @@ issues = monthly_total(hub_issues, "created_at", span_start)
 
 # Two ways of being a contributor to the hub's own code. Only "Commit authors" is PLOTTED (see the
 # tracks list below); the issue/PR series is carried into the CSV because the gap between them is
-# the caveat any caption about "contributors" needs — 107 people wrote code, 335 took part.
+# the caveat any caption about "contributors" needs — 109 people wrote code, 344 took part (2026-12-05).
 commit_authors = cumulative_first_seen(commits_raw, "week")
 issue_pr_authors = cumulative_first_seen(hub_part, "created_at")
 
@@ -206,7 +242,7 @@ tracks = [
 
 # One CSV carrying every series on one month index, so the whole figure is reproducible from a
 # single file. UNTRIMMED — the partial snapshot month is kept here even though it is not plotted.
-# This file is now the only on-disk record of these series (the former step 08 wrote four CSVs that
+# This file is now the only on-disk record of these series (the former community-aggregation script wrote four CSVs that
 # each kept the partial month), so dropping it here would lose it entirely.
 #
 # The series start in different months, so the joined frame has NaNs at the head of some columns.
@@ -229,14 +265,14 @@ combined = pd.DataFrame({
     "issues_per_month": issues,
 })
 combined.index.name = "month_end"
-combined.to_csv(os.path.join(outpath, "01b_timeline_series.csv"))
+combined.to_csv(os.path.join(outpath, "02_timeline_series.csv"))
 
 # Two sets of totals, because they differ and a caption must use the right one: the ALL-TIME
 # figures include the incomplete snapshot month, the PLOTTED figures stop at the last complete
-# month. At the 2026-08-02 snapshot that is 336 vs 335 issue/PR authors and 1,470 vs 1,469 issues —
+# month. At the 2026-12-05 snapshot that is 1,939 vs 1,935 issues (issue/PR authors 344 both) —
 # small, but a reader checking the figure against this file would otherwise find a mismatch and no
 # explanation for it.
-with open(os.path.join(outpath, "01b_snapshot.txt"), "w") as f:
+with open(os.path.join(outpath, "02_snapshot.txt"), "w") as f:
     f.write(f"GitHub snapshot date: {snapshot_date}\n"
             f"Organisation: {snapshot['org']} "
             f"({snapshot['org_meta']['public_repos']} public repos)\n"

@@ -1,6 +1,6 @@
 """Shared external-validation primitives, reused by both the EU OpenScreen and CoAdd steps.
 
-These are the dataset-agnostic building blocks — loading a step-04 prediction CSV, loading a
+These are the dataset-agnostic building blocks — loading a ChEMBL model prediction CSV, loading a
 model's ChEMBL training InChIKeys for leakage removal, and the raw/dedup merge + metric
 computation — that every external-validation analysis reuses. Dataset-specific loaders and
 analyses live in :mod:`eval_euopenscreen` and :mod:`eval_coadd`.
@@ -20,10 +20,10 @@ METRIC_KEYS = ["n_eval", "n_active", "prevalence",
 
 
 def prediction_file(pred_dir, library, eosid):
-    """Path of a step-04 prediction file: ``{pred_dir}/{library}/{eosid}_{vMajor}.csv``.
+    """Path of a ChEMBL model prediction file: ``{pred_dir}/{library}/{eosid}_{vMajor}.csv``.
 
-    The major version comes from the Airtable snapshot (``prediction_version``), the same one
-    step 04 checks the fetched model against, so a file from another version is never read.
+    The major version comes from the Airtable snapshot (``prediction_version``), so a file from
+    another version is never read.
     """
     return os.path.join(pred_dir, library, f"{eosid}_{prediction_version(eosid)}.csv")
 
@@ -31,7 +31,7 @@ def prediction_file(pred_dir, library, eosid):
 def load_predictions(pred_dir, library, eosid, score_col=SCORE_COL):
     """Load one model's predictions for a library as DataFrame[smiles, score].
 
-    ``library`` in {"euopenscreen", "coadd"}. The step-04 SMILES column is ``input``;
+    ``library`` in {"euopenscreen", "coadd"}. The SMILES column is ``input``;
     it is renamed to ``smiles`` for a uniform join key. The headline score is
     ``consensus_score`` when present; single-dataset pathogen models (e.g. campylobacter,
     hpylori, ngonorrhoeae) have no consensus to aggregate and expose their sole output
@@ -62,14 +62,16 @@ def load_predictions(pred_dir, library, eosid, score_col=SCORE_COL):
     return df.rename(columns={"input": "smiles", use: "score"})[["smiles", "score"]]
 
 
-def training_inchikeys(models_root, code):
-    """Union of training InChIKeys for a pathogen from the ChEMBL models repo.
+def training_inchikeys(datasets_dir, code):
+    """Union of training InChIKeys for a pathogen from the ChEMBL models' training sets.
 
-    Reads ``output/07_datasets/{code}/*.csv`` (columns inchikey, smiles, bin). Returns a
-    set, or None (logged once) when the training repo/path is absent — in which case
-    de-duplication becomes a no-op and only ``raw`` metrics are reported.
+    Reads ``{datasets_dir}/{code}/*.csv`` (columns inchikey, smiles, bin): the
+    ``output/07_datasets/`` folder of ``chembl-antimicrobial-models``, staged by
+    ``00_download_data.py`` into ``data/raw/chembl_model_datasets/``. Returns a set, or None
+    when the folder is absent — in which case de-duplication becomes a no-op and only ``raw``
+    metrics are reported.
     """
-    dpath = os.path.join(models_root, "output", "07_datasets", code)
+    dpath = os.path.join(datasets_dir, code)
     if not os.path.isdir(dpath):
         return None
     keys = set()

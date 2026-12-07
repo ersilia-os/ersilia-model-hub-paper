@@ -15,9 +15,9 @@ figure_cells.json footprint manifest. No A/B/C panel letters (ordering happens i
 
 Output
 ------
-    output/02_chembl_data_curation/png/<panel>.png
-    output/02_chembl_data_curation/pdf/<panel>.pdf
-    output/02_chembl_data_curation/figure_cells.json
+    output/x01_chembl_data_curation/png/<panel>.png
+    output/x01_chembl_data_curation/pdf/<panel>.pdf
+    output/x01_chembl_data_curation/figure_cells.json
 """
 
 import json
@@ -34,7 +34,7 @@ from default import RANDOM_SEED  # noqa: E402
 
 config_dir = os.path.join(root, "..", "config")
 data_dir = os.path.join(root, "..", "data", "raw", "chembl_curation")
-output_dir = os.path.join(root, "..", "output", "02_chembl_data_curation")
+output_dir = os.path.join(root, "..", "output", "x01_chembl_data_curation")
 os.makedirs(output_dir, exist_ok=True)
 
 # Pathogen code -> full binomial, so the figures show abbreviated genus names ("A. baumannii")

@@ -1,0 +1,25 @@
+class,label,smiles,smarts,note
+amino_acid_der,Alpha-amino acid (derivatised),[*:1]NC([*:2])C(=O)[*:3],[NX3][CX4][CX3]=O,"Generic alpha-amino acid open at N, side chain and C=O; CHEBI:83821 normally excludes peptides, but this SMARTS also matches them"
+aminoglycosides_aminocyclitols,Aminocyclitol,NC1C(O)C([*:1])C([*:2])C([*:3])C1[*:4],[#7][C;r6]1[C;r6]([OX2])[C;r6][C;r6][C;r6][C;r6]1,Generic amino-substituted cyclohexane polyol (amino cyclitol / aminoglycoside)
+aminopyrimidines_trimethoprim_der,"2,4-Diaminopyrimidine (trimethoprim type)",Nc1ncc([*:1])c(N)n1,"[NX3;!$(NC=O)][c;$(c1ncccn1),$(c1ccncn1)]",Drawing: trimethoprim-type core; SMARTS: any 2- or 4-aminopyrimidine (CHEBI:38338)
+ansamycins_rifamycins_macrolides,Macrocyclic lactone or lactam (ring >= 12 atoms),O=C1CCCCCCCCCCCC([*:1])O1,"[#6][CX3;R](=O)[O,N;r{12-}]",Covers macrolides (lactone) and ansamycins/rifamycins (lactam); drawing shows a 14-membered lactone as a typical size
+anthracyclines,Anthracyclinone (tetracenequinone) with 7-O-glycoside,O=C1c2ccccc2C(=O)c2cc3c(cc21)CCCC3O[*:1],[#8]~[#6]1~[#6]2~[#6]~[#6]~[#6]~[#6]~[#6]~2~[#6](~[#8])~[#6]2~[#6]~[#6]3~[#6](~[#6]~[#6]~1~2)~[#6]~[#6]~[#6]~[#6]~3,"Partly saturated tetracene-5,12-dione; SMARTS: element skeleton, any bond order"
+b_lactams_all,Beta-lactam (azetidin-2-one),[*:1]C1C(=O)N([*:2])C1[*:3],O=[#6]1[#6][#6][#7]1,ChEBI CHEBI:35627 generic SMILES
+b_lactams_carbapenems,Carbapenem,[*:1]C1C(=O)N2C(C(=O)O)=C([*:3])C([*:2])C12,[#6]1[#6](=O)[#7]2[#6]=[#6][#6;X4][#6]12,ChEBI CHEBI:46633 generic SMILES (stereo dropped)
+b_lactams_cephalosporins_cephems,Cephalosporin (cephem),[*:1]C1C(=O)N2C(C(=O)O)=C([*:2])CSC12,"[#6]1[#6](=O)[#7]2[#6]=[#6][#6][S,O,#6][#6]12",ChEBI CHEBI:23066 generic SMILES; SMARTS also covers oxacephems and carbacephems
+b_lactams_penicillins,Penicillin,[*:1]C(=O)NC1C(=O)N2C(C(=O)O)C(C)(C)SC12,[#6]1[#6](=O)[#7]2[#6][#6]([CH3])([CH3])S[#6]12,ChEBI CHEBI:17334 generic SMILES (stereo dropped)
+depsipeptides,alpha-Amino-acid ester in a peptide,[*:1]C(=O)NC([*:2])C(=O)O[*:3],[#6]C(=O)[NX3][CX4]C(=O)[OX2][#6],Minimal motif: an N-acylated amino acid whose carboxyl forms an ester instead of an amide
+fluoroquinolones,Fluoroquinolone (6-fluoro-4-quinolone-3-carboxylic acid),O=C(O)c1cn([*:1])c2cc([*:2])c(F)cc2c1=O,"O=[#6]1~[#6](C(=O)[OX2H1,OX1-])~[#6]~[#7]~[#6]2~[#6,#7]~[#6]~[#6](F)~[#6]~[#6]~1~2",C8 may be N (naphthyridones)
+hydrazides,Hydrazide,[*:1]C(=O)NN,"[CX3,SX4,PX4](=O)[NX3][#7]","Acyl (or sulfonyl/phosphoryl) hydrazide, per CHEBI:35362"
+oxazolidinones,2-Oxazolidinone,O=C1OC(C[*:2])CN1[*:1],O=C1O[#6][#6][#7]1,Linezolid-type 3-aryl-5-substituted
+penams,Penam,[*:1]C1C(=O)N2C([*:2])CSC12,[#6]1[#6](=O)[#7]2[#6][#6]S[#6]12,"4-Thia-1-azabicyclo[3.2.0]heptan-7-one; covers sulfones (sulbactam, tazobactam)"
+phenols,Phenol,[*:1]c1c([*:2])c([*:3])c(O)c([*:4])c1[*:5],[OX2H][c;r6],ChEBI CHEBI:33853 generic SMILES
+phosphonic_acid_der,Phosphonic acid (C-P(=O)(OH)2),[*:1]P(=O)(O)O,"[#6]P(=O)([OX2,OX1-])[OX2,OX1-]",Includes esters (phosphonic acid derivatives)
+polyketides_type_1,Macrolactone (ring >= 12 atoms),O=C1CCCCCCCCCCCC([*:1])O1,[#6][CX3;R](=O)[O;r{12-}],"Type I polyketide = polyketide AND macrolide in eos19mt; drawing shows a 14-membered lactone as a typical size"
+polyketides_type_2,Tetracycline core,NC(=O)C1=C(O)CC2CC3Cc4ccccc4C(=O)C3=C(O)C2(O)C1=O,[#7]~[#6](~[#8])~[#6]1~[#6](~[#8])~[#6]~[#6]2~[#6]~[#6]3~[#6]~[#6]4~[#6]~[#6]~[#6]~[#6]~[#6]~4~[#6](~[#8])~[#6]~3~[#6](~[#8])~[#6]~2(~[#8])~[#6]~1~[#8],"Type II polyketide = polyketide AND tetracycline in eos19mt, so the tetracycline core is shown"
+pyrazines,Pyrazine,[*:1]c1cnccn1,[#6]1:[#6]:[#7]:[#6]:[#6]:[#7]:1,
+pyridinium,Pyridinium,[*:1][n+]1ccccc1,[n+]1:[#6]:[#6]:[#6]:[#6]:[#6]:1,Pyridinium salt or ion
+quat_ammonium_cpds,Quaternary ammonium,[*:1][N+]([*:2])([*:3])[*:4],[NX4+;H0],ChEBI CHEBI:35267 generic SMILES
+quinolines,Quinoline,[*:1]c1ccc2ncccc2c1,[#6]1:[#6]:[#6]:[#6]2:[#7]:[#6]:[#6]:[#6]:[#6]:2:[#6]:1,Aromatic quinoline ring (also matches 4-quinolones aromatised by RDKit)
+quinolones,4-Quinolone,O=c1ccn([*:1])c2ccccc12,"O=[#6]1~[#6]~[#6]~[#7]~[#6]2~[#6,#7]~[#6]~[#6]~[#6]~[#6]~1~2",Quinolin-4(1H)-one; C8 may be N (naphthyridones)
+sulfonamides,Sulfonamide,[*:1]S(=O)(=O)N([*:2])[*:3],[#6]S(=O)(=O)[NX3],ChEBI CHEBI:35358 generic SMILES

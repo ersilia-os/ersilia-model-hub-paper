@@ -1,6 +1,6 @@
 """Step 20 figure — the atlas legend panel: a numbered miniature of the map and the key.
 
-Reads the geography written by step 19 (``19_geography.json``). The panel is 2 x 3 cells (60 x 90 mm,
+Reads the geography written by step 22 (``22_geography.json``). The panel is 2 x 3 cells (60 x 90 mm,
 one third of the 180 mm page width, portrait). Colours are those of the base map: one hue per country
 (``plots_atlas.category_colors``), the pale tint per province. Every territory carries a number, on the
 miniature and in its key chip, so the two can be matched without relying on colour alone.
@@ -62,7 +62,7 @@ class AtlasLegendPlot(BasePlot):
 
     def __init__(self, geo, colors, ax=None, cells=(3, 2)):
         BasePlot.__init__(self, ax=ax, cells=cells)
-        self.name = "20_atlas_legend"
+        self.name = "23_atlas_legend"
         self.is_available = bool(geo)
         # One drawing canvas in millimetres over the whole figure.
         canvas = self.ax

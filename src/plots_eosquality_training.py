@@ -1,6 +1,6 @@
-"""Step 16 figure — how close the reference library is to each model's training data (eosquality).
+"""Step 17 figure — how close the reference library is to each model's training data (eosquality).
 
-Reads ONLY ``16_summary.csv`` and ``16_groups.csv`` written by ``scripts/16_eosquality_training.py``
+Reads ONLY ``17_summary.csv`` and ``17_groups.csv`` written by ``scripts/17_eosquality_training.py``
 (per group x score: median, q25, q75, min, max, mean), per the repo's "feed figures from summary
 CSVs" rule — never the per-molecule score files.
 
@@ -74,7 +74,7 @@ DUMBBELL_DOT = 9  # median dot area (points^2)
 VIOLIN_ALPHA_INNER = 0.2  # grey (training vs itself) violin opacity: light, it sits behind the coloured one
 VIOLIN_ALPHA_OUTER = 0.5  # coloured (library vs training) violin opacity
 INNER_OUTER_BOX = 0.3  # box height of both boxes in the inner-vs-outer panel (row = 1)
-SHOW_MODEL_LABELS = False  # write config/16_model_labels.csv descriptions beside model ids
+SHOW_MODEL_LABELS = False  # write config/eosquality_model_labels.csv descriptions beside model ids
 KEY_TITLE_GAP = 2  # points between a legend title and its entries
 KEY_GAP = 0.01  # axes fraction between the two stacked legends
 LEFT_MARGIN = 0.26  # room for the row labels (figure fraction)
@@ -112,7 +112,7 @@ class EosqualityTrainingPlot(MultiPanelPlot):
     """Five score columns x one row per endpoint group."""
 
     def __init__(self, summary, groups, pathogens, cells=(9, 6)):
-        axs = self._new_figure(1, len(COLUMNS), cells, "16_eosquality_training")
+        axs = self._new_figure(1, len(COLUMNS), cells, "17_eosquality_training")
         # stylia's default leaves wide gutters between narrow axes; give the data the width instead.
         self.fig.set_layout_engine("none")
         self.fig.subplots_adjust(left=LEFT_MARGIN, right=0.98, wspace=COLUMN_GAP)
@@ -285,10 +285,26 @@ def _pie_dot(ax, x, y, colors, area):
 LEADER_WIDTH = 0.4
 LEADER_TOP, LEADER_BOTTOM = 0.985, 0.03  # label column extent (figure fraction)
 
+#: Violin dumbbell layout (2026-12-07, user-directed): the plot frame is fixed at this size (mm);
+#: x ticks and label on top; reference-library key below the frame, centred on it, 3 columns;
+#: training-set size key on the right. The page is cropped round the content, the frame unchanged.
+VIOLIN_FRAME_MM = (53.808, 45.268)
+#: Room left of the frame for the model-label column and its leaders, and below it for the key, mm
+#: (only where the frame sits on the working canvas; the saved page is cropped to the content).
+VIOLIN_LEFT_MM, VIOLIN_BOTTOM_MM = 30.0, 35.0
+#: Gap between the model labels' right edge and the frame, mm (the leaders run across it).
+VIOLIN_LEADER_RUN_MM = 7.0
+#: Gap between the frame and each key, mm.
+VIOLIN_KEY_GAP_MM = 1.5
+#: How far the model-label column runs below the bottom of the reference-library key, mm.
+VIOLIN_LABEL_OVERFLOW_MM = 5.0
+#: Mathtext (the 10^n of the size key) in Arial, as every other text.
+MATHTEXT_ARIAL = {"mathtext.fontset": "custom", "mathtext.rm": "Arial", "mathtext.default": "regular"}
+
 
 def _model_labels():
-    """Short source description per model id, from ``config/16_model_labels.csv`` (empty if absent)."""
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config", "16_model_labels.csv")
+    """Short source description per model id, from ``config/eosquality_model_labels.csv`` (empty if absent)."""
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "config", "eosquality_model_labels.csv")
     if not SHOW_MODEL_LABELS or not os.path.exists(path):
         return {}
     d = pd.read_csv(path)
@@ -303,7 +319,7 @@ def _model_label(model, labels):
     return f"{model} {labels[model]}" if labels and model in labels else model
 
 
-def _leader_labels(fig, ax, texts, x_text):
+def _leader_labels(fig, ax, texts, x_text, top=None, bottom=None):
     """Row labels in a column spread over the full figure height, joined to their ticks.
 
     Rows are too close together to carry text, so the labels are spaced evenly from
@@ -316,7 +332,8 @@ def _leader_labels(fig, ax, texts, x_text):
     tick = ax.yaxis.get_major_ticks()[0].tick1line
     tick_len = tick.get_markersize() / 72 / fig.get_figwidth()
     x_row = ax.get_position().x0 - tick_len
-    ys = np.linspace(LEADER_TOP, LEADER_BOTTOM, len(texts))
+    ys = np.linspace(LEADER_TOP if top is None else top,
+                     LEADER_BOTTOM if bottom is None else bottom, len(texts))
     artists = []
     for i, (text, y_lab) in enumerate(zip(texts, ys)):
         y_row = to_fig.transform(ax.transData.transform((0, i)))[1]
@@ -371,9 +388,9 @@ class InnerOuterPlot(MultiPanelPlot):
         model_labels=None,
     ):
         if style == "dumbbell":
-            name = "16_eosquality_dumbbell" + ("" if density is None else "_violin")
+            name = "17_eosquality_dumbbell" + ("" if density is None else "_violin")
         else:
-            name = "16_eosquality_inner_outer" + ("" if labels else "_nolabels")
+            name = "17_eosquality_inner_outer" + ("" if labels else "_nolabels")
         axs = self._new_figure(1, 1, cells, name)
         if outer.empty or inner.empty or groups.empty:
             self._unavailable()
@@ -387,6 +404,17 @@ class InnerOuterPlot(MultiPanelPlot):
         else:
             self.fig.subplots_adjust(left=0.12, right=0.97, top=0.93, bottom=0.12)
         ax = axs.next()
+        violin = style == "dumbbell" and density is not None
+        if violin:
+            # Fixed frame on a roomy canvas; the saved page is cropped round the content.
+            mm = 1 / 25.4
+            fw, fh = VIOLIN_FRAME_MM
+            canvas_w, canvas_h = VIOLIN_LEFT_MM + fw + 40.0, VIOLIN_BOTTOM_MM + fh + 20.0
+            self.fig.set_size_inches(canvas_w * mm, canvas_h * mm)
+            # Placed against the size the canvas actually took (it snaps to whole pixels).
+            canvas_w, canvas_h = (v * 25.4 for v in self.fig.get_size_inches())
+            ax.set_position([VIOLIN_LEFT_MM / canvas_w, VIOLIN_BOTTOM_MM / canvas_h,
+                             fw / canvas_w, fh / canvas_h])
         # Only the pathogen activity endpoints are shown here; the cytotoxicity and antibiotic-
         # resemblance rows are left out (they stay in the summary CSVs and the main panel).
         if style == "dumbbell":
@@ -491,7 +519,9 @@ class InnerOuterPlot(MultiPanelPlot):
         ax.set_xlim(0, 1)
         ax.set_xticks([0, 0.5, 1])
         ax.set_yticks(range(len(order)))
-        if style == "dumbbell":
+        if violin:
+            ax.set_yticklabels([])  # model labels are added once the keys are placed (below)
+        elif style == "dumbbell":
             # Pathogen is the colour; the model id goes in a column on the left, spread over the
             # full figure height with a leader line to each row's tick.
             ax.set_yticklabels([])
@@ -513,7 +543,12 @@ class InnerOuterPlot(MultiPanelPlot):
             # Row labels are dropped: rows only need the height of their boxes.
             ax.set_yticklabels([])
         st.label(ax, xlabel="Tanimoto to 5-NN in training", ylabel="")
-        if style != "dumbbell":
+        if violin:
+            ax.xaxis.tick_top()  # x ticks, tick labels and axis label on top (2026-12-07)
+            ax.xaxis.set_label_position("top")
+            self._violin_keys(ax, order, codes, pathogens, pathogen_colors, labels_text,
+                              model_labels)
+        elif style != "dumbbell":
             swatch_legend(
                 ax,
                 {
@@ -554,7 +589,6 @@ class InnerOuterPlot(MultiPanelPlot):
                 )
                 for n in (100, 1_000, 10_000, 100_000)
             ]
-            small = {"fontsize": st.FONTSIZE_SMALL, "title_fontsize": st.FONTSIZE_SMALL}
             # Keys start at the figure's left edge (the label column is empty up there), since the
             # axes are too narrow to hold them once the row labels carry descriptions.
             self.fig.canvas.draw()
@@ -574,7 +608,6 @@ class InnerOuterPlot(MultiPanelPlot):
                 columnspacing=0.4,
                 labelspacing=0.2,
                 borderaxespad=0.2,
-                **small,
             )
             ax.add_artist(colour_legend)
             # Stacked above the colour key (side by side they collide on narrow panels): the
@@ -594,9 +627,72 @@ class InnerOuterPlot(MultiPanelPlot):
                 handletextpad=0.1,
                 labelspacing=0.2,
                 borderaxespad=0.2,
-                **small,
             )
             size_legend._legend_box.sep = KEY_TITLE_GAP
+
+
+def _violin_keys_impl(self, ax, order, codes, pathogens, pathogen_colors, labels_text,
+                      model_labels):
+    """Keys and model labels of the violin dumbbell (see :data:`VIOLIN_FRAME_MM`).
+
+    Reference library (pathogen colour) below the frame, centred on it, 3 columns; training-set size
+    on the right, centred on the frame's height, titled on two lines, sizes as powers of ten; then
+    the model-label column, spread from the top of the top tick labels to the bottom of the colour
+    key, with a leader to each row.
+    """
+    import matplotlib
+
+    fig = self.fig
+    mm = 1 / 25.4
+    fig_w, fig_h = fig.get_size_inches()
+    names = dict(zip(pathogens["code"], pathogens["pathogen"]))
+    present = [c for c in codes if any(c in _row_pathogens(r, codes) for _, r in order.iterrows())]
+    dot = {"marker": "o", "linestyle": "", "markeredgecolor": "white"}
+    colour_key = [Line2D([], [], color=pathogen_colors[c], markersize=5, label=abbrev(names[c]),
+                         **dot) for c in present]
+    with matplotlib.rc_context(MATHTEXT_ARIAL):
+        size_key = [Line2D([], [], color=REFERENCE_LINE, markersize=float(np.sqrt(_dot_area(n))),
+                           label=f"$10^{{{int(np.log10(n))}}}$", **dot)
+                    for n in (100, 1_000, 10_000, 100_000)]
+        gap_x = VIOLIN_KEY_GAP_MM * mm / (ax.get_position().width * fig_w)
+        gap_y = VIOLIN_KEY_GAP_MM * mm / (ax.get_position().height * fig_h)
+        colour_legend = ax.legend(
+            handles=colour_key, title="Reference library", loc="upper center",
+            bbox_to_anchor=(0.5, -gap_y), ncol=3, frameon=False, handletextpad=0.1,
+            columnspacing=0.4, labelspacing=0.2, borderaxespad=0.0)
+        colour_legend._legend_box.sep = KEY_TITLE_GAP
+        ax.add_artist(colour_legend)
+        size_legend = ax.legend(
+            handles=size_key, title="Training set\nmolecules", loc="center left",
+            bbox_to_anchor=(1.0 + gap_x, 0.5), ncol=1, frameon=False, handletextpad=0.3,
+            labelspacing=0.4, borderaxespad=0.0)
+        size_legend._legend_box.sep = KEY_TITLE_GAP
+    fig.canvas.draw()
+    renderer = fig.canvas.get_renderer()
+    to_fig = fig.transFigure.inverted()
+    tops = [t.get_window_extent(renderer).y1 for t in ax.get_xticklabels() if t.get_text()]
+    tops.append(ax.xaxis.label.get_window_extent(renderer).y1)
+    top = to_fig.transform((0, max(tops)))[1]
+    bottom = to_fig.transform((0, colour_legend.get_window_extent(renderer).y0))[1]
+    frame_x0 = ax.get_position().x0 * fig_w
+    x_text = (frame_x0 - VIOLIN_LEADER_RUN_MM * mm) / fig_w
+    # Labels are centred on their line: keep the first and last half a line inside the span.
+    half = 0.5 * st.FONTSIZE_SMALL / 72 / fig_h
+    texts = [_model_label(t.split(" – ")[-1], model_labels) for t in labels_text]
+    top, bottom = top - half, bottom + half
+    # User-directed (2026-12-07): the first label half a line lower than the top of the tick band,
+    # and the column running VIOLIN_LABEL_OVERFLOW_MM further down, past the key.
+    step = (top - bottom) / max(len(texts) - 1, 1)
+    top -= step / 2
+    bottom -= VIOLIN_LABEL_OVERFLOW_MM * mm / fig_h
+    self.label_artists = _leader_labels(fig, ax, texts, x_text=x_text, top=top, bottom=bottom)
+    # The axis title on the first label's line (2026-12-07, user-directed), centred on the frame.
+    title_y = ax.transAxes.inverted().transform(fig.transFigure.transform((0, top)))[1]
+    ax.xaxis.set_label_coords(0.5, title_y)
+    ax.xaxis.label.set_verticalalignment("center")
+
+
+InnerOuterPlot._violin_keys = _violin_keys_impl
 
 
 def save_inner_outer_figure(
@@ -625,7 +721,10 @@ def save_inner_outer_figure(
     )
     footprints = {}
     if plot.is_available:
-        _save_keeping_layout(plot, output_dir)
+        import matplotlib
+
+        with matplotlib.rc_context(MATHTEXT_ARIAL):
+            _save_keeping_layout(plot, output_dir)
         footprints[plot.name] = list(plot.cells)
         print(f"  figure: {plot.name}  ({plot.cells[0]} x {plot.cells[1]} cells)")
     else:

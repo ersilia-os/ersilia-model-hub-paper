@@ -36,7 +36,7 @@ from eval_atlas_layout import assign_categories, load_tail_affinity  # noqa: E40
 
 config_dir = os.path.join(root, "..", "config")
 data_dir = os.path.join(root, "..", "data", "raw")
-atlas_dir = os.path.join(root, "..", "output", "17_molecule_atlas_maps")
+atlas_dir = os.path.join(root, "..", "output", "20_endpoint_atlas_layout")
 out_dir = os.path.join(root, "..", "tmp", "19_trials", "provinces")
 os.makedirs(out_dir, exist_ok=True)
 TAIL_K = 10_000
@@ -48,7 +48,7 @@ def tile_affinity(apply_merges=True):
     Returns
     -------
     tuple
-        ``(tiles, members, tile_aff)`` as returned by ``build_tiles``, with cells merged in from ``17_tiles.csv``.
+        ``(tiles, members, tile_aff)`` as returned by ``build_tiles``, with cells merged in from ``20_tiles.csv``.
     """
     aff, info = load_tail_affinity(
         os.path.join(data_dir, ATLAS_CORRELATIONS_FILE), TAIL_K
@@ -85,7 +85,7 @@ def tile_affinity(apply_merges=True):
         gain=ATLAS_FOOTPRINT_GAIN,
         tile_cap=ATLAS_TILE_CAP,
     )
-    saved = pd.read_csv(os.path.join(atlas_dir, "17_tiles.csv"))
+    saved = pd.read_csv(os.path.join(atlas_dir, "20_tiles.csv"))
     tiles = tiles.merge(saved[["tile", "cells"]], on="tile", how="left")
     return tiles, members, ta
 

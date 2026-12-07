@@ -25,12 +25,12 @@ from default import (
     RANDOM_SEED,
 )  # noqa: E402
 
-atlas_dir = os.path.join(root, "..", "output", "17_molecule_atlas_maps")
+atlas_dir = os.path.join(root, "..", "output", "20_endpoint_atlas_layout")
 
 
 def main():
-    layout = pd.read_csv(os.path.join(atlas_dir, "17_atlas_layout.csv"))
-    tiles = pd.read_csv(os.path.join(atlas_dir, "17_tiles.csv"))
+    layout = pd.read_csv(os.path.join(atlas_dir, "20_atlas_layout.csv"))
+    tiles = pd.read_csv(os.path.join(atlas_dir, "20_tiles.csv"))
     weights = dict(zip(tiles["tile"], tiles["weight"]))
     weights.update({t: 1.0 for t in layout["tile"] if t.startswith("chem:")})
     lattices = {

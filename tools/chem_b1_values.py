@@ -1,10 +1,10 @@
 """Part B1 (trial) — why Chemical space renders flat, and graded alternatives for a molecule's value per cell.
 
-Uses the SOMs already stored by step 18 (``18_som_cells_<model>.csv``), so the cells are unchanged; only the
+Uses the SOMs already stored by step 18 (``21_som_cells_<model>.csv``), so the cells are unchanged; only the
 value a molecule takes in each cell is varied:
 
     V0  current: share of the library farther from the cell weight than the molecule (percentile).
-        Re-derived here and checked against ``18_percentiles.csv``.
+        Re-derived here and checked against ``21_percentiles.csv``.
     V1  relative proximity: exp(-(d_j^2 - d_min^2) / (2 h^2)), the Gaussian posterior over cells with the
         scale h = median distance between neighbouring cell weights (set by the map itself, no free
         parameter). Peak 1 at the best cell, always graded, blind to how far the molecule is.
@@ -38,7 +38,7 @@ stylia.set_format("print")
 stylia.set_style("article")
 
 processed_dir = os.path.join(root, "..", "data", "processed")
-atlas_dir = os.path.join(root, "..", "output", "18_molecule_atlas_maps")
+atlas_dir = os.path.join(root, "..", "output", "21_molecule_atlas_maps")
 out_dir = os.path.join(root, "..", "tmp", "19_trials", "B1_values")
 os.makedirs(out_dir, exist_ok=True)
 
@@ -63,13 +63,13 @@ def draw_lattice(ax, values, cmap):
 
 
 def main():
-    mols = pd.read_csv(os.path.join(atlas_dir, "18_molecules.csv")).set_index("name").loc[NAMES]
-    stored = pd.read_csv(os.path.join(atlas_dir, "18_percentiles.csv"), index_col=0)
+    mols = pd.read_csv(os.path.join(atlas_dir, "21_molecules.csv")).set_index("name").loc[NAMES]
+    stored = pd.read_csv(os.path.join(atlas_dir, "21_percentiles.csv"), index_col=0)
     rows, tables = [], {}
     for province, model in ATLAS_CHEM_PROVINCES:
         library, blocks = load_chem_blocks(processed_dir, {model: ATLAS_CHEM_MODELS[model]})
         xy = joint_frame([library[[x, y]].to_numpy(float) for _, x, y in blocks])
-        cells = pd.read_csv(os.path.join(atlas_dir, f"18_som_cells_{model}.csv"))
+        cells = pd.read_csv(os.path.join(atlas_dir, f"21_som_cells_{model}.csv"))
         weights = cells[[c for c in cells.columns if c.startswith("weight_")]].to_numpy(float)
         pos = pd.Series(range(len(library)), index=library["key"])
         mxy = xy[pos.loc[list(mols["key"])].to_numpy()]

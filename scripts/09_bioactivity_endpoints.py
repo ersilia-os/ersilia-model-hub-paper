@@ -1,9 +1,9 @@
 """Step 09 — bioactivity-only endpoint agreement: per-pathogen top-1000 Jaccard, the same one level
 up by organism class (absorbed from the former standalone ``xx_group_jaccard.py``, 2026-09-02), then
 the per-endpoint audit (Jaccard specificity, AUROC self-performance), absorbed from the former
-standalone step 15 (2026-09-02). Depends on nothing but step 07's cached bioactivity matrix — no
+standalone step 12 (2026-09-02). Depends on nothing but step 07's cached bioactivity matrix — no
 physchem/abx/cytotox property data enters this step at all, which is exactly what lets the AUROC
-self-performance analysis live here rather than in step 14 alongside the property-predictor analysis.
+self-performance analysis live here rather than in step 11 alongside the property-predictor analysis.
 
 Part 1 asks whether endpoints of the SAME pathogen pick out the same compounds more than endpoints of
 DIFFERENT pathogens do. For every pair of the selected endpoint columns, the Jaccard overlap of their
@@ -40,10 +40,10 @@ scaling would give. The identity is **asserted at runtime**, not assumed, over t
 rank-percentiled holds exactly, but baseline == z-scored comes back FALSE, because ``(x - mean) / std``
 in float32 reorders near-tied values. That per-cell effect was quantified at 300 endpoints (one column,
 ~0.001 on 156 of 90,000 Jaccard cells); the script prints only the True/False check, so it was NOT
-re-quantified on the 307-endpoint rebuild, where the check still returns the same verdicts. This check
+re-quantified on the 315-endpoint rebuild, where the check still returns the same verdicts. This check
 is unrelated to the row-normalized variants dropped above — it never row-normalizes anything.
 
-The full 307x307 Jaccard matrices are written out for reuse by later analysis — they are computed over
+The full 315x315 Jaccard matrices are written out for reuse by later analysis — they are computed over
 ALL pathogens, and only the per-pathogen aggregation is restricted to the 15.
 
 Part 2 (absorbed from the former standalone ``xx_group_jaccard.py``, 2026-09-02) is part 1 one level
@@ -58,7 +58,7 @@ summary as a correctness check, not just a caveat. Only Gram-negative (8 organis
 (3) carry information part 1 does not already show. See ``src/eval_group_jaccard.py`` for the full
 three-box (``same`` / ``same_excl_same_organism`` / ``diff``) contract.
 
-Part 3 (absorbed from the former standalone step 15) regroups the SAME per-pathogen statistics **by
+Part 3 (absorbed from a former standalone script) regroups the SAME per-pathogen statistics **by
 endpoint** instead: can THIS endpoint uprank the compounds its own pathogen's other endpoints call
 active? A single endpoint that behaves badly is invisible in part 1's pathogen-level boxes, averaged
 into its pathogen's box. Two statistics per endpoint: AUROC upranking (computed fresh here, over the
@@ -67,8 +67,8 @@ top-1000 Jaccard overlap (reused from part 1's own baseline matrix). Scope: path
 **>5 endpoints** (``MIN_ENDPOINTS``) — narrower than part 1's 15, since a pathogen with 5 or fewer
 endpoints cannot support a per-endpoint peer distribution. See ``src/eval_endpoint_quality.py`` for
 the full statistics contract (consensus columns, same-model peers, no threshold applied). The
-confounder check that used to run alongside this in step 15 (is an endpoint's top-1000 really
-tracking a physchem/abx/cytotox property?) now runs in step 14, once its property-predictor data
+confounder check that used to run alongside this in that script (is an endpoint's top-1000 really
+tracking a physchem/abx/cytotox property?) now runs in step 11, once its property-predictor data
 exists.
 
 Reporting choices worth knowing:
@@ -88,8 +88,8 @@ Reporting choices worth knowing:
 
 Outputs
 -------
-    output/09_bioactivity_endpoints/09_jaccard_top1000_baseline_matrix.csv          (307x307, reused)
-    output/09_bioactivity_endpoints/09_overlap_top1000_baseline_matrix.csv         (307x307, raw count)
+    output/09_bioactivity_endpoints/09_jaccard_top1000_baseline_matrix.csv          (315x315, reused)
+    output/09_bioactivity_endpoints/09_overlap_top1000_baseline_matrix.csv         (315x315, raw count)
     output/09_bioactivity_endpoints/09_pathogen_jaccard_top1000_baseline_summary.csv
     output/09_bioactivity_endpoints/png/09_pathogen_jaccard_top1000_baseline.png
     output/09_bioactivity_endpoints/pdf/09_pathogen_jaccard_top1000_baseline.pdf
@@ -122,7 +122,7 @@ root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
 from default import (  # noqa: E402
-    ACTIVITY_BINARIZE_TOP_N, ANNOTATION_PREDS_SUBDIR, ORGANISM_CLASS_ORDER, PREDICTOR_CHANCE_LEVEL,
+    ACTIVITY_BINARIZE_TOP_N, ISAURA_PREDS_SUBDIR, ORGANISM_CLASS_ORDER, PREDICTOR_CHANCE_LEVEL,
     RANDOM_SEED,
 )
 from eval_correlations import (  # noqa: E402
@@ -163,13 +163,13 @@ MIN_ENDPOINTS = 6
 
 CUTOFF = 1000
 
-pred_dir = os.path.join(root, "..", "data", "processed", ANNOTATION_PREDS_SUBDIR)
+pred_dir = os.path.join(root, "..", "data", "processed", ISAURA_PREDS_SUBDIR)
 matrix_dir = os.path.join(root, "..", "output", "07_score_matrices")
 output_dir = os.path.join(root, "..", "output", "09_bioactivity_endpoints")
 config_dir = os.path.join(root, "..", "config")
 os.makedirs(output_dir, exist_ok=True)
 
-endpoint_selection_path = os.path.join(config_dir, "08_endpoint_selection.csv")
+endpoint_selection_path = os.path.join(config_dir, "endpoint_selection.csv")
 pathogens_of_interest_path = os.path.join(config_dir, "pathogens_of_interest.csv")
 full_matrix_cache_path = os.path.join(matrix_dir, "07_score_matrix_full.parquet")
 
@@ -182,7 +182,7 @@ VARIANTS = [
 ]
 
 # ----------------------------------------------------------------------------- #
-# 1. The 307x307 baseline Jaccard matrix (cached)                                #
+# 1. The 315x315 baseline Jaccard matrix (cached)                                #
 # ----------------------------------------------------------------------------- #
 jaccards = {}
 
@@ -245,9 +245,8 @@ if base is not None:
 
 # Cross-check the raw overlap-count cache against the Jaccard one: every endpoint has far more than
 # CUTOFF scored compounds, so both top-CUTOFF sets always have exactly CUTOFF members and
-# jaccard = inter / (2*CUTOFF - inter) holds without approximation — the same identity step 15
-# already verifies for a single pathogen, checked here over the full 307x307 matrix before the
-# overlap cache is trusted downstream (§4).
+# jaccard = inter / (2*CUTOFF - inter) holds without approximation. It is checked here over the full
+# 315x315 matrix before the overlap cache is trusted downstream (§4).
 with np.errstate(divide="ignore", invalid="ignore"):
     overlap_as_jaccard = overlap.to_numpy() / (2 * CUTOFF - overlap.to_numpy())
 overlap_delta = np.nanmax(np.abs(overlap_as_jaccard - jaccards["baseline"].to_numpy()))
@@ -298,7 +297,7 @@ for slug, label, _ in VARIANTS:
 #    standalone xx_group_jaccard.py, 2026-09-02)                                 #
 # ----------------------------------------------------------------------------- #
 # Re-slices `jac`/`nodes`/`summary`, still in memory from section 2's single-entry VARIANTS loop —
-# no new I/O, no new Jaccard computation, just a different grouping of the same 307x307 matrix.
+# no new I/O, no new Jaccard computation, just a different grouping of the same 315x315 matrix.
 class_pairs, node_class = class_metric_pairs(jac, nodes, endpoint_selection_path)
 
 n_columns_by_class = node_class.value_counts()
@@ -378,7 +377,7 @@ assert CUTOFF == ACTIVITY_BINARIZE_TOP_N, (
     "metrics would be computed over different compound sets and could not be compared.")
 
 # ----------------------------------------------------------------------------- #
-# 4. Per-endpoint agreement audit (former step 15)                               #
+# 4. Per-endpoint agreement audit (former standalone script)                          #
 # ----------------------------------------------------------------------------- #
 # 4a. AUROC self-performance — bioactivity-only, computed fresh from the step-07 matrix.
 targets, tops, self_perf, subset = run_activity_self_performance(
@@ -413,8 +412,8 @@ assert counts.sort_index().equals(expected.sort_index()), (
 
 # 4c. The four metrics, per endpoint — Jaccard/AUROC plus the raw top-1000 overlap count and
 # BEDROC(alpha=20) siblings added 2026-09-03 for the endpoint-specificity panel comparison. No
-# confounder check here — that needs step 14's property-predictor data, which does not exist yet;
-# it is added by step 14 once it does.
+# confounder check here — that needs step 11's property-predictor data, which does not exist yet;
+# it is added by step 11 once it does.
 jac_pairs = jaccard_endpoint_pairs(jaccard, nodes)
 auroc_pairs = auroc_endpoint_pairs(self_perf, meta)
 overlap_pairs = overlap_endpoint_pairs(overlap, nodes)
@@ -490,8 +489,8 @@ assert rho > 0, ("Jaccard and AUROC specificity are not positively correlated �
 # is computed straight off the fresh self_perf frame using ITS OWN organism columns, which is an
 # independent path from the pathogen mapping this script builds (config organism -> code -> named
 # column -> endpoint key): if either the node selection or the same/different split were wrong, the
-# two would disagree. MTB is the reference block because it is the largest same-organism set (40
-# endpoints, 39 peers each) and the one the analysis was motivated by.
+# two would disagree. MTB is the reference block because it is a large same-organism set (48
+# endpoints, 47 peers each) and the one the analysis was motivated by.
 observed = table.set_index("endpoint")["auroc_out_same_median"]
 mtb = self_perf[(self_perf["predictor_organism"] == "Mycobacterium tuberculosis")
                 & (self_perf["target_organism"] == "Mycobacterium tuberculosis")
@@ -543,7 +542,7 @@ save_endpoint_quality_figures(output_dir, table)
 #    user-requested alternative to the per-endpoint specificity scatter above)   #
 # ----------------------------------------------------------------------------- #
 # Part 1's scope (15 pathogens of interest, no MIN_ENDPOINTS filter — min_endpoints=1 keeps every
-# pathogen with at least 1 column, i.e. is a no-op filter), NOT §4's 12-pathogen/255-endpoint scope:
+# pathogen with at least 1 column, i.e. is a no-op filter), NOT §4's 12-pathogen/263-endpoint scope:
 # this pools every directed same-/cross-pathogen AUROC pair into two distributions rather than
 # reducing each endpoint to a same/diff median first, so the two 1-endpoint pathogens (Campylobacter,
 # H. pylori) contribute to the cross-pathogen distribution even though they have no same-pathogen

@@ -40,13 +40,13 @@ ATC4_NAMES = {
 
 
 def main():
-    mols = pd.read_csv(os.path.join(new_dir, "18_molecule_atlas_maps", "18_molecules.csv"))
+    mols = pd.read_csv(os.path.join(new_dir, "21_molecule_atlas_maps", "21_molecules.csv"))
     first = mols["atc"].fillna("").str.split(";").str[0]
     mols["atc4"] = first.str[:4].where(first.str.len() >= 4)
     classes = [c for c, n in mols["atc4"].value_counts().items() if n >= 4]
     rows, best_rows = [], []
     for label, d in (("new", new_dir), ("previous", old_dir)):
-        p = pd.read_csv(os.path.join(d, "18_molecule_atlas_maps", "18_percentiles.csv"), index_col=0).loc[mols["key"]]
+        p = pd.read_csv(os.path.join(d, "21_molecule_atlas_maps", "21_percentiles.csv"), index_col=0).loc[mols["key"]]
         for province, model in ATLAS_CHEM_PROVINCES:
             x = p[[f"chem:{model}:{i}" for i in range(64)]].to_numpy(float)
             best = x.argmax(axis=1)

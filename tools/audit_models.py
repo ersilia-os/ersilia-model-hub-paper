@@ -16,8 +16,8 @@ import pandas as pd
 from scipy.stats import rankdata
 
 root = os.path.dirname(os.path.abspath(__file__))
-out17 = os.path.join(root, "..", "output", "17_molecule_atlas_maps")
-out18 = os.path.join(root, "..", "output", "18_molecule_atlas_maps")
+out17 = os.path.join(root, "..", "output", "20_endpoint_atlas_layout")
+out18 = os.path.join(root, "..", "output", "21_molecule_atlas_maps")
 out_dir = os.path.join(root, "..", "tmp", "19_trials", "audit")
 
 EXPECT = {
@@ -40,12 +40,12 @@ def auroc(score, positive):
 
 
 def main():
-    mols = pd.read_csv(os.path.join(out18, "18_molecules.csv"))
+    mols = pd.read_csv(os.path.join(out18, "21_molecules.csv"))
     grp = mols["group"].fillna("")
     labels = {g: grp.str.contains(g).to_numpy() for g in ("antibacterial", "antimycobacterial", "antifungal", "antiprotozoal", "anthelmintic")}
-    tiles = pd.read_csv(os.path.join(out17, "17_tiles.csv"))
-    members = pd.read_csv(os.path.join(out17, "17_tile_members.csv"))
-    pct = pd.read_csv(os.path.join(out18, "18_percentiles.csv"), index_col=0).loc[mols["key"]]
+    tiles = pd.read_csv(os.path.join(out17, "20_tiles.csv"))
+    members = pd.read_csv(os.path.join(out17, "20_tile_members.csv"))
+    pct = pd.read_csv(os.path.join(out18, "21_percentiles.csv"), index_col=0).loc[mols["key"]]
     tiles["unit"] = tiles["country"] + " / " + tiles["province"].fillna("")
     tier = members.groupby("tile")["tier"].agg(lambda s: int(s.min()))
     model = members.groupby("tile")["endpoint"].agg(lambda s: ",".join(sorted(set(e.split(":")[0] for e in s))))

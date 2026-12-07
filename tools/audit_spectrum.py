@@ -24,9 +24,9 @@ GRAM_NEG = ["AZTREONAM", "CEFTAZIDIME", "CEFEPIME", "CEFIXIME", "CEFTIBUTEN", "C
 
 
 def main():
-    mols = pd.read_csv(os.path.join(new_dir, "18_molecule_atlas_maps", "18_molecules.csv"))
-    tiles = pd.read_csv(os.path.join(new_dir, "17_molecule_atlas_maps", "17_tiles.csv"))
-    pct = pd.read_csv(os.path.join(new_dir, "18_molecule_atlas_maps", "18_percentiles.csv"), index_col=0).loc[mols["key"]]
+    mols = pd.read_csv(os.path.join(new_dir, "21_molecule_atlas_maps", "21_molecules.csv"))
+    tiles = pd.read_csv(os.path.join(new_dir, "20_endpoint_atlas_layout", "20_tiles.csv"))
+    pct = pd.read_csv(os.path.join(new_dir, "21_molecule_atlas_maps", "21_percentiles.csv"), index_col=0).loc[mols["key"]]
     pct.index = mols["name"]
 
     def score(country, province=None):

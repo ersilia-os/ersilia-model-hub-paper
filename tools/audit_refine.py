@@ -19,7 +19,7 @@ sys.path.append(root)
 
 from audit_models import auroc  # noqa: E402
 
-atlas_dir = os.path.join(root, "..", "output", "18_molecule_atlas_maps")
+atlas_dir = os.path.join(root, "..", "output", "21_molecule_atlas_maps")
 audit_dir = os.path.join(root, "..", "tmp", "19_trials", "audit")
 GROUPS = (
     "antibacterial",
@@ -35,13 +35,13 @@ SEED = 0
 def main():
     tiles = pd.read_csv(os.path.join(audit_dir, "audit_tiles.csv"))
     mols = (
-        pd.read_csv(os.path.join(atlas_dir, "18_molecules.csv"), skiprows=1)
+        pd.read_csv(os.path.join(atlas_dir, "21_molecules.csv"), skiprows=1)
         if False
-        else pd.read_csv(os.path.join(atlas_dir, "18_molecules.csv"))
+        else pd.read_csv(os.path.join(atlas_dir, "21_molecules.csv"))
     )
     grp = mols["group"].fillna("")
     lab = {g: grp.str.contains(g).to_numpy() for g in GROUPS}
-    pct = pd.read_csv(os.path.join(atlas_dir, "18_percentiles.csv"), index_col=0).loc[
+    pct = pd.read_csv(os.path.join(atlas_dir, "21_percentiles.csv"), index_col=0).loc[
         mols["key"]
     ]
     rng = np.random.default_rng(SEED)

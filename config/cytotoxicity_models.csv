@@ -51,7 +51,7 @@ eos7m30,admet-ai-exact,lipophilicity_astrazeneca,higher,,No
 eos7m30,admet-ai-exact,ppbr_az,higher,Homo sapiens,No
 eos7m30,admet-ai-exact,solubility_aqsoldb,higher,,No
 eos7m30,admet-ai-exact,vdss_lombardo,higher,Homo sapiens,No
-eos3le9,hepg2-mmv,ic50_hepg2_72h_5um,higher,Homo sapiens,Yes
-eos3le9,hepg2-mmv,ic50_hepg2_72h_10um,higher,Homo sapiens,Yes
+eos3le9,hepg2-mmv,ic50_hepg2_72h_5um_rank,higher,Homo sapiens,Yes
+eos3le9,hepg2-mmv,ic50_hepg2_72h_10um_rank,higher,Homo sapiens,Yes
 eos3dys,coadd-antimicrobial-activity,cytotoxicity_ic50,higher,Homo sapiens,Yes
 eos3dys,coadd-antimicrobial-activity,hemolitic_activity,higher,Homo sapiens,Yes

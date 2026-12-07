@@ -29,7 +29,7 @@ from eval_projection import load_chem_blocks  # noqa: E402
 
 lib_path = os.path.join(root, "..", "data", "raw", "compound_lists", "reference_library_smiles.csv")
 processed_dir = os.path.join(root, "..", "data", "processed")
-atlas_dir = os.path.join(root, "..", "output", "18_molecule_atlas_maps")
+atlas_dir = os.path.join(root, "..", "output", "21_molecule_atlas_maps")
 cache_dir = os.path.join(root, "..", "tmp", "19_trials", "B2_cache")
 out_path = os.path.join(root, "..", "tmp", "19_trials", "C3_vote_scores.csv")
 POPCOUNT = np.array([bin(i).count("1") for i in range(256)], dtype=np.uint8)
@@ -56,8 +56,8 @@ def main():
     lib = pd.read_csv(lib_path)
     smi_keys = lib["input"].map(lambda s: hashlib.md5(str(s).encode()).hexdigest()).to_numpy()
     pos = pd.Series(np.arange(len(smi_keys)), index=smi_keys)
-    mols = pd.read_csv(os.path.join(atlas_dir, "18_molecules.csv"))
-    pct = pd.read_csv(os.path.join(atlas_dir, "18_percentiles.csv"), index_col=0).loc[mols["key"]]
+    mols = pd.read_csv(os.path.join(atlas_dir, "21_molecules.csv"))
+    pct = pd.read_csv(os.path.join(atlas_dir, "21_percentiles.csv"), index_col=0).loc[mols["key"]]
     out = []
     for province, model in ATLAS_CHEM_PROVINCES:
         library, blocks = load_chem_blocks(processed_dir, {model: ATLAS_CHEM_MODELS[model]})
@@ -65,7 +65,7 @@ def main():
         ok = ~np.isnan(fp_row)
         fp_row = np.nan_to_num(fp_row).astype(int)
         joint = joint_frame([library[[x, y]].to_numpy(float) for _, x, y in blocks])
-        cw = pd.read_csv(os.path.join(atlas_dir, f"18_som_cells_{model}.csv"))
+        cw = pd.read_csv(os.path.join(atlas_dir, f"21_som_cells_{model}.csv"))
         w = cw[[c for c in cw.columns if c.startswith("weight_")]].to_numpy(float)
         n_cells = len(w)
         cell = cKDTree(w).query(joint)[1]

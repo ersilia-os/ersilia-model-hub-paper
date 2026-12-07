@@ -47,8 +47,8 @@ eos19mt,chebifier-antibiotic,penams,higher,Yes
 eos19mt,chebifier-antibiotic,peroxides,higher,Yes
 eos19mt,chebifier-antibiotic,phenols,higher,Yes
 eos19mt,chebifier-antibiotic,phosphonic_acid_der,higher,Yes
-eos19mt,chebifier-antibiotic,polyketides_type_I,higher,Yes
-eos19mt,chebifier-antibiotic,polyketides_type_II,higher,Yes
+eos19mt,chebifier-antibiotic,polyketides_type_1,higher,Yes
+eos19mt,chebifier-antibiotic,polyketides_type_2,higher,Yes
 eos19mt,chebifier-antibiotic,polypeptides,higher,Yes
 eos19mt,chebifier-antibiotic,pyrazines,higher,Yes
 eos19mt,chebifier-antibiotic,pyridinium,higher,Yes
