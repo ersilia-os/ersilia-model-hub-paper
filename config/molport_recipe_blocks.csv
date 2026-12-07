@@ -10,12 +10,12 @@ gramneg,depth,Gram-negative (E. coli-led),activity,1.0,eos21dr,v1,consensus_scor
 gramneg,depth,Gram-negative (E. coli-led),activity,1.0,eos3804,v1,abaumannii_inhibition_probability,higher,Acinetobacter baumannii,Gram-negative bacteria,Pseudomonadota,experimental
 gramneg,depth,Gram-negative (E. coli-led),activity,1.0,eos74km,v1,gram_negative,higher,,,,class_prior
 gramneg,depth,Gram-negative (E. coli-led),activity,1.0,eos74km,v1,inactive,lower,,,,class_prior
-gramneg,depth,Gram-negative (E. coli-led),gate,0.5,eos4r1g,v3,entry_proba,higher,,,,na
+gramneg,depth,Gram-negative (E. coli-led),gate,0.5,eos4r1g,v3,entry_rank,higher,,,,na
 gramneg,depth,Gram-negative (E. coli-led),gate,0.5,eos4n4d,v1,weighted_accumulation,higher,,,,na
-gramneg,depth,Gram-negative (E. coli-led),gate,0.5,eos3lyd,v3,efflux_evader_proba,higher,,,,na
-gramneg,depth,Gram-negative (E. coli-led),gate,0.5,eos5bsw,v3,retention_proba,higher,,,,na
-gramneg,depth,Gram-negative (E. coli-led),gate,0.5,eos7l5m,v3,pumped_proba,lower,,,,na
-gramneg,depth,Gram-negative (E. coli-led),gate,0.5,eos7l5m,v3,effluxed_proba,lower,,,,na
+gramneg,depth,Gram-negative (E. coli-led),gate,0.5,eos3lyd,v3,efflux_evader_rank,higher,,,,na
+gramneg,depth,Gram-negative (E. coli-led),gate,0.5,eos5bsw,v3,retention_rank,higher,,,,na
+gramneg,depth,Gram-negative (E. coli-led),gate,0.5,eos7l5m,v3,pumped_rank,lower,,,,na
+gramneg,depth,Gram-negative (E. coli-led),gate,0.5,eos7l5m,v3,effluxed_rank,lower,,,,na
 gramneg,depth,Gram-negative (E. coli-led),liability,0.5,eos42ez,v1,cytotoxicity_hepg2,lower,,,,na
 gramneg,depth,Gram-negative (E. coli-led),liability,0.5,eos42ez,v1,cytotoxicity_hskmc,lower,,,,na
 gramneg,depth,Gram-negative (E. coli-led),liability,0.5,eos42ez,v1,cytotoxicity_imr90,lower,,,,na
@@ -36,12 +36,12 @@ gramneg_who,depth,WHO critical Gram-negatives,activity,1.0,eos6wb7,v1,consensus_
 gramneg_who,depth,WHO critical Gram-negatives,activity,1.0,eos9bpi,v1,consensus_score,higher,Enterobacter,Gram-negative bacteria,Pseudomonadota,curated
 gramneg_who,depth,WHO critical Gram-negatives,activity,1.0,eos74km,v1,gram_negative,higher,,,,class_prior
 gramneg_who,depth,WHO critical Gram-negatives,activity,1.0,eos74km,v1,inactive,lower,,,,class_prior
-gramneg_who,depth,WHO critical Gram-negatives,gate,0.5,eos4r1g,v3,entry_proba,higher,,,,na
+gramneg_who,depth,WHO critical Gram-negatives,gate,0.5,eos4r1g,v3,entry_rank,higher,,,,na
 gramneg_who,depth,WHO critical Gram-negatives,gate,0.5,eos4n4d,v1,weighted_accumulation,higher,,,,na
-gramneg_who,depth,WHO critical Gram-negatives,gate,0.5,eos3lyd,v3,efflux_evader_proba,higher,,,,na
-gramneg_who,depth,WHO critical Gram-negatives,gate,0.5,eos5bsw,v3,retention_proba,higher,,,,na
-gramneg_who,depth,WHO critical Gram-negatives,gate,0.5,eos7l5m,v3,pumped_proba,lower,,,,na
-gramneg_who,depth,WHO critical Gram-negatives,gate,0.5,eos7l5m,v3,effluxed_proba,lower,,,,na
+gramneg_who,depth,WHO critical Gram-negatives,gate,0.5,eos3lyd,v3,efflux_evader_rank,higher,,,,na
+gramneg_who,depth,WHO critical Gram-negatives,gate,0.5,eos5bsw,v3,retention_rank,higher,,,,na
+gramneg_who,depth,WHO critical Gram-negatives,gate,0.5,eos7l5m,v3,pumped_rank,lower,,,,na
+gramneg_who,depth,WHO critical Gram-negatives,gate,0.5,eos7l5m,v3,effluxed_rank,lower,,,,na
 gramneg_who,depth,WHO critical Gram-negatives,liability,0.5,eos42ez,v1,cytotoxicity_hepg2,lower,,,,na
 gramneg_who,depth,WHO critical Gram-negatives,liability,0.5,eos42ez,v1,cytotoxicity_hskmc,lower,,,,na
 gramneg_who,depth,WHO critical Gram-negatives,liability,0.5,eos42ez,v1,cytotoxicity_imr90,lower,,,,na
@@ -104,20 +104,20 @@ eskape,breadth,ESKAPE panel,liability,0.5,eos2xeq,v2,has_pains,lower,,,,na
 eskape,breadth,ESKAPE panel,liability,0.5,eos2xeq,v2,has_brenk,lower,,,,na
 mtb,depth,Mycobacterium tuberculosis,activity,1.0,eos43d6,v1,consensus_score,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,curated
 mtb,depth,Mycobacterium tuberculosis,activity,1.0,eos46ev,v1,proba_chemtb,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
-mtb,depth,Mycobacterium tuberculosis,activity,1.0,eos9ivc,v3,wcs_70percent,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
-mtb,depth,Mycobacterium tuberculosis,activity,1.0,eos9ivc,v3,mic50_10um,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
-mtb,depth,Mycobacterium tuberculosis,activity,1.0,eos9ivc,v3,mic90_10um,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
+mtb,depth,Mycobacterium tuberculosis,activity,1.0,eos9ivc,v3,wcs_70percent_rank,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
+mtb,depth,Mycobacterium tuberculosis,activity,1.0,eos9ivc,v3,mic50_10um_rank,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
+mtb,depth,Mycobacterium tuberculosis,activity,1.0,eos9ivc,v3,mic90_10um_rank,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
 mtb,depth,Mycobacterium tuberculosis,activity,1.0,eos74km,v1,acid_fast,higher,,,,class_prior
 mtb,depth,Mycobacterium tuberculosis,activity,1.0,eos74km,v1,inactive,lower,,,,class_prior
 mtb,depth,Mycobacterium tuberculosis,gate,0.5,eos3ujl,v1,permeability_probability,higher,,,,na
 mtb,depth,Mycobacterium tuberculosis,gate,0.5,eos5jv3,v2,mycomembrane_permeation,higher,,,,na
-mtb,depth,Mycobacterium tuberculosis,gate,0.5,eos8d8a,v3,mycpermcheck,higher,,,,na
-mtb,depth,Mycobacterium tuberculosis,gate,0.5,eos1lb5,v4,epr_proba,higher,,,,na
-mtb,depth,Mycobacterium tuberculosis,gate,0.5,eos1lb5,v4,diff_proba,higher,,,,na
-mtb,depth,Mycobacterium tuberculosis,gate,0.5,eos1lb5,v4,perm_proba_janardhan,higher,,,,na
-mtb,depth,Mycobacterium tuberculosis,gate,0.5,eos1lb5,v4,perm_proba_mtbpen,higher,,,,na
-mtb,depth,Mycobacterium tuberculosis,gate,0.5,eos1lb5,v4,perm_proba_lepori_mtb,higher,,,,na
-mtb,depth,Mycobacterium tuberculosis,gate,0.5,eos1lb5,v4,perm_proba_lepori_msm,higher,,,,na
+mtb,depth,Mycobacterium tuberculosis,gate,0.5,eos8d8a,v3,mycpermcheck_rank,higher,,,,na
+mtb,depth,Mycobacterium tuberculosis,gate,0.5,eos1lb5,v4,epr_rank,higher,,,,na
+mtb,depth,Mycobacterium tuberculosis,gate,0.5,eos1lb5,v4,diff_rank,higher,,,,na
+mtb,depth,Mycobacterium tuberculosis,gate,0.5,eos1lb5,v4,perm_rank_janardhan,higher,,,,na
+mtb,depth,Mycobacterium tuberculosis,gate,0.5,eos1lb5,v4,perm_rank_mtbpen,higher,,,,na
+mtb,depth,Mycobacterium tuberculosis,gate,0.5,eos1lb5,v4,perm_rank_lepori_mtb,higher,,,,na
+mtb,depth,Mycobacterium tuberculosis,gate,0.5,eos1lb5,v4,perm_rank_lepori_msm,higher,,,,na
 mtb,depth,Mycobacterium tuberculosis,liability,0.5,eos42ez,v1,cytotoxicity_hepg2,lower,,,,na
 mtb,depth,Mycobacterium tuberculosis,liability,0.5,eos42ez,v1,cytotoxicity_hskmc,lower,,,,na
 mtb,depth,Mycobacterium tuberculosis,liability,0.5,eos42ez,v1,cytotoxicity_imr90,lower,,,,na
@@ -231,9 +231,9 @@ broad_spectrum,breadth,Broad spectrum across phyla,activity,1.0,eos81zy,v1,conse
 broad_spectrum,breadth,Broad spectrum across phyla,activity,1.0,eos5q52,v1,consensus_score,higher,Streptococcus pneumoniae,Gram-positive bacteria,Bacillota,curated
 broad_spectrum,breadth,Broad spectrum across phyla,activity,1.0,eos43d6,v1,consensus_score,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,curated
 broad_spectrum,breadth,Broad spectrum across phyla,activity,1.0,eos46ev,v1,proba_chemtb,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
-broad_spectrum,breadth,Broad spectrum across phyla,activity,1.0,eos9ivc,v3,wcs_70percent,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
-broad_spectrum,breadth,Broad spectrum across phyla,activity,1.0,eos9ivc,v3,mic50_10um,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
-broad_spectrum,breadth,Broad spectrum across phyla,activity,1.0,eos9ivc,v3,mic90_10um,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
+broad_spectrum,breadth,Broad spectrum across phyla,activity,1.0,eos9ivc,v3,wcs_70percent_rank,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
+broad_spectrum,breadth,Broad spectrum across phyla,activity,1.0,eos9ivc,v3,mic50_10um_rank,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
+broad_spectrum,breadth,Broad spectrum across phyla,activity,1.0,eos9ivc,v3,mic90_10um_rank,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
 broad_spectrum,breadth,Broad spectrum across phyla,liability,0.5,eos42ez,v1,cytotoxicity_hepg2,lower,,,,na
 broad_spectrum,breadth,Broad spectrum across phyla,liability,0.5,eos42ez,v1,cytotoxicity_hskmc,lower,,,,na
 broad_spectrum,breadth,Broad spectrum across phyla,liability,0.5,eos42ez,v1,cytotoxicity_imr90,lower,,,,na
@@ -266,9 +266,9 @@ narrow_selective,selective,Narrow spectrum (selective),activity,1.0,eos81zy,v1,c
 narrow_selective,selective,Narrow spectrum (selective),activity,1.0,eos5q52,v1,consensus_score,higher,Streptococcus pneumoniae,Gram-positive bacteria,Bacillota,curated
 narrow_selective,selective,Narrow spectrum (selective),activity,1.0,eos43d6,v1,consensus_score,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,curated
 narrow_selective,selective,Narrow spectrum (selective),activity,1.0,eos46ev,v1,proba_chemtb,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
-narrow_selective,selective,Narrow spectrum (selective),activity,1.0,eos9ivc,v3,wcs_70percent,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
-narrow_selective,selective,Narrow spectrum (selective),activity,1.0,eos9ivc,v3,mic50_10um,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
-narrow_selective,selective,Narrow spectrum (selective),activity,1.0,eos9ivc,v3,mic90_10um,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
+narrow_selective,selective,Narrow spectrum (selective),activity,1.0,eos9ivc,v3,wcs_70percent_rank,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
+narrow_selective,selective,Narrow spectrum (selective),activity,1.0,eos9ivc,v3,mic50_10um_rank,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
+narrow_selective,selective,Narrow spectrum (selective),activity,1.0,eos9ivc,v3,mic90_10um_rank,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
 narrow_selective,selective,Narrow spectrum (selective),liability,0.5,eos42ez,v1,cytotoxicity_hepg2,lower,,,,na
 narrow_selective,selective,Narrow spectrum (selective),liability,0.5,eos42ez,v1,cytotoxicity_hskmc,lower,,,,na
 narrow_selective,selective,Narrow spectrum (selective),liability,0.5,eos42ez,v1,cytotoxicity_imr90,lower,,,,na
@@ -297,9 +297,9 @@ narrow_selective_strong,selective,"Narrow spectrum, well-evidenced models only",
 narrow_selective_strong,selective,"Narrow spectrum, well-evidenced models only",activity,1.0,eos5q52,v1,consensus_score,higher,Streptococcus pneumoniae,Gram-positive bacteria,Bacillota,curated
 narrow_selective_strong,selective,"Narrow spectrum, well-evidenced models only",activity,1.0,eos43d6,v1,consensus_score,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,curated
 narrow_selective_strong,selective,"Narrow spectrum, well-evidenced models only",activity,1.0,eos46ev,v1,proba_chemtb,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
-narrow_selective_strong,selective,"Narrow spectrum, well-evidenced models only",activity,1.0,eos9ivc,v3,wcs_70percent,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
-narrow_selective_strong,selective,"Narrow spectrum, well-evidenced models only",activity,1.0,eos9ivc,v3,mic50_10um,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
-narrow_selective_strong,selective,"Narrow spectrum, well-evidenced models only",activity,1.0,eos9ivc,v3,mic90_10um,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
+narrow_selective_strong,selective,"Narrow spectrum, well-evidenced models only",activity,1.0,eos9ivc,v3,wcs_70percent_rank,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
+narrow_selective_strong,selective,"Narrow spectrum, well-evidenced models only",activity,1.0,eos9ivc,v3,mic50_10um_rank,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
+narrow_selective_strong,selective,"Narrow spectrum, well-evidenced models only",activity,1.0,eos9ivc,v3,mic90_10um_rank,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),Actinomycetota,experimental
 narrow_selective_strong,selective,"Narrow spectrum, well-evidenced models only",liability,0.5,eos42ez,v1,cytotoxicity_hepg2,lower,,,,na
 narrow_selective_strong,selective,"Narrow spectrum, well-evidenced models only",liability,0.5,eos42ez,v1,cytotoxicity_hskmc,lower,,,,na
 narrow_selective_strong,selective,"Narrow spectrum, well-evidenced models only",liability,0.5,eos42ez,v1,cytotoxicity_imr90,lower,,,,na
@@ -397,8 +397,8 @@ novel_chemotype,depth,Novel chemotype,chemotype,0.5,eos19mt,v3,penams,lower,,,,n
 novel_chemotype,depth,Novel chemotype,chemotype,0.5,eos19mt,v3,peroxides,lower,,,,na
 novel_chemotype,depth,Novel chemotype,chemotype,0.5,eos19mt,v3,phenols,lower,,,,na
 novel_chemotype,depth,Novel chemotype,chemotype,0.5,eos19mt,v3,phosphonic_acid_der,lower,,,,na
-novel_chemotype,depth,Novel chemotype,chemotype,0.5,eos19mt,v3,polyketides_type_I,lower,,,,na
-novel_chemotype,depth,Novel chemotype,chemotype,0.5,eos19mt,v3,polyketides_type_II,lower,,,,na
+novel_chemotype,depth,Novel chemotype,chemotype,0.5,eos19mt,v3,polyketides_type_1,lower,,,,na
+novel_chemotype,depth,Novel chemotype,chemotype,0.5,eos19mt,v3,polyketides_type_2,lower,,,,na
 novel_chemotype,depth,Novel chemotype,chemotype,0.5,eos19mt,v3,polypeptides,lower,,,,na
 novel_chemotype,depth,Novel chemotype,chemotype,0.5,eos19mt,v3,pyrazines,lower,,,,na
 novel_chemotype,depth,Novel chemotype,chemotype,0.5,eos19mt,v3,pyridinium,lower,,,,na
@@ -448,12 +448,12 @@ track21_gramneg,depth,Track 2.1 - Gram-negative (three-door entry),activity,1.0,
 track21_gramneg,depth,Track 2.1 - Gram-negative (three-door entry),activity,1.0,eos3804,v1,abaumannii_inhibition_probability,higher,Acinetobacter baumannii,Gram-negative bacteria,Pseudomonadota,experimental
 track21_gramneg,depth,Track 2.1 - Gram-negative (three-door entry),activity,1.0,eos74km,v1,gram_negative,higher,,,,class_prior
 track21_gramneg,depth,Track 2.1 - Gram-negative (three-door entry),activity,1.0,eos74km,v1,inactive,lower,,,,class_prior
-track21_gramneg,depth,Track 2.1 - Gram-negative (three-door entry),gate,0.5,eos4r1g,v3,entry_proba,higher,,,,na
+track21_gramneg,depth,Track 2.1 - Gram-negative (three-door entry),gate,0.5,eos4r1g,v3,entry_rank,higher,,,,na
 track21_gramneg,depth,Track 2.1 - Gram-negative (three-door entry),gate,0.5,eos4n4d,v1,weighted_accumulation,higher,,,,na
-track21_gramneg,depth,Track 2.1 - Gram-negative (three-door entry),gate,0.5,eos3lyd,v3,efflux_evader_proba,higher,,,,na
-track21_gramneg,depth,Track 2.1 - Gram-negative (three-door entry),gate,0.5,eos5bsw,v3,retention_proba,higher,,,,na
-track21_gramneg,depth,Track 2.1 - Gram-negative (three-door entry),gate,0.5,eos7l5m,v3,pumped_proba,lower,,,,na
-track21_gramneg,depth,Track 2.1 - Gram-negative (three-door entry),gate,0.5,eos7l5m,v3,effluxed_proba,lower,,,,na
+track21_gramneg,depth,Track 2.1 - Gram-negative (three-door entry),gate,0.5,eos3lyd,v3,efflux_evader_rank,higher,,,,na
+track21_gramneg,depth,Track 2.1 - Gram-negative (three-door entry),gate,0.5,eos5bsw,v3,retention_rank,higher,,,,na
+track21_gramneg,depth,Track 2.1 - Gram-negative (three-door entry),gate,0.5,eos7l5m,v3,pumped_rank,lower,,,,na
+track21_gramneg,depth,Track 2.1 - Gram-negative (three-door entry),gate,0.5,eos7l5m,v3,effluxed_rank,lower,,,,na
 track21_gramneg,depth,Track 2.1 - Gram-negative (three-door entry),liability,0.5,eos42ez,v1,cytotoxicity_hepg2,lower,,,,na
 track21_gramneg,depth,Track 2.1 - Gram-negative (three-door entry),liability,0.5,eos42ez,v1,cytotoxicity_hskmc,lower,,,,na
 track21_gramneg,depth,Track 2.1 - Gram-negative (three-door entry),liability,0.5,eos42ez,v1,cytotoxicity_imr90,lower,,,,na
@@ -497,12 +497,12 @@ track21b_gramneg_selective,depth,"Track 2.1b - Gram-negative, selective (not Gra
 track21b_gramneg_selective,depth,"Track 2.1b - Gram-negative, selective (not Gram-positive)",activity,1.0,eos3804,v1,abaumannii_inhibition_probability,higher,Acinetobacter baumannii,Gram-negative bacteria,Pseudomonadota,experimental
 track21b_gramneg_selective,depth,"Track 2.1b - Gram-negative, selective (not Gram-positive)",activity,1.0,eos74km,v1,gram_negative,higher,,,,class_prior
 track21b_gramneg_selective,depth,"Track 2.1b - Gram-negative, selective (not Gram-positive)",activity,1.0,eos74km,v1,inactive,lower,,,,class_prior
-track21b_gramneg_selective,depth,"Track 2.1b - Gram-negative, selective (not Gram-positive)",gate,0.5,eos4r1g,v3,entry_proba,higher,,,,na
+track21b_gramneg_selective,depth,"Track 2.1b - Gram-negative, selective (not Gram-positive)",gate,0.5,eos4r1g,v3,entry_rank,higher,,,,na
 track21b_gramneg_selective,depth,"Track 2.1b - Gram-negative, selective (not Gram-positive)",gate,0.5,eos4n4d,v1,weighted_accumulation,higher,,,,na
-track21b_gramneg_selective,depth,"Track 2.1b - Gram-negative, selective (not Gram-positive)",gate,0.5,eos3lyd,v3,efflux_evader_proba,higher,,,,na
-track21b_gramneg_selective,depth,"Track 2.1b - Gram-negative, selective (not Gram-positive)",gate,0.5,eos5bsw,v3,retention_proba,higher,,,,na
-track21b_gramneg_selective,depth,"Track 2.1b - Gram-negative, selective (not Gram-positive)",gate,0.5,eos7l5m,v3,pumped_proba,lower,,,,na
-track21b_gramneg_selective,depth,"Track 2.1b - Gram-negative, selective (not Gram-positive)",gate,0.5,eos7l5m,v3,effluxed_proba,lower,,,,na
+track21b_gramneg_selective,depth,"Track 2.1b - Gram-negative, selective (not Gram-positive)",gate,0.5,eos3lyd,v3,efflux_evader_rank,higher,,,,na
+track21b_gramneg_selective,depth,"Track 2.1b - Gram-negative, selective (not Gram-positive)",gate,0.5,eos5bsw,v3,retention_rank,higher,,,,na
+track21b_gramneg_selective,depth,"Track 2.1b - Gram-negative, selective (not Gram-positive)",gate,0.5,eos7l5m,v3,pumped_rank,lower,,,,na
+track21b_gramneg_selective,depth,"Track 2.1b - Gram-negative, selective (not Gram-positive)",gate,0.5,eos7l5m,v3,effluxed_rank,lower,,,,na
 track21b_gramneg_selective,depth,"Track 2.1b - Gram-negative, selective (not Gram-positive)",liability,0.5,eos42ez,v1,cytotoxicity_hepg2,lower,,,,na
 track21b_gramneg_selective,depth,"Track 2.1b - Gram-negative, selective (not Gram-positive)",liability,0.5,eos42ez,v1,cytotoxicity_hskmc,lower,,,,na
 track21b_gramneg_selective,depth,"Track 2.1b - Gram-negative, selective (not Gram-positive)",liability,0.5,eos42ez,v1,cytotoxicity_imr90,lower,,,,na

@@ -82,9 +82,9 @@ ORGANISMS = {
     "Mycobacterium tuberculosis": [
         ("eos43d6", "consensus_score", "curated"),
         ("eos46ev", "proba_chemtb", "experimental"),
-        ("eos9ivc", "wcs_70percent", "experimental"),
-        ("eos9ivc", "mic50_10um", "experimental"),
-        ("eos9ivc", "mic90_10um", "experimental"),
+        ("eos9ivc", "wcs_70percent_rank", "experimental"),
+        ("eos9ivc", "mic50_10um_rank", "experimental"),
+        ("eos9ivc", "mic90_10um_rank", "experimental"),
     ],
     "Candida albicans": [("eos8jx6", "consensus_score", "curated")],
     "Schistosoma mansoni": [("eos8v1a", "consensus_score", "curated")],
@@ -100,25 +100,25 @@ CLASS_HEADS = {
 
 # Gram-negative accumulation / efflux gate.
 GRAMNEG_GATE = [
-    ("eos4r1g", "entry_proba", "higher"),
+    ("eos4r1g", "entry_rank", "higher"),
     ("eos4n4d", "weighted_accumulation", "higher"),
-    ("eos3lyd", "efflux_evader_proba", "higher"),
-    ("eos5bsw", "retention_proba", "higher"),
-    ("eos7l5m", "pumped_proba", "lower"),
-    ("eos7l5m", "effluxed_proba", "lower"),
+    ("eos3lyd", "efflux_evader_rank", "higher"),
+    ("eos5bsw", "retention_rank", "higher"),
+    ("eos7l5m", "pumped_rank", "lower"),
+    ("eos7l5m", "effluxed_rank", "lower"),
 ]
 
 # Mycomembrane permeability gate.
 MTB_GATE = [
     ("eos3ujl", "permeability_probability", "higher"),
     ("eos5jv3", "mycomembrane_permeation", "higher"),
-    ("eos8d8a", "mycpermcheck", "higher"),
-    ("eos1lb5", "epr_proba", "higher"),
-    ("eos1lb5", "diff_proba", "higher"),
-    ("eos1lb5", "perm_proba_janardhan", "higher"),
-    ("eos1lb5", "perm_proba_mtbpen", "higher"),
-    ("eos1lb5", "perm_proba_lepori_mtb", "higher"),
-    ("eos1lb5", "perm_proba_lepori_msm", "higher"),
+    ("eos8d8a", "mycpermcheck_rank", "higher"),
+    ("eos1lb5", "epr_rank", "higher"),
+    ("eos1lb5", "diff_rank", "higher"),
+    ("eos1lb5", "perm_rank_janardhan", "higher"),
+    ("eos1lb5", "perm_rank_mtbpen", "higher"),
+    ("eos1lb5", "perm_rank_lepori_mtb", "higher"),
+    ("eos1lb5", "perm_rank_lepori_msm", "higher"),
 ]
 
 # Liability block, all scored DOWN. Human cytotoxicity is the manuscript's own definition
