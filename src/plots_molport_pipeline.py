@@ -44,8 +44,13 @@ ELBOW = 2.6  # mm, inner radius of a branch's bend
 FRAME_LW = 0.4  # pt, map frame (as in the fifteen-map panel)
 COUNTRY_LW = 0.45  # pt
 PROVINCE_LW = 0.26  # pt
+#: Province fills: very light greys (stylia silver, lightened), neighbours never share one (user, 2026-12-08).
+PROVINCE_GREYS = tuple(hue("silver", lighten=x) for x in (0.04, 0.08, 0.12, 0.16))
 DOT_MIN_MM = 0.3  # dot diameter at 0.5 (MolPort's level)
-DOT_MAX_MM = 1.6  # dot diameter at 0 or 1
+DOT_MAX_MM = 2.5  # dot diameter at 0 or 1 (raised from 1.6, user 2026-12-08)
+#: Models whose columns share one dot, at the mean anchor of their tiles: the 38 eos19mt antibiotic classes,
+#: one small tile each, would crowd one corner of the map (user, 2026-12-08).
+DOT_MERGE_MODELS = ("eos19mt",)
 DOT_EDGE_LW = 0.15  # pt, ink outline so that white dots show on the white map
 #: Favourable-value colours: red (0) -> white (0.5) -> green (1).
 DOT_CMAP = LinearSegmentedColormap.from_list(
@@ -87,8 +92,8 @@ STEPS = {
 }
 #: Maps: (name, column, row, dataset); row 0 is the branch row on top.
 NODES = (
-    ("All MolPort", 0, 1, "molport_data"),
-    ("Screenable", 1, 1, "molport_a"),
+    ("MolPort", 0, 1, "molport_data"),
+    ("Screening set", 1, 1, "molport_a"),
     ("Gram-negative", 2, 1, "molport_ac"),
     ("Novel", 3, 1, "molport_acd"),
     ("Narrow spectrum", 4, 1, "molport_acde"),
@@ -105,6 +110,9 @@ BANDS = (
     ("F6", 3, 4, True),
 )
 LEGEND_IDS_PER_LINE = 6
+SCALE_W_MM = (
+    30.0  # length of the dot-scale key; its height is the dot diameter, true to scale
+)
 LEGEND_INDENT = 4.4  # mm, from the step label to the model ids
 
 
@@ -126,33 +134,119 @@ def favourable(value, direction, dataset):
     return 1.0 - value if flip else value
 
 
+def flag_value(share, share_molport):
+    """Favourable value of a binary filter from its flagged share, against MolPort's share.
+
+    0.5 at MolPort's share; 1 when nothing is flagged, 0 when everything is (linear on each side).
+    Every binary filter of the tree removes flagged compounds, so fewer flags is favourable.
+    """
+    if share_molport <= 0 or share_molport >= 1:
+        return 0.5
+    if share <= share_molport:
+        return 1.0 - 0.5 * share / share_molport
+    return 0.5 * (1.0 - share) / (1.0 - share_molport)
+
+
 def tile_values(percentiles, members):
     """Per dataset, the mean favourable value of the pipeline columns in each atlas tile.
+
+    Continuous columns use the mean MolPort percentile (:func:`favourable`); binary filters (a
+    ``flag_share`` is given) use the flagged share against MolPort's (:func:`flag_value`). A merged
+    model with a pooled row (a column not on the atlas, such as step 26's any-class row) takes its
+    dot from that row alone.
 
     Parameters
     ----------
     percentiles : pandas.DataFrame
-        Step 26's ``26_tree_percentiles.csv`` (dataset, column, direction, mean_percentile).
+        Step 26's ``26_tree_percentiles.csv`` (dataset, column, direction, mean_percentile,
+        flag_share).
     members : pandas.DataFrame
         Step 20's ``20_tile_members.csv`` (endpoint ``model:column``, tile).
 
     Returns
     -------
     dict
-        ``{dataset: {tile: value}}``.
+        ``{dataset: {tile: value}}``; the columns of ``DOT_MERGE_MODELS`` share one key, ``merged:<model>``.
     """
-    df = percentiles.copy()
-    df["endpoint"] = df["column"].str.replace(r"_v\d+__", ":", regex=True)
-    df = df.merge(members[["endpoint", "tile"]], on="endpoint", how="left")
-    missing = df.loc[df["tile"].isna(), "column"].unique()
-    if len(missing):
-        raise ValueError(f"pipeline columns not on the atlas: {list(missing)}")
+    df = _with_tiles(percentiles, members)
+    merged = df["model"].isin(DOT_MERGE_MODELS)
+    pooled = merged & df["tile"].isna()
+    pooled_models = set(df.loc[pooled, "model"])
+    df = df[~(merged & ~pooled & df["model"].isin(pooled_models))].copy()
+    merged = df["model"].isin(DOT_MERGE_MODELS)
+    df.loc[merged, "tile"] = "merged:" + df.loc[merged, "model"]
+    if "flag_share" not in df:
+        df["flag_share"] = np.nan
+    base = (
+        df[df["dataset"] == "molport_data"].set_index("column")["flag_share"].to_dict()
+    )
     df["value"] = [
-        favourable(v, d, ds)
-        for v, d, ds in zip(df["mean_percentile"], df["direction"], df["dataset"])
+        favourable(v, d, ds) if np.isnan(f) else flag_value(f, base[c])
+        for v, d, ds, f, c in zip(
+            df["mean_percentile"],
+            df["direction"],
+            df["dataset"],
+            df["flag_share"],
+            df["column"],
+        )
     ]
     means = df.groupby(["dataset", "tile"])["value"].mean()
     return {ds: grp.droplevel(0).to_dict() for ds, grp in means.groupby(level=0)}
+
+
+def _with_tiles(percentiles, members):
+    df = percentiles.copy()
+    df["model"] = df["column"].str.split("_v").str[0]
+    df["endpoint"] = df["column"].str.replace(r"_v\d+__", ":", regex=True)
+    df = df.merge(members[["endpoint", "tile"]], on="endpoint", how="left")
+    unplaced = df["tile"].isna() & ~df["model"].isin(DOT_MERGE_MODELS)
+    missing = df.loc[unplaced, "column"].unique()
+    if len(missing):
+        raise ValueError(f"pipeline columns not on the atlas: {list(missing)}")
+    return df
+
+
+def merged_anchors(percentiles, members, anchors):
+    """Anchor of each merged dot (``merged:<model>``): the mean anchor of the model's pipeline tiles."""
+    df = _with_tiles(percentiles, members)
+    out = {}
+    for model in DOT_MERGE_MODELS:
+        tiles = df.loc[df["model"] == model, "tile"].dropna().unique()
+        pts = np.array([anchors[t] for t in tiles if t in anchors])
+        if len(pts):
+            out[f"merged:{model}"] = tuple(pts.mean(axis=0))
+    return out
+
+
+def province_fills(label):
+    """A grey per province such that touching provinces differ (greedy colouring of the raster).
+
+    Parameters
+    ----------
+    label : numpy.ndarray
+        Province index per raster pixel, -1 outside the land.
+
+    Returns
+    -------
+    numpy.ndarray
+        RGB image of ``label``'s shape; white outside the land.
+    """
+    pairs = set()
+    for a, b in ((label[:, :-1], label[:, 1:]), (label[:-1, :], label[1:, :])):
+        diff = (a != b) & (a >= 0) & (b >= 0)
+        pairs.update(zip(a[diff].tolist(), b[diff].tolist()))
+    n = int(label.max()) + 1
+    neighbours = {i: set() for i in range(n)}
+    for a, b in pairs:
+        neighbours[a].add(b)
+        neighbours[b].add(a)
+    shade = {}
+    for i in sorted(range(n), key=lambda i: -len(neighbours[i])):
+        used = {shade[j] for j in neighbours[i] if j in shade}
+        free = [k for k in range(len(PROVINCE_GREYS)) if k not in used]
+        shade[i] = free[i % len(free)] if free else i % len(PROVINCE_GREYS)
+    table = np.array([PROVINCE_GREYS[shade[i]] for i in range(n)] + [(1.0, 1.0, 1.0)])
+    return table[np.where(label >= 0, label, n)]
 
 
 def dot_diameter(value):
@@ -188,6 +282,7 @@ class MolportPipelinePlot(BasePlot):
             return
         self._geo = geo
         self._anchors = anchors
+        self._fills = province_fills(np.asarray(geo["label_province"]))
         for step, src, dst, branch in BANDS:
             width = band_width(counts[STEPS[step][0]])
             if branch:
@@ -206,7 +301,8 @@ class MolportPipelinePlot(BasePlot):
                 va="top",
                 color=INK,
             )
-        self._legend(canvas)
+        # The step legend (_legend) is off for now (user, 2026-12-08); the dot scale takes the corner.
+        self._scale(canvas)
 
     @staticmethod
     def _colours(step):
@@ -292,6 +388,9 @@ class MolportPipelinePlot(BasePlot):
         ax.add_patch(
             Rectangle((0, 0), nc, nr, facecolor="white", edgecolor="none", zorder=0)
         )
+        ax.imshow(self._fills, extent=(0, nc, nr, 0), interpolation="nearest", zorder=1)
+        ax.set_xlim(0, nc)
+        ax.set_ylim(nr, 0)
         for kind, lw, style in (
             ("province", PROVINCE_LW, (0, PROVINCE_DASH)),
             ("country", COUNTRY_LW, "solid"),
@@ -340,8 +439,47 @@ class MolportPipelinePlot(BasePlot):
                 edgecolors=INK,
                 linewidths=DOT_EDGE_LW,
                 zorder=5,
+                clip_on=False,  # a dot near the edge may cross the frame (user, 2026-12-08)
             )
         )
+
+    def _scale(self, canvas):
+        """Top-left key: flat at the bottom, its height at each value the dot diameter, coloured as the dots."""
+        x0, x1 = EDGE, EDGE + SCALE_W_MM
+        yb = TOP_Y + DOT_MAX_MM  # flat bottom; the top rises to the dot diameter
+        v = np.linspace(0, 1, 201)
+        top = yb - dot_diameter(v)
+        xs = x0 + v * (x1 - x0)
+        outline = np.vstack([[[x0, yb]], np.c_[xs, top], [[x1, yb]], [[x0, yb]]])
+        codes = [Path.MOVETO] + [Path.LINETO] * (len(outline) - 2) + [Path.CLOSEPOLY]
+        clip = PathPatch(
+            Path(outline, codes), facecolor="none", edgecolor="none", zorder=2
+        )
+        canvas.add_patch(clip)
+        image = canvas.imshow(
+            DOT_CMAP(v)[None, :, :3],
+            extent=(x0, x1, yb, yb - DOT_MAX_MM),
+            aspect="auto",
+            interpolation="bilinear",
+            zorder=2,
+        )
+        image.set_clip_path(clip)
+        canvas.add_patch(
+            PathPatch(
+                Path(outline, codes),
+                facecolor="none",
+                edgecolor=INK,
+                linewidth=FRAME_LW,  # as the colour key of the fifteen-map panel
+                zorder=3,
+            )
+        )
+        ty = yb + 0.6
+        for x, text, ha in (
+            (x0, "Worse", "left"),
+            ((x0 + x1) / 2, "MolPort", "center"),
+            (x1, "Better", "right"),
+        ):
+            canvas.text(x, ty, text, fontsize=FONT, ha=ha, va="top", color=INK)
 
     def _legend(self, canvas):
         """Top-left: per step, its label, a colour chip and its model ids."""

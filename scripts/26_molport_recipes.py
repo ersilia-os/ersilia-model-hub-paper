@@ -1825,12 +1825,24 @@ def tree_columns(parts):
     return list(seen.items())
 
 
+# Binary filters of the tree: a compound is flagged when the value is > 0 (0/1 alerts, motifs and
+# classes; any AntibioticDB neighbour). Their percentiles are almost all ties, so step 34 shows the
+# flagged share instead (user decision 2026-12-08).
+TREE_FLAG_COLUMNS = {"eos2xeq_v2__has_pains", "eos2xeq_v2__has_brenk",
+                     "eos2xeq_v2__is_sim_known_ab", NOVEL_BETALACTAM,
+                     "eos6ojg_v1__num_sim_0_3_all"}
+TREE_FLAG_PREFIXES = ("eos19mt_v3__",)
+TREE_ANY_CLASS = "eos19mt_v3__any_class"  # pseudo-column: any of the classes fires (the step d rule)
+
+
 def tree_percentiles(parts, datasets, group_size=16):
     """Mean MolPort percentile of every tree column over each dataset of the tree.
 
     The percentile is the mid-rank over all screenable MolPort compounds (the share below, ties
-    counted half; missing values stay missing), as in tools/molport_scaled_sample.py. Feeds the
-    pipeline dots of step 34.
+    counted half; missing values stay missing), as in tools/molport_scaled_sample.py. Binary
+    filters (``TREE_FLAG_COLUMNS``, the eos19mt classes) also carry the share of flagged compounds
+    (value > 0), and one extra row, ``TREE_ANY_CLASS``, gives the share where any class fires.
+    Feeds the pipeline dots of step 34.
 
     Parameters
     ----------
@@ -1844,7 +1856,8 @@ def tree_percentiles(parts, datasets, group_size=16):
     Returns
     -------
     list of dict
-        One row per dataset and column: dataset, column, direction, mean_percentile, n.
+        One row per dataset and column: dataset, column, direction, mean_percentile, n,
+        flag_share (missing for non-binary columns).
     """
     columns = tree_columns(parts)
     require_columns(parts, [c for c, _ in columns], "Tree percentiles")
@@ -1855,11 +1868,23 @@ def tree_percentiles(parts, datasets, group_size=16):
         for col, direction in group:
             values = df[col]
             pct = (values.rank(method="average") - 0.5) / values.notna().sum()
+            is_flag = col in TREE_FLAG_COLUMNS or col.startswith(TREE_FLAG_PREFIXES)
+            flag = (values > 0).where(values.notna())
             for name, mask in datasets.items():
-                sel = pct if mask is None else pct[mask.to_numpy()]
+                keep = slice(None) if mask is None else mask.to_numpy()
+                sel = pct[keep]
                 rows.append({"dataset": name, "column": col, "direction": direction,
                              "mean_percentile": float(sel.mean()),
-                             "n": int(sel.notna().sum())})
+                             "n": int(sel.notna().sum()),
+                             "flag_share": float(flag[keep].mean()) if is_flag else float("nan")})
+    classes = [c for c, _ in columns if c.startswith("eos19mt_v3__")]
+    df = read_columns(parts, classes)
+    fires = (df[classes] > 0).any(axis=1)
+    for name, mask in datasets.items():
+        keep = slice(None) if mask is None else mask.to_numpy()
+        rows.append({"dataset": name, "column": TREE_ANY_CLASS, "direction": "lower",
+                     "mean_percentile": float("nan"), "n": len(fires[keep]),
+                     "flag_share": float(fires[keep].mean())})
     return rows
 
 

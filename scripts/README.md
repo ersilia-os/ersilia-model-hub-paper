@@ -2983,6 +2983,10 @@ close-up added little, so the square was dropped for a larger miniature).
 do not correlate with the antibacterial-activity tiles, so `config/atlas_categories.csv` now sets it as a country (fuchsia).
 Steps 20 and 22 were re-run: it takes 39 cells and Antibacterial keeps 632. Country hues are now fixed in
 `COUNTRY_HUES` (`src/plots_atlas.py`), so a new country no longer shifts the others.
+**eos2xeq columns (user decision 2026-12-08):** the model row put all seven columns in Antibacterial / Broad-spectrum.
+`has_pains` and `has_brenk` now go to Drug-likeness and synthesis / Chemotypes and alerts (next to ChemFH), and the four
+antibiotic motifs (β-lactam, carbapenem, fluoroquinolone, nitrofuran) to Antibiotic classes; `is_sim_known_ab` stays in
+Broad-spectrum. Step 20 was re-run; the tiles keep their ids.
 **Environment:** needs `stylia` (in the `paper` env).
 **Position swap (user decision, 2026-12-05):** Antibiotic classes sits above Drug-likeness on the right edge. Step 20 exchanges
 the centroids of the paired countries in `ATLAS_SWAP_COUNTRIES` (`src/default.py`) before the layout; contiguity is unchanged
@@ -3124,6 +3128,8 @@ all 5,322,799 compounds). Each column carries the direction its step favours (us
 for toxicity, alerts, ChemFH, antibiotic classes and similarity, abx_score, logP; `higher` for QED, complexity and
 every malaria and Gram-negative activity column; `range` for molecular weight (kept between two bounds, never
 turned); `grampos` for the Gram-positive columns, favourable low on the narrow leaf and high on the broad one.
+Binary filters also carry `flag_share` (share of compounds with a value > 0), and an extra row,
+`eos19mt_v3__any_class`, gives the share where any antibiotic class fires.
 
 ### The older recipes
 Applies **fourteen** selection recipes to the condensed table and writes ~100 scaffold-diverse
@@ -3863,7 +3869,7 @@ set's mean value. Nothing is predicted or ranked: the input (`--input`, CSV or p
 `{model}_{vN}__{column}`) is already scaled over a larger library (user decision 2026-12-08). A circle's value is
 the mean over compounds per column (missing skipped), then over the tile's columns in the table (one circle per
 tile, user decision 2026-12-08). **Colour:** cool-warm (cobalt, white at 0.5, crimson) on a fixed 0–1 scale.
-**Size (user decision 2026-12-08):** circle area proportional to the distance from 0.5, on a fixed scale (diameter
+**Size (user decision 2026-12-08):** circle diameter proportional to the distance from 0.5 (area grows with its square, so the extremes stand out; it was area proportional until later that day), on a fixed scale (diameter
 1.6 atlas cells at 0 or 1), so maps compare directly and typical tiles shrink to dots. **Columns are used only at the atlas version
 of step 18's cache (user decision 2026-12-08);** `33_columns.csv` lists the rest. The geography call is shared with
 step 22 (`atlas_geography.atlas_geography`; step 22's `22_geography.json` checked byte-identical after the move).
@@ -3882,12 +3888,19 @@ cannot span 1.56 M to 109. No counts are printed. **Colour:** the atlas country 
 cobalt, drug-likeness and alerts then toxicity; F2 antiparasitic; F3, F5, F6 antibacterial; F4 antibiotic classes). The
 model lists are a constant in `src/plots_molport_pipeline.py` that mirrors step 26.
 **Dots (user decision 2026-12-08):** on each map, one dot per atlas tile holding a column the tree filters on (84
-tiles), at the step 33 tile anchor. Value: the dataset's mean MolPort percentile from `26_tree_percentiles.csv`,
+tiles), at the step 33 tile anchor. The 38 eos19mt antibiotic classes, one small tile each, share one dot at the mean
+anchor of their tiles (user decision 2026-12-08), so 47 dots per map. Value: the dataset's mean MolPort percentile from `26_tree_percentiles.csv`,
 turned so that high is favourable, averaged over the tile's pipeline columns. All columns are on the atlas at the
 version step 26 reads, so no name matching across versions is needed. **Size:** 0.3 mm across at 0.5, growing with
-the square root of the distance from 0.5 to 1.6 mm at 0 or 1. **Colour:** crimson (0), white (0.5), lime (1), on a
-fixed 0–1 scale. Binary columns (alerts, motifs, classes) are heavily tied, so a set that drops every flagged
-compound moves only a little from 0.5.
+the square root of the distance from 0.5 to 2.5 mm at 0 or 1. **Colour:** crimson (0), white (0.5), lime (1), on a
+fixed 0–1 scale. **Binary filters (user decision 2026-12-08)** (PAINS, Brenk, similar to known antibiotics,
+β-lactam motif, any AntibioticDB neighbour, eos19mt classes) are almost all ties in percentile terms, so their value
+comes from the flagged share instead: 0.5 at MolPort's share, 1 with no flagged compound, 0 with all flagged (linear
+on each side). The class dot uses the share where any class fires (the step d rule), not a mean over classes.
+Dots may cross a map's frame. Provinces are filled with four very light greys (stylia silver), neighbours never
+the same. The top-left key is a pipe whose height at each value is the dot diameter, true to scale; the step
+legend is off for now. The atlas geometry is cached in `output/34_molport_pipeline/cache/`, keyed on step 20's layout and
+tiles files, so a re-render takes seconds instead of a minute.
 
 ## 29_literature_novelty_gradient.py
 Compares Hub recognition across the `gradient` tiers. **Primary readout, fixed before the

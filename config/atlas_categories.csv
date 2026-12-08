@@ -34,6 +34,12 @@ eos2mhp,,Excluded,Human targets,Human targets removed from the atlas (user decis
 eos2r5a,,Drug-likeness and synthesis,Synthetic accessibility,
 eos2ta5,,ADMET,Cardiotoxicity,
 eos2xeq,,Antibacterial,Broad-spectrum,
+eos2xeq,has_pains,Drug-likeness and synthesis,Chemotypes and alerts,structural alert (user decision 2026-12-08)
+eos2xeq,has_brenk,Drug-likeness and synthesis,Chemotypes and alerts,structural alert (user decision 2026-12-08)
+eos2xeq,betalactam_motif,Antibiotic classes,Antibiotic classes,antibiotic class motif (user decision 2026-12-08)
+eos2xeq,carbepenem_motif,Antibiotic classes,Antibiotic classes,antibiotic class motif (user decision 2026-12-08)
+eos2xeq,fluoroquinolone_motif,Antibiotic classes,Antibiotic classes,antibiotic class motif (user decision 2026-12-08)
+eos2xeq,nitrofuran_motif,Antibiotic classes,Antibiotic classes,antibiotic class motif (user decision 2026-12-08)
 eos2zmb,,Excluded,Human targets,Human targets removed from the atlas (user decision 2026-12-01)
 eos30f3,,ADMET,Cardiotoxicity,
 eos30gr,,ADMET,Cardiotoxicity,
