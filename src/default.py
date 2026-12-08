@@ -409,10 +409,8 @@ EXTRA_ISAURA_MODELS = [
 # Reference-library predictions taken at another major version than the snapshot's, because Isaura has
 # none at the snapshot version yet: model id -> major version. Used only for the reference library
 # (00_download_data.py stage 5, 18_endpoint_cache.py); other libraries keep the snapshot version.
-# eos7ye0 (ChemFH): v3 is not precalculated (Airtable Precalculations "To do", 2026-12-08); v2 has the
-# same 17 columns in the same order. User decision 2026-12-08: use v2, swap to v3 once it is in Isaura.
-# PROVISIONAL: when eos7ye0 v3 is in Isaura, remove this entry and re-run 00 (Isaura stage), 18, 19 and 20 to 24.
-REFLIB_VERSION_OVERRIDES = {"eos7ye0": "v2"}
+# Empty since 2026-12-08: eos7ye0 (ChemFH) was read at v2 until its v3 reached Isaura that day.
+REFLIB_VERSION_OVERRIDES: dict[str, str] = {}
 
 # Grid resolution (bins x bins) each projection is reduced to before plotting — a display
 # resolution, not a data filter. 60 keeps a 15-pathogen small-multiples panel (~30x30 mm each)

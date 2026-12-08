@@ -2793,11 +2793,9 @@ an endpoint is not used; it goes to this repo's eosvc. Runs locally. `--models` 
 `--spot-check N` re-downloads random compounds from Isaura and compares them with the files on disk.
 **Rebuilt 2026-12-08:** 148 models, 2,236 usable endpoints (77 more than on 2026-12-07). The 2026-12-07 table predated
 the last Isaura downloads, so eos3mk2, eos3xhm, eos48ue, eos4cxk, eos4tcc and eos8g50 were "csv missing" there.
-**ChemFH (`eos7ye0`) at v2 — PROVISIONAL (user decision 2026-12-08):** Isaura has no reference-library predictions for v3, the
-snapshot version (Airtable Precalculations "To do"); v2 has the same 17 columns in the same order and covers the
-whole library. `REFLIB_VERSION_OVERRIDES` (`src/default.py`, read by `airtable_utils.reflib_version`) points step 00's
-Isaura stage and this step to `eos7ye0_v2.csv`; other libraries (MolPort, step 25) keep v3. Remove the override and
-re-run 00, 18 onwards once v3 is precalculated. Still not usable: `eos2srx`, `eos3wzy`, `eos9bll` (not in Isaura) and
+**ChemFH (`eos7ye0`) at v3 since 2026-12-08:** until v3 reached Isaura that day, the cache read v2 through
+`REFLIB_VERSION_OVERRIDES` (`src/default.py`, now empty). v3 has the same 17 columns; its 10 rule columns equal v2's
+and its 7 probabilities correlate 0.984 to 0.993 with v2's. The v2 file is in `tmp/eos7ye0_v2_retired_20261208/`. Still not usable: `eos2srx`, `eos3wzy`, `eos9bll` (not in Isaura) and
 `eos6tpo`, `eos8a5g` (text outputs).
 
 ## 19_endpoint_pairs.py / 19_endpoint_pairs.sh
@@ -2807,6 +2805,10 @@ SLURM job array (`plan`, `run` per batch, `validate` against a plain reference i
 batches into `output/19_endpoint_pairs/endpoint_pairs_all.csv.gz` (46 statistics per pair, 1.1 GB) and then calls
 `slim`, which writes `endpoint_pairs_slim.csv.gz` (the columns step 20 reads; nothing filtered). Both files go to this
 repo's eosvc. Ties are broken by a seeded random order per endpoint (`RANDOM_SEED` and the file name).
+**Local runs (2026-12-08):** a version change makes a model's pairs "new", but its old rows would still be merged, so
+the old rows go first: for ChemFH v2 -> v3, `pairs_existing.csv` was rebuilt from the merged matrix without the 37,859
+`eos7ye0` pairs, `plan` and `run` (4 batches, 32 workers) computed them again, and the merge holds 2,498,730 pairs, none
+twice. The earlier files are in `tmp/19_backup_20261208_chemfh_v2/`.
 
 ## 20_endpoint_atlas_layout.py
 Lays the weighted tiles of the endpoints atlas out on a square grid. Endpoint columns that agree in their
@@ -2819,7 +2821,7 @@ table as `Excluded`): Human targets, ChEMBL targets (`eos1vms`), Antiviral, ToxC
 columns of `eos7dg4` / `eos2egp` with fewer than 10,000 flagged compounds (no usable top tail), and the 7
 projection models, which train the Chemical space SOM instead of making tiles.
 **Three models added (user decision, 2026-12-08):** the matrix now has 2,236 endpoints, and 720 columns are tiered.
-ChemFH (`eos7ye0`, provisionally at v2, see step 18) goes to Drug-likeness and synthesis / Chemotypes and alerts: its 7 learned
+ChemFH (`eos7ye0`, v3) goes to Drug-likeness and synthesis / Chemotypes and alerts: its 7 learned
 frequent-hitter probabilities at tier 2, its alert-rule counts at tier 3 as flags; `gst_fhs_rule` flags only 4,444
 compounds, so it is left out like the other flags below 10,000. BayeshERG (`eos4tcc`) goes to ADMET / Cardiotoxicity:
 `score` at tier 2, its uncertainty columns `alea` and `epis` kept at tier 3 as derived columns. FASTSOLV (`eos8g50`,
