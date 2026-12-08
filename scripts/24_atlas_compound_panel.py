@@ -114,8 +114,12 @@ def main():
             }
         )
     with open(os.path.join(terrain_dir, "22_terrain_params.json")) as f:
-        fit = json.load(f)["stretch"]["percentile"]
-    plot = CompoundPanelPlot(geo, items, (fit["centre"], fit["scale"]))
+        params = json.load(f)
+    # Percentile maps are on the fixed library scale since 2026-12-08 (no stretch); older runs had a fitted one.
+    fit = params["stretch"].get("percentile")
+    plot = CompoundPanelPlot(
+        geo, items, None if fit is None else (fit["centre"], fit["scale"])
+    )
     plot.fig.set_layout_engine("none")
     _save_keeping_layout(plot, output_dir)
     merge_figure_cells(output_dir, {plot.name: list(plot.cells)})

@@ -67,7 +67,7 @@ import requests
 root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
-from airtable_utils import load_airtable_metadata, prediction_version
+from airtable_utils import load_airtable_metadata, reflib_version
 from default import (
     AIRTABLE_BASE_ID,
     AIRTABLE_METADATA_FILE,
@@ -620,7 +620,7 @@ def stage_hub_reports(meta: pd.DataFrame) -> None:
 
 
 def isaura_models(meta: pd.DataFrame) -> list[tuple[str, str | None]]:
-    """Every model to fetch from Isaura, with its major version from the snapshot.
+    """Every model to fetch from Isaura, with its major version from the snapshot (or its override).
 
     Ready Annotation models, plus ``EXTRA_ISAURA_MODELS`` (Representation models the pipeline also
     needs). The version is None when the model has no release in the snapshot.
@@ -631,7 +631,7 @@ def isaura_models(meta: pd.DataFrame) -> list[tuple[str, str | None]]:
     models = []
     for model_id in ready_annotation + list(EXTRA_ISAURA_MODELS):
         try:
-            models.append((model_id, prediction_version(model_id, meta)))
+            models.append((model_id, reflib_version(model_id, meta)))
         except ValueError:
             models.append((model_id, None))
     return models
@@ -778,7 +778,7 @@ def main() -> None:
         models = []
         for model_id in args.only:
             try:
-                models.append((model_id, prediction_version(model_id, meta)))
+                models.append((model_id, reflib_version(model_id, meta)))
             except ValueError:
                 models.append((model_id, None))
         stage_isaura(models)

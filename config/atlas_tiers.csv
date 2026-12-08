@@ -685,3 +685,37 @@ eos7dg4,thiol_b,3,flag,"Substructure flag with at least 10,000 flagged compounds
 eos7dg4,alkyl_halide,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
 eos2egp,n_hits,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
 eos2egp,catechol_ether,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7ye0,colloidal_aggregator,2,individual,Peer-reviewed context model
+eos7ye0,fluc_inhibitor,2,individual,Peer-reviewed context model
+eos7ye0,blue_fluorescence,2,individual,Peer-reviewed context model
+eos7ye0,green_fluorescence,2,individual,Peer-reviewed context model
+eos7ye0,reactive,2,individual,Peer-reviewed context model
+eos7ye0,promiscuous,2,individual,Peer-reviewed context model
+eos7ye0,other_assay_interference,2,individual,Peer-reviewed context model
+eos7ye0,alarm_nmr_rule,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7ye0,bms_rule,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7ye0,chelator_rule,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7ye0,his_fhs_rule,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7ye0,luciferace_inhibitor_rule,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7ye0,ntd_rule,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7ye0,pains_rule,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7ye0,potential_electrophilic_rule,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos7ye0,lilly_medchem_rule,3,flag,"Substructure flag with at least 10,000 flagged compounds (tail defined)"
+eos4tcc,score,2,individual,Peer-reviewed context model
+eos4tcc,alea,3,derived,"Uncertainty of the model's own score (aleatoric or epistemic), kept (user decision 2026-12-08)"
+eos4tcc,epis,3,derived,"Uncertainty of the model's own score (aleatoric or epistemic), kept (user decision 2026-12-08)"
+eos8g50,solubility_methanol,2,individual,Peer-reviewed context model
+eos8g50,solubility_ethanol,2,individual,Peer-reviewed context model
+eos8g50,solubility_isopropanol,2,individual,Peer-reviewed context model
+eos8g50,solubility_acetic_acid,2,individual,Peer-reviewed context model
+eos8g50,solubility_acetonitrile,2,individual,Peer-reviewed context model
+eos8g50,solubility_acetone,2,individual,Peer-reviewed context model
+eos8g50,solubility_isobutyl_methyl_ketone,2,individual,Peer-reviewed context model
+eos8g50,solubility_isopropyl_acetate,2,individual,Peer-reviewed context model
+eos8g50,solubility_tetrahydrofuran,2,individual,Peer-reviewed context model
+eos8g50,solubility_tert_butyl_methyl_ether,2,individual,Peer-reviewed context model
+eos8g50,solubility_n_methylpyrrolidone,2,individual,Peer-reviewed context model
+eos8g50,solubility_dimethyl_sulfoxide,2,individual,Peer-reviewed context model
+eos8g50,solubility_dimethylformamide,2,individual,Peer-reviewed context model
+eos8g50,solubility_toluene,2,individual,Peer-reviewed context model
+eos8g50,solubility_heptane,2,individual,Peer-reviewed context model

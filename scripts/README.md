@@ -2791,6 +2791,14 @@ one as a `.npy` array in reference-library order under `data/processed/isaura_en
 eosvc, it is rebuilt from the Isaura files). `endpoints_all.csv` there records, per endpoint, the model version and why
 an endpoint is not used; it goes to this repo's eosvc. Runs locally. `--models` caches only some models;
 `--spot-check N` re-downloads random compounds from Isaura and compares them with the files on disk.
+**Rebuilt 2026-12-08:** 148 models, 2,236 usable endpoints (77 more than on 2026-12-07). The 2026-12-07 table predated
+the last Isaura downloads, so eos3mk2, eos3xhm, eos48ue, eos4cxk, eos4tcc and eos8g50 were "csv missing" there.
+**ChemFH (`eos7ye0`) at v2 — PROVISIONAL (user decision 2026-12-08):** Isaura has no reference-library predictions for v3, the
+snapshot version (Airtable Precalculations "To do"); v2 has the same 17 columns in the same order and covers the
+whole library. `REFLIB_VERSION_OVERRIDES` (`src/default.py`, read by `airtable_utils.reflib_version`) points step 00's
+Isaura stage and this step to `eos7ye0_v2.csv`; other libraries (MolPort, step 25) keep v3. Remove the override and
+re-run 00, 18 onwards once v3 is precalculated. Still not usable: `eos2srx`, `eos3wzy`, `eos9bll` (not in Isaura) and
+`eos6tpo`, `eos8a5g` (text outputs).
 
 ## 19_endpoint_pairs.py / 19_endpoint_pairs.sh
 Second stage (was `xx_endpoint_pairs.*`): Pearson / Spearman and top- / bottom-k overlap, AUROC, AUPR and enrichment
@@ -2810,6 +2818,15 @@ Model Hub models. On the atlas: the 686 columns of `config/atlas_tiers.csv`. Lef
 table as `Excluded`): Human targets, ChEMBL targets (`eos1vms`), Antiviral, ToxCast (`eos481p`), the 140 flag
 columns of `eos7dg4` / `eos2egp` with fewer than 10,000 flagged compounds (no usable top tail), and the 7
 projection models, which train the Chemical space SOM instead of making tiles.
+**Three models added (user decision, 2026-12-08):** the matrix now has 2,236 endpoints, and 720 columns are tiered.
+ChemFH (`eos7ye0`, provisionally at v2, see step 18) goes to Drug-likeness and synthesis / Chemotypes and alerts: its 7 learned
+frequent-hitter probabilities at tier 2, its alert-rule counts at tier 3 as flags; `gst_fhs_rule` flags only 4,444
+compounds, so it is left out like the other flags below 10,000. BayeshERG (`eos4tcc`) goes to ADMET / Cardiotoxicity:
+`score` at tier 2, its uncertainty columns `alea` and `epis` kept at tier 3 as derived columns. FASTSOLV (`eos8g50`,
+solubility in 15 organic solvents) goes to ADMET / Solubility and lipophilicity at tier 2. Left off: `eos4cxk`
+(SARS-CoV-2, Antiviral) and `eos3mk2`, `eos3xhm`, `eos48ue` (`Excluded` / `Not added`). The three new models have
+no row in `config/atlas_endpoint_factors.csv` (factor 1.0, neutral; the tool that builds it needs the
+`tmp/19_trials` evidence, which is not on this machine), and footprint 0 in `config/atlas_model_footprint.csv`.
 **Affinity:** top-tail agreement (sign-off 2026-11-30): the mean of the two log enrichments of one endpoint's
 top-10,000 compounds inside the other's, over the largest possible log enrichment (0 = chance, 1 = identical top
 sets); chosen over |Spearman|, which barely agrees with it. **Cutoff:** k = 10,000 (0.7% of the 1,355,109 library).
@@ -2860,6 +2877,7 @@ withdrawn-or-black-box and 30 random other approved drugs (seed 42). Built by `t
 Three more were added by hand on 2026-12-07 for step 24's panel: Terfenadine (CHEMBL17157, withdrawn), Fexofenadine
 (CHEMBL914) and Nilotinib (CHEMBL255863, black box). All three are in the library, matched by exact flat SMILES as
 the tool does; no new predictions were needed. Re-running the tool would drop them (they are not random picks).
+**Tile percentile = reference-library percentile (user decision 2026-12-08):** a tile's value is no longer the mean of the molecule's column percentiles (a mean of percentiles is pulled towards 0.5, so it is not a library percentile). Every library compound gets the tile score (mean of its column percentiles, from step 18's cache), and the molecule's tile percentile is the share of the 1,355,109 library compounds scoring below it (ties half). Chemical space cells keep their closeness rank among the province's cells.
 **Percentile:** raw (no direction flip, no threshold). Columns in step 07's matrix are read from it, the others from
 the model's own prediction file; every column read from a file is listed in `21_column_map.csv`. **Versions:** on
 2026-12-07 every input is on the Airtable snapshot 2026-12-06: the 120 prediction files (116 atlas + 4 chemical-space
@@ -2941,7 +2959,8 @@ percentiles, 0 for differences) plus the p-norm (p = 3) of the high hills minus 
 soft maximum of the earlier atlas: a Gaussian average flattened isolated extremes). Hills are precomputed once per
 tile (`src/atlas_terrain.py`), so a map takes a few seconds. Sigma was chosen by eye on 2026-12-01: 0.8, the value for the
 15 x 15 atlas, gave one spot per small tile; 2.0 blurred the detail.
-**Stretch:** one logistic stretch per mode, fitted on the 2nd to 98th percentile of all 214 maps so maps are
+**Colour scale (user decision 2026-12-08):** percentile maps use a fixed scale: the palette runs from the 0th to the 100th percentile of the reference library, so a colour (and a contour) means the same library percentile on every map, and the bold 50% contour is the library median; the key reads 0 to 100. The palette still turns white at 0.975, which now means the top 2.5% of the library: the user kept this cut-off on 2026-12-08, after seeing that panel B shows more white than with the stretch. Only the flat top of a tile reads exactly; between tiles the hills blend. Relative maps keep the stretch below. Until 2026-12-07 percentile maps also used it.
+**Stretch (relative mode):** one logistic stretch per mode, fitted on the 2nd to 98th percentile of all 214 maps so maps are
 comparable. Contours every 2.5%, index lines every 10%, bold at 50%. The palette runs through saturated magenta
 and reaches white at 0.975, where the highest values peak, so only the true summits glow pale while high
 ground stays vivid (user decision, 2026-11-30). The palette has 4096 steps so the short ramp to white shows no banding.
@@ -2994,6 +3013,8 @@ step 21), so no `--molecule-dir` run is needed. Rebuilt 2026-12-07 on the 2026-1
 
 ## Layout compactness and geography (2026-12-05)
 Step 20 adds a capacity-constrained Lloyd iteration to the country and province splits (`ATLAS_COMPACT_PULL = 0.25`, `ATLAS_COMPACT_ITERS = 12`). It removed the Mycobacteria exclave (province contiguity 0.997 to 1.000) and raised neighbour affinity (0.232 to 0.240). Step 22 uses the smooth border style with `ATLAS_GEO_SEED = 1`, chosen by eye (seed 42 folded the Chemical space edge). Country names on the maps and in the legend are bold title case, never all capitals.
+
+**Seed 8 (user decision, 2026-12-08).** On the new layout (ChemFH, BayeshERG and FASTSOLV added, 38 x 38 grid) seeds 1-8 were compared by eye; seed 8 was chosen (seed 2 grew an Antifungal tongue, seed 4 a pinched neck, seeds 3 and 5 crowded the Drug-likeness names). On this layout Helminths is a block of 28 cells with its name inside it.
 
 **Geography spikes (2026-12-05).** Step 22 now uses `ATLAS_GEO_SEED = 6` (compared with seeds 1-6 on the current layout), `ATLAS_GEO_SMOOTH = 0.9` and `ATLAS_GEO_OPEN = 0.7`: after the noise, each territory is morphologically opened (`atlas_geography._open_labels`), which removes slivers and peninsulas narrower than 1.4 cells and rounds wedge tips. All three values were chosen by eye.
 
