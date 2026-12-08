@@ -110,29 +110,83 @@ def library_tile_percentiles(members, cache_dir, cache_table, rows):
     KeyError
         If a member column is not in the cache.
     """
-    used = cache_table[cache_table["file"].notna()]
-    files = dict(zip(used["model_id"] + ":" + used["endpoint"], used["file"]))
     idx = rows.to_numpy()
-    tile_pct, column_pct = {}, {}
-    for tile, eps in members.groupby("tile", sort=False)["endpoint"]:
-        total = count = None
-        for e in eps:
-            p = library_percentiles(
-                np.load(os.path.join(cache_dir, files[e])).astype(np.float64)
-            )
-            column_pct[e] = p[idx]
-            ok = ~np.isnan(p)
-            if total is None:
-                total, count = np.zeros(len(p)), np.zeros(len(p))
-            total[ok] += p[ok]
-            count[ok] += 1
-        with np.errstate(invalid="ignore", divide="ignore"):
-            score = np.where(count > 0, total / count, np.nan)
-        tile_pct[tile] = _column_percentile(score, score[idx])[1]
+    tile_pct, column_pct = _tile_percentiles(
+        members, cache_dir, cache_table, lambda e, x, p: p[idx]
+    )
     return (
         pd.DataFrame(tile_pct, index=rows.index),
         pd.DataFrame(column_pct, index=rows.index),
     )
+
+
+def tile_percentiles_from_values(members, cache_dir, cache_table, values):
+    """Same as :func:`library_tile_percentiles`, for molecules that are not in the library.
+
+    Each molecule's raw value in a column is placed among the library's values of that column (mid-rank
+    percentile), its tile score is the mean of its column percentiles in the tile (columns without a value
+    skipped), and the tile percentile is the position of that score among the library's tile scores.
+
+    Parameters
+    ----------
+    members, cache_dir, cache_table
+        As in :func:`library_tile_percentiles`.
+    values : pandas.DataFrame
+        molecule x endpoint (``model:column``) raw values; a member column absent from it is NaN for every
+        molecule.
+
+    Returns
+    -------
+    tile_pct, column_pct : pandas.DataFrame
+        molecule x tile and molecule x endpoint column, library percentiles in [0, 1].
+    """
+    nan = np.full(len(values), np.nan)
+
+    def molecule_pct(e, x, p):
+        if e not in values.columns:
+            return nan
+        return _column_percentile(x, values[e].to_numpy(dtype=float))[1]
+
+    tile_pct, column_pct = _tile_percentiles(
+        members, cache_dir, cache_table, molecule_pct
+    )
+    return (
+        pd.DataFrame(tile_pct, index=values.index),
+        pd.DataFrame(column_pct, index=values.index),
+    )
+
+
+def _tile_percentiles(members, cache_dir, cache_table, molecule_pct):
+    """Library tile scores, and the molecules' tile percentiles among them.
+
+    ``molecule_pct(endpoint, library values, library percentiles)`` gives the molecules' percentiles in one
+    column. A molecule's tile score is the mean of its non-missing column percentiles, summed in the same
+    order as the library's, so a library molecule gets exactly its library score.
+    """
+    used = cache_table[cache_table["file"].notna()]
+    files = dict(zip(used["model_id"] + ":" + used["endpoint"], used["file"]))
+    tile_pct, column_pct = {}, {}
+    for tile, eps in members.groupby("tile", sort=False)["endpoint"]:
+        total = count = mol_total = mol_count = None
+        for e in eps:
+            x = np.load(os.path.join(cache_dir, files[e])).astype(np.float64)
+            p = library_percentiles(x)
+            mp = molecule_pct(e, x, p)
+            column_pct[e] = mp
+            ok = ~np.isnan(p)
+            if total is None:
+                total, count = np.zeros(len(p)), np.zeros(len(p))
+                mol_total, mol_count = np.zeros(len(mp)), np.zeros(len(mp))
+            total[ok] += p[ok]
+            count[ok] += 1
+            mok = ~np.isnan(mp)
+            mol_total[mok] += mp[mok]
+            mol_count[mok] += 1
+        with np.errstate(invalid="ignore", divide="ignore"):
+            score = np.where(count > 0, total / count, np.nan)
+            mol_score = np.where(mol_count > 0, mol_total / mol_count, np.nan)
+        tile_pct[tile] = _column_percentile(score, mol_score)[1]
+    return tile_pct, column_pct
 
 
 def _normal_name(name):

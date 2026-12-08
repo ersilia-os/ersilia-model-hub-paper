@@ -3737,6 +3737,49 @@ Per-model results go to `output/31_terrain_isaura/_status.tsv`.
 Run per compound set: `python scripts/28_literature_percentiles.py <run>`, writing to
 `output/28_literature_percentiles/<run>/`, with `tier` and `circular` columns.
 
+## 32_terrain_new_compounds.py
+Terrain maps for compounds that are not in the reference library. Runs every model behind the atlas locally with
+the Ersilia CLI, places each output in the library distribution as step 21 does, and draws the maps with step 22
+(percentile mode, fixed library scale). Usage: `python scripts/32_terrain_new_compounds.py --input <csv> --run <name>`,
+where the CSV has `compound_id, name, smiles`; outputs go to `output/32_terrain_new_compounds/<run>/` (maps in `maps/png/`).
+Three stages (`--stage check|run|map`, all by default):
+**check:** required models = the models of the tile columns in step 20's `20_tile_members.csv` plus the four
+Chemical space models (123 on 2026-12-08). Missing models are fetched with step 30. **If any is still missing, the
+step stops (user decision 2026-12-08).** The installed release is read from the image's build date (the DockerHub
+`YYYY-MM-DD` tag that shares a release tag's digest), because the local image has no release record. **A major
+version that differs from step 18's cache is flagged in `_models.tsv` and the model is used (user decision
+2026-12-08);** on 2026-12-08 this is `eos7ye0` (v3 installed, v2 in the cache).
+A local image older than every DockerHub tag (13 models on 2026-12-08: built 2026-11-18, rebuilt and re-pushed
+2026-12-06) gets only its major, and only when all DockerHub releases share it; it is flagged `older_build` (used).
+**run:** each model is served once, runs the compounds it has not scored yet in chunks of `--chunk-size`
+(default 1,000; one `ersilia run` per chunk, all under the one serve), and is closed; models are never deleted.
+Each checked chunk is appended to `preds/<model>.csv` (`compound_id, input, outputs`) at once, so an interruption
+loses at most one chunk and a re-run scores only what is missing. Timed on the full trial (1–3 compounds): serve
+median 4 s, run plus close median 14 s (eos4an7 the slowest, 65 s); with few compounds the run time is mostly a
+fixed cost per call, so each extra chunk adds up to about 14 s. The chunk size is not a data decision: it only sets how much a failed call loses.
+**Parallel workers (2026-12-08):** `--workers N` serves and runs N models at the same time, each worker in its own
+Ersilia session (`ERSILIA_SESSION=step32_w<k>`, released in Ersilia v0.1.63; named sessions are skipped by Ersilia's
+orphan cleanup). Serves are started one at a time under a lock (two serves at the same moment could pick the same free
+port); runs overlap. Each worker writes only its own models' files. Default 1 (the terminal's session, as before).
+**A run grows (2026-12-08):** a later input with the same `--run` adds its new compounds to
+`inputs/compounds.csv`; each model is then served once for just those, and the map stage redraws every compound
+of the run. A compound id or SMILES already in the run must come with the same values, or the step stops.
+**SMILES run as given, with no stereo flattening (user decision 2026-12-08)**, although the library stores flat
+SMILES (step 27 saw scores move by up to 0.11 between the two forms). **No control molecules (user decision 2026-12-08).**
+**map:** column percentile = mid-rank among the library's values (step 18 cache); tile percentile = the
+compound's mean column percentile ranked among the library's tile scores (`tile_percentiles_from_values`,
+same definition as step 21). Chemical space: live projections in the library's frame (`standard_frame_params`),
+ranked against step 21's saved SOM cells. Missing values stay missing; a tile with no value is flat.
+`32_column_check.csv` lists tile columns absent from a live output (flagged, the tile uses its other columns).
+`--models ... --partial` is for trials only.
+**Checked 2026-12-08:** the refactor of `library_tile_percentiles` gives identical step 21 values; for Ciprofloxacin
+(library SMILES) the live values of version-matched models (`eos11sm`, `eos42ez`) equal the cache, and all
+256 Chemical space values equal step 21's.
+**Full trial 2026-12-08** (`trial_cipro_lolamicin`, 3 compounds, all 123 models, 44 min, no failures): all 720 tile
+columns found, no flat tile. Ciprofloxacin (library SMILES) against its library values: 684 of 720 column percentiles
+within 0.01; the other 36 come from 14 models (largest: `eos7m30` 0.20, `eos157v` 0.11; `eos7ye0` is the known v2/v3
+difference). Tile percentiles: median difference 0, 2 of 487 tiles above 0.05, maximum 0.20.
+
 ## 29_literature_novelty_gradient.py
 Compares Hub recognition across the `gradient` tiers. **Primary readout, fixed before the
 gradient results existed:** each compound's percentile on the Ersilia ChEMBL model(s) of its own
