@@ -3900,8 +3900,8 @@ comes from the flagged share instead: 0.5 at MolPort's share, 1 with no flagged 
 on each side). The class dot uses the share where any class fires (the step d rule), not a mean over classes.
 Dots may cross a map's frame. Provinces are filled with four very light greys (stylia silver), neighbours never
 the same. The colour key (80 mm, centred under the pipeline; the main row was raised to 28 mm
-to make room) has a flat bottom and a height at each value equal to the dot diameter, true to scale. Top left: one
-line per step (F1 to F6, text only) and a band-width key (10², 10⁴, 10⁶ compounds). The atlas geometry is cached in `output/34_molport_pipeline/cache/`, keyed on step 20's layout and
+to make room) has a flat bottom and a height at each value equal to the dot diameter, true to scale; ticks labelled every 25 (50 is MolPort) with minor ticks every 10, as on the fifteen-map colour key, and Worse and Better at its ends. Top left: one
+line per step (F1 to F6, text only) and a band-width key under it, left-aligned (stubs for 10², 10⁴, 10⁶, "compounds" beside them at mid-height). Under each band, its first three model IDs, then "+n" for the rest. All text is stylia's `FONTSIZE_SMALL` (5 pt in the print format). The atlas geometry is cached in `output/34_molport_pipeline/cache/`, keyed on step 20's layout and
 tiles files, so a re-render takes seconds instead of a minute.
 
 ## 29_literature_novelty_gradient.py

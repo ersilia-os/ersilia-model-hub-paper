@@ -15,6 +15,7 @@ towards 1 it grows and turns green, towards 0 it grows and turns red.
 import math
 
 import numpy as np
+import stylia
 from matplotlib.collections import LineCollection, PatchCollection
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Circle, PathPatch, Rectangle
@@ -36,7 +37,9 @@ COLS = 5  # map columns
 PITCH = (WIDTH_MM - 2 * EDGE - MAP_MM) / (COLS - 1)
 TOP_Y = 1.2  # mm, top of the branch row (level with the frames of the panels above)
 BOT_Y = 28.0  # mm, top of the main row (raised from 31.4 to free a strip for the colour key)
-FONT = 5.0  # pt, the house annotation size
+FONT = (
+    stylia.FONTSIZE_SMALL
+)  # pt: every text of the panel (5 pt in stylia's print format)
 LINE = 2.15  # mm between text lines
 GAP = 0.9  # mm between a map and its name
 MM_PER_DECADE = 1.3  # band width, mm per log10 of compounds kept
@@ -111,7 +114,9 @@ BANDS = (
 )
 LEGEND_IDS_PER_LINE = 6
 SCALE_W_MM = 80.0  # length of the dot colour key, centred under the pipeline; its height is the dot diameter
-SCALE_BOTTOM = 57.3  # mm, flat bottom of the colour key (labels below it)
+SCALE_TICKS = (0, 25, 50, 75, 100)  # labelled ticks of the colour key
+SCALE_MINOR_TICKS = (10, 20, 30, 40, 60, 70, 80, 90)
+SCALE_BOTTOM = 56.9  # mm, flat bottom of the colour key (labels below it)
 DOT_EXPONENT = 2.0  # dot diameter grows with the distance from 0.5 to this power: concave key (user, 2026-12-08)
 #: Step legend (top-left, text only): what each step keeps.
 STEP_TEXT = {
@@ -122,6 +127,9 @@ STEP_TEXT = {
     "F5": "No Gram-positive activity",
     "F6": "Also Gram-positive activity",
 }
+ID_MM = 8.0  # mm, width of one model id at FONT, with its space
+ID_LINE = LINE  # mm between lines of model ids
+ID_MAX = 3  # model ids shown per band; more become "+n"
 WIDTH_KEY = (100, 10_000, 1_000_000)  # compounds shown in the band-width key
 LEGEND_INDENT = 4.4  # mm, from the step label to the model ids
 
@@ -320,6 +328,25 @@ class MolportPipelinePlot(BasePlot):
     def _colours(step):
         return [hue(COUNTRY_HUES[c]) for c in STEPS[step][1]]
 
+    def _model_ids(self, canvas, x, y_top, room, step):
+        """The step's first ``ID_MAX`` model ids under its band (then "+n"), centred, as many per line as fit in ``room`` mm."""
+        ids = STEPS[step][2].split()
+        if len(ids) > ID_MAX:  # at most ID_MAX ids, then "+n" (user, 2026-12-08)
+            ids = ids[:ID_MAX] + [f"+{len(ids) - ID_MAX}"]
+        per = max(1, int((room - 1.0) // ID_MM))
+        n_lines = -(-len(ids) // per)
+        per = -(-len(ids) // n_lines)  # balance the lines
+        for k, i in enumerate(range(0, len(ids), per)):
+            canvas.text(
+                x,
+                y_top + 0.6 + k * ID_LINE,
+                " ".join(ids[i : i + per]),
+                fontsize=FONT,
+                ha="center",
+                va="top",
+                color=INK,
+            )
+
     def _step_label(self, canvas, x, y_top, step):
         canvas.text(
             x,
@@ -349,6 +376,7 @@ class MolportPipelinePlot(BasePlot):
                 )
             )
         self._step_label(canvas, (x0 + x1) / 2, yc - width / 2, step)
+        self._model_ids(canvas, (x0 + x1) / 2, yc + width / 2, x1 - x0, step)
 
     def _branch(self, canvas, step, src, dst, width):
         """A band rising from the top of the source map, bending right into the target map's left side."""
@@ -381,6 +409,7 @@ class MolportPipelinePlot(BasePlot):
             )
         )
         self._step_label(canvas, (cx + x1) / 2, yc - width / 2, step)
+        self._model_ids(canvas, (cx + x1) / 2, yc + width / 2, x1 - cx, step)
 
     def _map(self, x, y, values):
         """A white map (countries solid, provinces dashed, thin frame) with the pipeline dots."""
@@ -486,13 +515,33 @@ class MolportPipelinePlot(BasePlot):
                 zorder=3,
             )
         )
-        ty = yb + 0.6
-        for x, text, ha in (
-            (x0, "Worse", "left"),
-            ((x0 + x1) / 2, "MolPort", "center"),
-            (x1, "Better", "right"),
-        ):
-            canvas.text(x, ty, text, fontsize=FONT, ha=ha, va="top", color=INK)
+        # Ticks as on the fifteen-map panel's colour key: labelled every 25, minor every 10.
+        for ticks, length in ((SCALE_MINOR_TICKS, 0.45), (SCALE_TICKS, 0.8)):
+            for t in ticks:
+                x = x0 + (x1 - x0) * t / 100
+                canvas.plot(
+                    [x, x],
+                    [yb, yb + length],
+                    color=INK,
+                    linewidth=FRAME_LW,
+                    solid_capstyle="butt",
+                    zorder=3,
+                )
+        for t in SCALE_TICKS:
+            x = x0 + (x1 - x0) * t / 100
+            canvas.text(
+                x, yb + 1.0, str(t), fontsize=FONT, ha="center", va="top", color=INK
+            )
+        for x, text, ha in ((x0 - 1.5, "Worse", "right"), (x1 + 1.5, "Better", "left")):
+            canvas.text(
+                x,
+                yb - DOT_MAX_MM / 2,
+                text,
+                fontsize=FONT,
+                ha=ha,
+                va="center",
+                color=INK,
+            )
 
     def _step_text(self, canvas):
         """Top-left: one line per step, the step in bold and what it keeps."""
@@ -514,13 +563,12 @@ class MolportPipelinePlot(BasePlot):
             y += LINE
 
     def _width_key(self, canvas):
-        """Under the step legend: band stubs at the widths of 10^2, 10^4 and 10^6 compounds."""
+        """Under the step legend, left-aligned: band stubs at 10^2, 10^4 and 10^6, with "compounds" beside them."""
         stub, gap = 5.0, 3.0  # mm
-        yc = TOP_Y + 6 * LINE + 1.2 + band_width(max(WIDTH_KEY)) / 2
-        canvas.text(
-            EDGE, yc, "Compounds", fontsize=FONT, ha="left", va="center", color=INK
-        )
-        x = EDGE + 12.0
+        wmax = band_width(max(WIDTH_KEY))
+        yc = TOP_Y + 6 * LINE + 2.2 + wmax / 2  # a clear gap under the step legend
+        ty = yc + wmax / 2 + 0.5
+        x = EDGE
         for n in WIDTH_KEY:
             w = band_width(n)
             canvas.add_patch(
@@ -534,7 +582,7 @@ class MolportPipelinePlot(BasePlot):
             )
             canvas.text(
                 x + stub / 2,
-                yc + band_width(max(WIDTH_KEY)) / 2 + 0.5,
+                ty,
                 f"10$^{{{int(np.log10(n))}}}$",
                 fontsize=FONT,
                 ha="center",
@@ -542,6 +590,15 @@ class MolportPipelinePlot(BasePlot):
                 color=INK,
             )
             x += stub + gap
+        canvas.text(
+            x - gap + 1.0,
+            yc,
+            "compounds",
+            fontsize=FONT,
+            ha="left",
+            va="center",
+            color=INK,
+        )
 
     def _legend(self, canvas):
         """Top-left: per step, its label, a colour chip and its model ids."""
