@@ -1,13 +1,14 @@
-"""Step 21 - panel B of the atlas figure: fifteen compounds on the atlas.
+"""Step 24 - panel B of the atlas figure: fifteen compounds on the atlas.
 
 A 4 x 3 cell panel (120 x 90 mm, two thirds of the page width, the height of the step 23 legend): a 5 x 3 grid of
 square terrain maps (percentile mode), each captioned with the compound name and its class.
 
-The fifteen compounds are listed in ``COMPOUNDS`` below: the "grid of fifteen" of the parallel selection of molecules with a story
-(user, 2026-12-05). Terfenadine, fexofenadine and nilotinib were added to ``config/atlas_molecules.csv`` by hand on 2026-12-07 (all
-three are in the reference library, matched by exact flat SMILES as in tools/select_atlas_molecules.py), so the default step 21
-run covers all fifteen; ``--molecule-dir`` is no longer needed. The maps themselves are exported by
-``22_atlas_terrain_maps.py --names ... --mode percentile --export-arrays``.
+Anti-infectives only (user decision 2026-12-08): eleven approved drugs from the reference library (``COMPOUNDS``) and four
+new-class compounds from the 2024-2026 literature (``NEW_COMPOUNDS``), chosen by the user on 2026-12-08 for the most structured
+maps among eight candidates. The approved drugs' maps come from step 22 (``--export-arrays``); the new compounds are not in the
+reference library, so their maps come from a step 32 run (``literature_panel``), which runs the atlas models live and places each
+value in the reference-library distribution. Both use the same step 20 geography and the fixed 0-100 library scale.
+Terfenadine, fexofenadine, nilotinib and zafirlukast were dropped from the panel on 2026-12-08 (not anti-infectives).
 
 Outputs
 -------
@@ -38,22 +39,21 @@ COMPOUNDS = (
     "Chloroquine",
     "Cloxacillin",
     "Piperacillin",
-    "Terfenadine",
-    "Fexofenadine",
     "Ciprofloxacin",
     "Miltefosine",
-    "Nilotinib",
     "Artesunate",
-    "Zafirlukast",
     "Emetine",
 )
-# Caption class where the atlas table has none (non-anti-infectives): labels follow the drugs' usual class.
-CLASS_LABEL = {
-    "Terfenadine": "Antihistamine",
-    "Fexofenadine": "Antihistamine",
-    "Nilotinib": "Kinase inhibitor",
-    "Zafirlukast": "Leukotriene antagonist",
-}
+# New-class compounds from config/literature_compounds.csv, drawn by step 32 (run, compound_id, caption).
+# They fill the last four positions of the grid. DN1 and NG1 were designed with models trained on the
+# screens behind eos18ie and eos69jj, which feed the antibacterial tiles (see config/literature_compounds.csv).
+NEW_COMPOUNDS_RUN = "literature_panel"
+NEW_COMPOUNDS = (
+    ("Butyrolactol A", "LIT023", "New antifungal"),
+    ("DN1", "LIT036", "New antibacterial"),
+    ("NG1", "LIT014", "New antibacterial"),
+    ("LEI-800", "LIT017", "New antibacterial"),
+)
 
 parser = argparse.ArgumentParser()
 parser.add_argument(
@@ -75,6 +75,9 @@ terrain_dir = args.terrain_dir or os.path.join(
     root, "..", "output", "22_atlas_terrain_maps"
 )
 config_dir = os.path.join(root, "..", "config")
+new_terrain_dir = os.path.join(
+    root, "..", "output", "32_terrain_new_compounds", NEW_COMPOUNDS_RUN, "maps"
+)
 output_dir = args.out or os.path.join(root, "..", "output", "24_atlas_compound_panel")
 os.makedirs(output_dir, exist_ok=True)
 
@@ -108,9 +111,22 @@ def main():
         items.append(
             {
                 "name": name,
-                "line1": CLASS_LABEL.get(name) or str(row["group"]).capitalize(),
+                "line1": str(row["group"]).capitalize(),
                 "t": arrays[f"{cid}_t"],
                 "rgb": arrays[f"{cid}_rgb"].astype(float) / 255.0,
+            }
+        )
+    with open(os.path.join(new_terrain_dir, "22_geography.json")) as f:
+        if json.load(f) != json.load(open(os.path.join(terrain_dir, "22_geography.json"))):
+            sys.exit(f"{new_terrain_dir} was drawn on another geography: rerun step 32 --stage map")
+    new_arrays = np.load(os.path.join(new_terrain_dir, "22_terrain_arrays_percentile.npz"))
+    for name, cid, caption in NEW_COMPOUNDS:
+        items.append(
+            {
+                "name": name,
+                "line1": caption,
+                "t": new_arrays[f"{cid}_t"],
+                "rgb": new_arrays[f"{cid}_rgb"].astype(float) / 255.0,
             }
         )
     with open(os.path.join(terrain_dir, "22_terrain_params.json")) as f:

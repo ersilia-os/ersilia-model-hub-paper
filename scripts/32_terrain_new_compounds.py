@@ -43,7 +43,8 @@ Outputs (output/32_terrain_new_compounds/<run>/)
     _failures.log                             append-only
     32_column_check.csv                       per tile column: found in the live output or not
     21_molecules.csv, 21_percentiles.csv, 21_column_values.csv, 21_column_percentiles.csv   (step 21 format)
-    maps/                                     step 22 output: 22_terrain_percentile_<compound_id>.png
+    maps/                                     step 22 output: 22_terrain_percentile_<compound_id>.png, and
+                                              22_terrain_arrays_percentile.npz (read by step 24)
 
 Usage
 -----
@@ -459,6 +460,7 @@ def stage_map(
             "--all",
             "--mode",
             "percentile",
+            "--export-arrays",  # 22_terrain_arrays_percentile.npz: step 24 reads a run's maps from it
         ],
         check=False,
     )
