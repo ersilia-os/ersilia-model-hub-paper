@@ -3106,9 +3106,11 @@ kept and flagged, never removed.
 are precalculated on all 5.3M compounds (`role = external` in `config/molport_endpoints.csv`). On
 the 24,567 compounds of the earlier local run they agree at Spearman 1.0 on all 29 columns.
 
-**Open, not changed:** c's chembl door and its 0.65 confirmation are LazyQSAR ranks (0.5 = drug-like
-p90, 0.65 = p99, the documented decision boundary), not "each classifier's own decision boundary"
-as the Track 2.1 note below says.
+**What 0.5 and 0.65 mean (wording corrected 2026-12-08, rules unchanged).** The ChEMBL consensus
+scores (c's chembl door, f's chembl door, b's eos4an7) and the CO-ADD / EU-OS scores are LazyQSAR
+ranks against a fixed reference of drug-like molecules, not probabilities: 0.5 = beats 90% of that
+reference (p90), 0.65 = beats 99% (p99, the models' documented decision boundary for a hit). So the
+chembl doors admit at the p90 and the CO-ADD / EU-OS confirmation in c is at the hit boundary.
 
 ```bash
 python scripts/26_molport_recipes.py                  # the tree
@@ -3262,8 +3264,11 @@ gate is `track21_entry()` in the script.
 Before the `chembl` door was added (earlier the same day) the pool was 880: 318 `gneprop`,
 562 `collins`, 534 scaffolds.
 
-**The `chembl` door, and its two caveats.** 0.5 is each classifier's own decision boundary.
-But it is not equally strict per organism — share of the STEP 1 pool at ≥ 0.5: *E. coli*
+**The `chembl` door, and its two caveats.** 0.5 is a LazyQSAR rank, not a probability: the
+compound beats 90% of a fixed reference of drug-like molecules. It is looser than the models'
+documented decision boundary for a hit, 0.65 (p99), which is applied instead in the CO-ADD /
+EU-OS confirmation. (Corrected 2026-12-08: earlier text called 0.5 each classifier's own
+decision boundary.) And it is not equally strict per organism — share of the STEP 1 pool at ≥ 0.5: *E. coli*
 1.0%, *A. baumannii* 2.6%, *K. pneumoniae* 5.4%, *Enterobacter* 6.2%, *P. aeruginosa* 7.3% —
 so a 3-of-5 vote can be met by the three most permissive models alone. And these scores are
 not calibrated like GNEProp (library means 0.17–0.22), so 0.5 is only ~2.5× the mean: much

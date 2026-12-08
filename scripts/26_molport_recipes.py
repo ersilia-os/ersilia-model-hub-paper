@@ -239,7 +239,8 @@ TRACK21_COLLINS = {
     "eos3804_v1__abaumannii_inhibition_probability": 0.5,
 }
 # Door 3, "chembl": Ersilia's curated ChEMBL consensus models for five Gram-negatives, at
-# >= 0.5 (each classifier's own decision boundary) in AT LEAST 3 of the 5. Signed off
+# >= 0.5 (a LazyQSAR rank: beats 90% of drug-like space; the hit boundary is 0.65) in AT
+# LEAST 3 of the 5. Signed off
 # 2026-12-07. Measured that day: 19,601 compounds in the STEP 1 pool, 19,471 of them new to
 # the other two doors, taking Track 2.1 from 880 to 20,351.
 #
@@ -340,7 +341,7 @@ TRACK22_COLLINS = {
 }
 # Door 2, "chembl": Ersilia's curated ChEMBL consensus models. S. aureus (eos8lcw) >= 0.5 is
 # REQUIRED, plus at least one of E. faecium (eos81zy) / S. pneumoniae (eos5q52) >= 0.5.
-# Signed off 2026-12-07. 0.5 is each classifier's own decision boundary.
+# Signed off 2026-12-07. 0.5 is a LazyQSAR rank (drug-like p90), not the 0.65 hit boundary.
 #   Anchored on S. aureus because it is the priority pathogen and the strictest,
 #   best-supported of the three models (19 sub-models vs 9; 0.96% of the STEP 1 pool at
 #   >= 0.5, vs E. faecium 1.74% and S. pneumoniae 6.74%). A plain "2 of 3" rule, the direct
@@ -445,8 +446,8 @@ TRACK22B_RECIPES = {"track22b_broad"}
 #
 # c  Gram-negative — Track 2.1's three doors and chembl confirmation, unchanged (track21_entry);
 #    its toxicity narrowing now lives in step a. -> 3,805.
-#    Note, not changed: the 0.65 confirmation and the chembl door's 0.5 are LazyQSAR ranks
-#    (0.5 = drug-like p90), not "each classifier's own decision boundary" as written above.
+#    The chembl door's 0.5 is a LazyQSAR rank (drug-like p90); the confirmation's 0.65 is
+#    the p99, the documented hit boundary.
 #
 # d  novel — the four antibiotic rows of STEP 1 (signed off 2026-12-07) plus no beta-lactam motif
 #    (eos2xeq betalactam_motif < 0.5, added 2026-12-08 to close the 1,318-compound gap the
