@@ -1222,3 +1222,53 @@ def _build_segment_geography(
         "label_tile": label_tile,
         "tile_names": names,
     }
+
+
+def atlas_geography(layout, tiles):
+    """The atlas geography of steps 22 and 33: :func:`build_geography` with the settings of ``src/default.py``.
+
+    One place for the call, so the terrain maps (step 22) and the circle maps (step 33) always draw the same
+    territories.
+
+    Parameters
+    ----------
+    layout : pandas.DataFrame
+        Step 20's ``20_atlas_layout.csv``.
+    tiles : pandas.DataFrame
+        Step 20's ``20_tiles.csv`` (``tile``, ``weight``).
+
+    Returns
+    -------
+    dict
+        As :func:`build_geography`.
+    """
+    from default import (
+        ATLAS_CHEM_COUNTRY,
+        ATLAS_CHEM_LATTICE,
+        ATLAS_CHEM_PROVINCES,
+        ATLAS_GEO_OPEN,
+        ATLAS_GEO_RES,
+        ATLAS_GEO_SEED,
+        ATLAS_GEO_SMOOTH,
+    )
+
+    weights = dict(zip(tiles["tile"], tiles["weight"]))
+    weights.update({t: 1.0 for t in layout["tile"] if t.startswith("chem:")})
+    lattices = {
+        (ATLAS_CHEM_COUNTRY, province): [
+            f"chem:{model}:{i}" for i in range(ATLAS_CHEM_LATTICE**2)
+        ]
+        for province, model in ATLAS_CHEM_PROVINCES
+    }
+    grid = int(layout[["row", "col"]].to_numpy().max()) + 1
+    return build_geography(
+        layout,
+        (grid, grid),
+        weights=weights,
+        lattices=lattices,
+        res=ATLAS_GEO_RES,
+        seed=ATLAS_GEO_SEED,
+        smooth=ATLAS_GEO_SMOOTH,
+        open_radius=ATLAS_GEO_OPEN,
+        style="smooth",
+    )

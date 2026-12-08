@@ -39,7 +39,7 @@ import pandas as pd
 root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
-from atlas_geography import build_geography  # noqa: E402
+from atlas_geography import atlas_geography  # noqa: E402
 from atlas_terrain import (  # noqa: E402
     TERRAIN_CMAP,
     fit_stretch,
@@ -49,14 +49,7 @@ from atlas_terrain import (  # noqa: E402
     tile_kernels,
 )
 from default import (  # noqa: E402
-    ATLAS_CHEM_COUNTRY,
-    ATLAS_CHEM_LATTICE,
-    ATLAS_CHEM_PROVINCES,
     ATLAS_CHEM_SIGMA,
-    ATLAS_GEO_OPEN,
-    ATLAS_GEO_RES,
-    ATLAS_GEO_SEED,
-    ATLAS_GEO_SMOOTH,
     ATLAS_TERRAIN_ADAPT,
     ATLAS_TERRAIN_CAP,
     ATLAS_TERRAIN_SMOOTH,
@@ -323,28 +316,9 @@ def terrain_maps(geo, colors):
 def main():
     layout = pd.read_csv(os.path.join(atlas_dir, "20_atlas_layout.csv"))
     tiles = pd.read_csv(os.path.join(atlas_dir, "20_tiles.csv"))
-    weights = dict(zip(tiles["tile"], tiles["weight"]))
-    weights.update({t: 1.0 for t in layout["tile"] if t.startswith("chem:")})
-    lattices = {
-        (ATLAS_CHEM_COUNTRY, province): [
-            f"chem:{model}:{i}" for i in range(ATLAS_CHEM_LATTICE**2)
-        ]
-        for province, model in ATLAS_CHEM_PROVINCES
-    }
-    grid = int(layout[["row", "col"]].to_numpy().max()) + 1
-    shape = (grid, grid)
+    shape = (int(layout[["row", "col"]].to_numpy().max()) + 1,) * 2
     colors = category_colors(layout)
-    geo = build_geography(
-        layout,
-        shape,
-        weights=weights,
-        lattices=lattices,
-        res=ATLAS_GEO_RES,
-        seed=ATLAS_GEO_SEED,
-        smooth=ATLAS_GEO_SMOOTH,
-        open_radius=ATLAS_GEO_OPEN,
-        style="smooth",
-    )
+    geo = atlas_geography(layout, tiles)
     n_paths = sum(len(b["paths"]) for b in geo["borders"])
     print(
         f"{len(geo['countries'])} countries, {len(geo['provinces'])} provinces, "

@@ -3847,6 +3847,22 @@ columns found, no flat tile. Ciprofloxacin (library SMILES) against its library 
 within 0.01; the other 36 come from 14 models (largest: `eos7m30` 0.20, `eos157v` 0.11; `eos7ye0` is the known v2/v3
 difference). Tile percentiles: median difference 0, 2 of 487 tiles above 0.05, maximum 0.20.
 
+## 33_atlas_circle_maps.py
+Circle maps: a compound set on the atlas as one circle per tile on the white step 22 geography, coloured by the
+set's mean value. Nothing is predicted or ranked: the input (`--input`, CSV or parquet, columns
+`{model}_{vN}__{column}`) is already scaled over a larger library (user decision 2026-12-08). A circle's value is
+the mean over compounds per column (missing skipped), then over the tile's columns in the table (one circle per
+tile, user decision 2026-12-08). **Colour:** cool-warm (cobalt, white at 0.5, crimson) on a fixed 0–1 scale.
+**Size (user decision 2026-12-08):** circle area proportional to the distance from 0.5, on a fixed scale (diameter
+1.6 atlas cells at 0 or 1), so maps compare directly and typical tiles shrink to dots. **Columns are used only at the atlas version
+of step 18's cache (user decision 2026-12-08);** `33_columns.csv` lists the rest. The geography call is shared with
+step 22 (`atlas_geography.atlas_geography`; step 22's `22_geography.json` checked byte-identical after the move).
+**Demo (2026-12-08):** `tools/molport_scaled_sample.py` scales every column of the condensed MolPort table
+(`tmp/molport_condensed/`, 2026-12-07) to a mid-rank percentile over all 5,322,799 compounds and writes a random
+10,000 (`RANDOM_SEED`) and the 4,821 step 26 recipe picks (19 recipes) to `tmp/33_demo/`. Only 74 of 579 columns
+(60 tiles) are at the atlas version: the 15 ChEMBL models are v5/v6 there against v1 on the atlas. Random sample
+tile means 0.494–0.508 (expected, MolPort over MolPort); recipe picks 0.28–0.79.
+
 ## 29_literature_novelty_gradient.py
 Compares Hub recognition across the `gradient` tiers. **Primary readout, fixed before the
 gradient results existed:** each compound's percentile on the Ersilia ChEMBL model(s) of its own
