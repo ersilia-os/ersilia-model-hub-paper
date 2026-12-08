@@ -406,6 +406,12 @@ EXTRA_ISAURA_MODELS = [
     *OTHER_PROJECTION_MODEL_IDS,
 ]
 
+# Reference-library predictions taken at another major version than the snapshot's, because Isaura has
+# none at the snapshot version yet: model id -> major version. Used only for the reference library
+# (00_download_data.py stage 5, 18_endpoint_cache.py); other libraries keep the snapshot version.
+# Empty since 2026-12-08: eos7ye0 (ChemFH) was read at v2 until its v3 reached Isaura that day.
+REFLIB_VERSION_OVERRIDES: dict[str, str] = {}
+
 # Grid resolution (bins x bins) each projection is reduced to before plotting — a display
 # resolution, not a data filter. 60 keeps a 15-pathogen small-multiples panel (~30x30 mm each)
 # legible without over-resolving past what that panel size can show. Revisable.
@@ -938,7 +944,10 @@ ATLAS_COMPACT_ITERS = 12
 
 #: Noise seed of the atlas geography (step 22). Chosen by eye among seeds 1-6: it gives smooth borders
 #: with no self-crossing loops or hooks at thin necks (seed 42 folds Chemical space's edge on itself).
-ATLAS_GEO_SEED = 6
+#: 2026-12-08, new layout (ChemFH, BayeshERG, FASTSOLV added; 38 x 38 grid): seeds 1-8 compared by eye
+#: (tmp/22_trials); seed 8 chosen by the user (seed 2 grows an Antifungal tongue, 4 a pinched neck, 3 and 5
+#: crowd the Drug-likeness names). Was 6.
+ATLAS_GEO_SEED = 8
 
 #: Gaussian smoothing (cells) of every territory's cell mask in the atlas geography (step 22): rounds acute tips
 #: and thin slivers of the grid layout (0.55 left a two-cell tip on Helminths and a sliver of Toxicity).

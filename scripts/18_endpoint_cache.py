@@ -59,7 +59,7 @@ from isaura.manage import IsauraInspect
 root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
-from airtable_utils import load_airtable_metadata, prediction_version
+from airtable_utils import load_airtable_metadata, reflib_version
 from default import (
     ENDPOINT_NUMERIC_TYPES,
     ISAURA_ENDPOINT_CACHE_SUBDIR,
@@ -126,7 +126,7 @@ def list_endpoints(meta: pd.DataFrame) -> pd.DataFrame:
         if list(df.columns) != RUN_COLUMNS_HEADER:
             problems.append(f"{row.Identifier}: columns {list(df.columns)}")
             continue
-        df.insert(0, "version", prediction_version(row.Identifier, meta))
+        df.insert(0, "version", reflib_version(row.Identifier, meta))
         df.insert(0, "release", row.Release)
         df.insert(0, "subtask", row.Subtask)
         df.insert(0, "task", row.Task)

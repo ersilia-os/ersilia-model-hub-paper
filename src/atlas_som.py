@@ -38,8 +38,21 @@ def standard_frame(xy):
     numpy.ndarray
         ``(n, 2)`` scaled coordinates.
     """
-    centred = xy - xy.mean(axis=0)
-    return centred / np.sqrt((centred**2).mean())
+    mean, scale = standard_frame_params(xy)
+    return (xy - mean) / scale
+
+
+def standard_frame_params(xy):
+    """Centre and common scale of :func:`standard_frame`, to put other points (new compounds) in the same frame.
+
+    Returns
+    -------
+    tuple
+        ``(mean, scale)``: the ``(2,)`` column means and the pooled standard deviation (a float).
+    """
+    mean = xy.mean(axis=0)
+    centred = xy - mean
+    return mean, np.sqrt((centred**2).mean())
 
 
 def joint_frame(columns):

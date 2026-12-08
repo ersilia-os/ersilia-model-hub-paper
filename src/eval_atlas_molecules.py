@@ -5,14 +5,21 @@ compounds for that column (the 'background'): the share of the background scorin
 ties counted half. Raw percentile only: no direction flip (higher is not 'better' for every
 endpoint) and no threshold.
 
-Depends only on numpy / pandas / pyarrow.
+A tile's percentile is also a percentile of the library (``library_tile_percentiles``): every library
+compound gets the tile score (the mean of its percentiles in the tile's columns), and a molecule's
+tile percentile is the position of its own score among those of the whole library.
+
+Depends only on numpy / pandas / pyarrow / scipy.
 """
 
+
+import os
 
 import numpy as np
 import pandas as pd
 import pyarrow.csv as pacsv
 import pyarrow.parquet as pq
+from scipy.stats import rankdata
 
 
 def background_percentiles(parquet_path, keys, endpoints):
@@ -58,6 +65,128 @@ def _column_percentile(background, v):
     p = np.full(len(v), np.nan)
     p[ok] = (lo + hi) / 2.0 / len(ref)
     return v, p
+
+
+def library_percentiles(x):
+    """Mid-rank percentile of every library compound in one column (NaN stays NaN).
+
+    Same convention as :func:`_column_percentile`: the share of the library below, ties counted half.
+    """
+    p = np.full(len(x), np.nan)
+    ok = ~np.isnan(x)
+    p[ok] = (rankdata(x[ok], method="average") - 0.5) / ok.sum()
+    return p
+
+
+def library_tile_percentiles(members, cache_dir, cache_table, rows):
+    """Percentile of each molecule's tile score among the tile scores of the whole library.
+
+    For every tile, each library compound's score is the mean of its percentiles in the tile's member
+    columns (columns without a value are skipped); a molecule's tile percentile is the mid-rank
+    percentile of its own score among all library scores. So 0.9 means that 90% of the reference
+    library scores lower on that tile, as for a single column.
+
+    Parameters
+    ----------
+    members : pandas.DataFrame
+        Step 20's ``20_tile_members.csv`` (``endpoint`` as ``model:column``, ``tile``).
+    cache_dir : str
+        The endpoint cache of step 18 (``.npy`` per endpoint, in reference-library order).
+    cache_table : pandas.DataFrame
+        ``endpoints_all.csv`` of the cache (``model_id``, ``endpoint``, ``file``).
+    rows : pandas.Series
+        Library row of each molecule, indexed by molecule key.
+
+    Returns
+    -------
+    tile_pct : pandas.DataFrame
+        molecule key x tile, library percentile of the tile score in [0, 1].
+    column_pct : pandas.DataFrame
+        molecule key x endpoint column, library percentile read from the cache (a check on step 21's
+        per-column percentiles).
+
+    Raises
+    ------
+    KeyError
+        If a member column is not in the cache.
+    """
+    idx = rows.to_numpy()
+    tile_pct, column_pct = _tile_percentiles(
+        members, cache_dir, cache_table, lambda e, x, p: p[idx]
+    )
+    return (
+        pd.DataFrame(tile_pct, index=rows.index),
+        pd.DataFrame(column_pct, index=rows.index),
+    )
+
+
+def tile_percentiles_from_values(members, cache_dir, cache_table, values):
+    """Same as :func:`library_tile_percentiles`, for molecules that are not in the library.
+
+    Each molecule's raw value in a column is placed among the library's values of that column (mid-rank
+    percentile), its tile score is the mean of its column percentiles in the tile (columns without a value
+    skipped), and the tile percentile is the position of that score among the library's tile scores.
+
+    Parameters
+    ----------
+    members, cache_dir, cache_table
+        As in :func:`library_tile_percentiles`.
+    values : pandas.DataFrame
+        molecule x endpoint (``model:column``) raw values; a member column absent from it is NaN for every
+        molecule.
+
+    Returns
+    -------
+    tile_pct, column_pct : pandas.DataFrame
+        molecule x tile and molecule x endpoint column, library percentiles in [0, 1].
+    """
+    nan = np.full(len(values), np.nan)
+
+    def molecule_pct(e, x, p):
+        if e not in values.columns:
+            return nan
+        return _column_percentile(x, values[e].to_numpy(dtype=float))[1]
+
+    tile_pct, column_pct = _tile_percentiles(
+        members, cache_dir, cache_table, molecule_pct
+    )
+    return (
+        pd.DataFrame(tile_pct, index=values.index),
+        pd.DataFrame(column_pct, index=values.index),
+    )
+
+
+def _tile_percentiles(members, cache_dir, cache_table, molecule_pct):
+    """Library tile scores, and the molecules' tile percentiles among them.
+
+    ``molecule_pct(endpoint, library values, library percentiles)`` gives the molecules' percentiles in one
+    column. A molecule's tile score is the mean of its non-missing column percentiles, summed in the same
+    order as the library's, so a library molecule gets exactly its library score.
+    """
+    used = cache_table[cache_table["file"].notna()]
+    files = dict(zip(used["model_id"] + ":" + used["endpoint"], used["file"]))
+    tile_pct, column_pct = {}, {}
+    for tile, eps in members.groupby("tile", sort=False)["endpoint"]:
+        total = count = mol_total = mol_count = None
+        for e in eps:
+            x = np.load(os.path.join(cache_dir, files[e])).astype(np.float64)
+            p = library_percentiles(x)
+            mp = molecule_pct(e, x, p)
+            column_pct[e] = mp
+            ok = ~np.isnan(p)
+            if total is None:
+                total, count = np.zeros(len(p)), np.zeros(len(p))
+                mol_total, mol_count = np.zeros(len(mp)), np.zeros(len(mp))
+            total[ok] += p[ok]
+            count[ok] += 1
+            mok = ~np.isnan(mp)
+            mol_total[mok] += mp[mok]
+            mol_count[mok] += 1
+        with np.errstate(invalid="ignore", divide="ignore"):
+            score = np.where(count > 0, total / count, np.nan)
+            mol_score = np.where(mol_count > 0, mol_total / mol_count, np.nan)
+        tile_pct[tile] = _column_percentile(score, mol_score)[1]
+    return tile_pct, column_pct
 
 
 def _normal_name(name):
