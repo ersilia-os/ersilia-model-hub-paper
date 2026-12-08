@@ -3868,6 +3868,15 @@ step 22 (`atlas_geography.atlas_geography`; step 22's `22_geography.json` checke
 (60 tiles) are at the atlas version: the 15 ChEMBL models are v5/v6 there against v1 on the atlas. Random sample
 tile means 0.494–0.508 (expected, MolPort over MolPort); recipe picks 0.28–0.79.
 
+## 34_molport_pipeline.py
+The step 26 selection tree drawn for the second half of the atlas figure (180 × 60 mm): seven blank 21.6 mm atlas maps
+(countries solid, provinces dashed) joined by bands F1 to F6, and the model IDs of each step in the top-left corner. Steps
+are labelled F1–F6, not a–f, so they are not confused with panel letters; dataset names keep their letters.
+**Band width:** 1.3 mm per log10 of the compounds the step keeps (8.0 mm for F1 down to 2.6 mm for F6). A linear scale
+cannot span 1.56 M to 109. No counts are printed. **Colour:** the atlas country of the step's models (F1 amber then
+cobalt, drug-likeness and alerts then toxicity; F2 antiparasitic; F3, F5, F6 antibacterial; F4 antibiotic classes). The
+model lists are a constant in `src/plots_molport_pipeline.py` that mirrors step 26.
+
 ## 29_literature_novelty_gradient.py
 Compares Hub recognition across the `gradient` tiers. **Primary readout, fixed before the
 gradient results existed:** each compound's percentile on the Ersilia ChEMBL model(s) of its own
