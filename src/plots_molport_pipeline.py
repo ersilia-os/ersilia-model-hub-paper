@@ -35,7 +35,7 @@ EDGE = 1.75  # mm, side margin: as in the fifteen-map panel
 COLS = 5  # map columns
 PITCH = (WIDTH_MM - 2 * EDGE - MAP_MM) / (COLS - 1)
 TOP_Y = 1.2  # mm, top of the branch row (level with the frames of the panels above)
-BOT_Y = 31.4  # mm, top of the main row
+BOT_Y = 28.0  # mm, top of the main row (raised from 31.4 to free a strip for the colour key)
 FONT = 5.0  # pt, the house annotation size
 LINE = 2.15  # mm between text lines
 GAP = 0.9  # mm between a map and its name
@@ -110,9 +110,19 @@ BANDS = (
     ("F6", 3, 4, True),
 )
 LEGEND_IDS_PER_LINE = 6
-SCALE_W_MM = (
-    30.0  # length of the dot-scale key; its height is the dot diameter, true to scale
-)
+SCALE_W_MM = 80.0  # length of the dot colour key, centred under the pipeline; its height is the dot diameter
+SCALE_BOTTOM = 57.3  # mm, flat bottom of the colour key (labels below it)
+DOT_EXPONENT = 2.0  # dot diameter grows with the distance from 0.5 to this power: concave key (user, 2026-12-08)
+#: Step legend (top-left, text only): what each step keeps.
+STEP_TEXT = {
+    "F1": "Drug-like, no structural alerts, non-toxic",
+    "F2": "Antiplasmodial (2 of 3 models)",
+    "F3": "Gram-negative activity (any of 3 routes)",
+    "F4": "Unlike known antibiotics",
+    "F5": "No Gram-positive activity",
+    "F6": "Also Gram-positive activity",
+}
+WIDTH_KEY = (100, 10_000, 1_000_000)  # compounds shown in the band-width key
 LEGEND_INDENT = 4.4  # mm, from the step label to the model ids
 
 
@@ -250,9 +260,9 @@ def province_fills(label):
 
 
 def dot_diameter(value):
-    """Dot diameter in mm: area grows with the distance from 0.5."""
+    """Dot diameter in mm: grows with the distance from 0.5 to the power ``DOT_EXPONENT``."""
     d = np.clip(np.abs(np.asarray(value, dtype=float) - 0.5), 0.0, 0.5) / 0.5
-    return DOT_MIN_MM + (DOT_MAX_MM - DOT_MIN_MM) * np.sqrt(d)
+    return DOT_MIN_MM + (DOT_MAX_MM - DOT_MIN_MM) * d**DOT_EXPONENT
 
 
 def _x(col):
@@ -303,6 +313,8 @@ class MolportPipelinePlot(BasePlot):
             )
         # The step legend (_legend) is off for now (user, 2026-12-08); the dot scale takes the corner.
         self._scale(canvas)
+        self._step_text(canvas)
+        self._width_key(canvas)
 
     @staticmethod
     def _colours(step):
@@ -444,9 +456,10 @@ class MolportPipelinePlot(BasePlot):
         )
 
     def _scale(self, canvas):
-        """Top-left key: flat at the bottom, its height at each value the dot diameter, coloured as the dots."""
-        x0, x1 = EDGE, EDGE + SCALE_W_MM
-        yb = TOP_Y + DOT_MAX_MM  # flat bottom; the top rises to the dot diameter
+        """Colour key under the pipeline: flat bottom, height at each value the dot diameter, coloured as the dots."""
+        mid = (_x(0) + _x(COLS - 1) + MAP_MM) / 2
+        x0, x1 = mid - SCALE_W_MM / 2, mid + SCALE_W_MM / 2
+        yb = SCALE_BOTTOM  # flat bottom; the top rises to the dot diameter
         v = np.linspace(0, 1, 201)
         top = yb - dot_diameter(v)
         xs = x0 + v * (x1 - x0)
@@ -480,6 +493,55 @@ class MolportPipelinePlot(BasePlot):
             (x1, "Better", "right"),
         ):
             canvas.text(x, ty, text, fontsize=FONT, ha=ha, va="top", color=INK)
+
+    def _step_text(self, canvas):
+        """Top-left: one line per step, the step in bold and what it keeps."""
+        y = TOP_Y
+        for step, text in STEP_TEXT.items():
+            canvas.text(
+                EDGE,
+                y,
+                step,
+                fontsize=FONT,
+                fontweight="bold",
+                ha="left",
+                va="top",
+                color=INK,
+            )
+            canvas.text(
+                EDGE + 4.0, y, text, fontsize=FONT, ha="left", va="top", color=INK
+            )
+            y += LINE
+
+    def _width_key(self, canvas):
+        """Under the step legend: band stubs at the widths of 10^2, 10^4 and 10^6 compounds."""
+        stub, gap = 5.0, 3.0  # mm
+        yc = TOP_Y + 6 * LINE + 1.2 + band_width(max(WIDTH_KEY)) / 2
+        canvas.text(
+            EDGE, yc, "Compounds", fontsize=FONT, ha="left", va="center", color=INK
+        )
+        x = EDGE + 12.0
+        for n in WIDTH_KEY:
+            w = band_width(n)
+            canvas.add_patch(
+                Rectangle(
+                    (x, yc - w / 2),
+                    stub,
+                    w,
+                    facecolor=hue("silver", lighten=0.5),
+                    edgecolor="none",
+                )
+            )
+            canvas.text(
+                x + stub / 2,
+                yc + band_width(max(WIDTH_KEY)) / 2 + 0.5,
+                f"10$^{{{int(np.log10(n))}}}$",
+                fontsize=FONT,
+                ha="center",
+                va="top",
+                color=INK,
+            )
+            x += stub + gap
 
     def _legend(self, canvas):
         """Top-left: per step, its label, a colour chip and its model ids."""

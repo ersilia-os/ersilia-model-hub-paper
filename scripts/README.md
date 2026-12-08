@@ -3892,14 +3892,16 @@ tiles), at the step 33 tile anchor. The 38 eos19mt antibiotic classes, one small
 anchor of their tiles (user decision 2026-12-08), so 47 dots per map. Value: the dataset's mean MolPort percentile from `26_tree_percentiles.csv`,
 turned so that high is favourable, averaged over the tile's pipeline columns. All columns are on the atlas at the
 version step 26 reads, so no name matching across versions is needed. **Size:** 0.3 mm across at 0.5, growing with
-the square root of the distance from 0.5 to 2.5 mm at 0 or 1. **Colour:** crimson (0), white (0.5), lime (1), on a
+the square of the distance from 0.5 to 2.5 mm at 0 or 1 (user, 2026-12-08: a concave key; values near MolPort's
+level stay small). **Colour:** crimson (0), white (0.5), lime (1), on a
 fixed 0–1 scale. **Binary filters (user decision 2026-12-08)** (PAINS, Brenk, similar to known antibiotics,
 β-lactam motif, any AntibioticDB neighbour, eos19mt classes) are almost all ties in percentile terms, so their value
 comes from the flagged share instead: 0.5 at MolPort's share, 1 with no flagged compound, 0 with all flagged (linear
 on each side). The class dot uses the share where any class fires (the step d rule), not a mean over classes.
 Dots may cross a map's frame. Provinces are filled with four very light greys (stylia silver), neighbours never
-the same. The top-left key is a pipe whose height at each value is the dot diameter, true to scale; the step
-legend is off for now. The atlas geometry is cached in `output/34_molport_pipeline/cache/`, keyed on step 20's layout and
+the same. The colour key (80 mm, centred under the pipeline; the main row was raised to 28 mm
+to make room) has a flat bottom and a height at each value equal to the dot diameter, true to scale. Top left: one
+line per step (F1 to F6, text only) and a band-width key (10², 10⁴, 10⁶ compounds). The atlas geometry is cached in `output/34_molport_pipeline/cache/`, keyed on step 20's layout and
 tiles files, so a re-render takes seconds instead of a minute.
 
 ## 29_literature_novelty_gradient.py
