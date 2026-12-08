@@ -10,7 +10,7 @@ set is typical shrink to dots.
 
 import numpy as np
 from matplotlib.collections import PatchCollection
-from matplotlib.patches import Circle
+from matplotlib.patches import Circle, Rectangle
 
 from plots_atlas_terrain import INK, draw_sheet, sheet_cells
 from plotting_base import BasePlot
@@ -22,6 +22,7 @@ CIRCLE_CMAP = diverging_cmap(low="cobalt", mid="white", high="crimson")
 CIRCLE_MAX_DIAMETER = 1.6
 #: Distances from 0.5 shown in the size key.
 SIZE_KEY_STEPS = (0.05, 0.15, 0.3, 0.5)
+KEY_LW = 0.4  # pt, outline of the key: colour bar frame and size circles
 
 
 def circle_diameter(value):
@@ -116,6 +117,18 @@ class CircleKeyPlot(BasePlot):
             aspect="auto",
             extent=(0, 0.45, 0.62, 0.82),
         )
+        # Frame the colour bar with the same line as the size circles beside it.
+        ax.add_patch(
+            Rectangle(
+                (0, 0.62),
+                0.45,
+                0.2,
+                fill=False,
+                edgecolor=INK,
+                linewidth=KEY_LW,
+                zorder=3,
+            )
+        )
         for x, label in ((0, "0"), (0.225, "0.5"), (0.45, "1")):
             ax.text(x, 0.55, label, ha="center", va="top", fontsize=6, color=INK)
         ax.text(
@@ -132,7 +145,7 @@ class CircleKeyPlot(BasePlot):
             s=diam_pt**2,
             facecolors="none",
             edgecolors=INK,
-            linewidths=0.4,
+            linewidths=KEY_LW,
         )
         for x, d in zip(xs, SIZE_KEY_STEPS):
             ax.text(x, 0.55, f"{d:g}", ha="center", va="top", fontsize=6, color=INK)

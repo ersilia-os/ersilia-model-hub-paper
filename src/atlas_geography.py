@@ -14,6 +14,10 @@ down). The grid may be rectangular: pass ``(rows, cols)`` as ``grid``.
 Depends only on numpy / scipy / contourpy (a matplotlib dependency).
 """
 
+import hashlib
+import os
+import pickle
+
 import contourpy
 import numpy as np
 from scipy.ndimage import (
@@ -1224,11 +1228,31 @@ def _build_segment_geography(
     }
 
 
-def atlas_geography(layout, tiles):
+#: Cache of :func:`atlas_geography` results (not tracked by git or eosvc). Building the geography takes about a
+#: minute; a cached one loads in about a second.
+GEOGRAPHY_CACHE_DIR = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "tmp", "atlas_geography_cache"
+)
+
+
+def _geography_cache_key(layout, weights, lattices, params):
+    """SHA-256 of everything the geography depends on, including this module's source code."""
+    h = hashlib.sha256()
+    h.update(layout.sort_values(list(layout.columns)).to_csv(index=False).encode())
+    h.update(repr(sorted(weights.items())).encode())
+    h.update(repr(sorted(lattices.items())).encode())
+    h.update(repr(sorted(params.items())).encode())
+    with open(os.path.abspath(__file__), "rb") as fh:
+        h.update(fh.read())
+    return h.hexdigest()[:24]
+
+
+def atlas_geography(layout, tiles, use_cache=True):
     """The atlas geography of steps 22 and 33: :func:`build_geography` with the settings of ``src/default.py``.
 
     One place for the call, so the terrain maps (step 22) and the circle maps (step 33) always draw the same
-    territories.
+    territories. The result is cached in ``GEOGRAPHY_CACHE_DIR`` under a hash of the layout, the tile weights,
+    the settings and this module's source, so a change to any of them builds it again.
 
     Parameters
     ----------
@@ -1236,6 +1260,8 @@ def atlas_geography(layout, tiles):
         Step 20's ``20_atlas_layout.csv``.
     tiles : pandas.DataFrame
         Step 20's ``20_tiles.csv`` (``tile``, ``weight``).
+    use_cache : bool
+        Read and write the cache. False always builds.
 
     Returns
     -------
@@ -1261,14 +1287,27 @@ def atlas_geography(layout, tiles):
         for province, model in ATLAS_CHEM_PROVINCES
     }
     grid = int(layout[["row", "col"]].to_numpy().max()) + 1
-    return build_geography(
-        layout,
-        (grid, grid),
-        weights=weights,
-        lattices=lattices,
-        res=ATLAS_GEO_RES,
-        seed=ATLAS_GEO_SEED,
-        smooth=ATLAS_GEO_SMOOTH,
-        open_radius=ATLAS_GEO_OPEN,
-        style="smooth",
+    params = {
+        "res": ATLAS_GEO_RES,
+        "seed": ATLAS_GEO_SEED,
+        "smooth": ATLAS_GEO_SMOOTH,
+        "open_radius": ATLAS_GEO_OPEN,
+        "style": "smooth",
+    }
+    path = os.path.join(
+        GEOGRAPHY_CACHE_DIR,
+        _geography_cache_key(layout, weights, lattices, params) + ".pkl",
     )
+    if use_cache and os.path.exists(path):
+        with open(path, "rb") as fh:  # written by this function only
+            return pickle.load(fh)
+    geo = build_geography(
+        layout, (grid, grid), weights=weights, lattices=lattices, **params
+    )
+    if use_cache:
+        os.makedirs(GEOGRAPHY_CACHE_DIR, exist_ok=True)
+        tmp = path + ".part"
+        with open(tmp, "wb") as fh:
+            pickle.dump(geo, fh, protocol=pickle.HIGHEST_PROTOCOL)
+        os.replace(tmp, path)
+    return geo
