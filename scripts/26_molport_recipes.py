@@ -1,5 +1,28 @@
 """Apply the selection recipes to the condensed MolPort table.
 
+The selection tree (default, 2026-12-08)
+----------------------------------------
+The deliverable is a tree of named datasets, each the one before it narrowed by one step:
+
+    molport_data --a--> molport_a --b--> molport_ab                      (malaria, leaf)
+                                  --c--> molport_ac --d--> molport_acd --e--> molport_acde (narrow, leaf)
+                                                                       --f--> molport_acdf (broad, leaf)
+
+    a  screenable: physchem, structural alerts, toxicity (incl. CO-ADD cytotoxicity, haemolysis)
+    b  malaria: at least two of MMV, MAIP, ChEMBL agree
+    c  Gram-negative: GNEProp, Collins or (ChEMBL confirmed by CO-ADD / EU-OS)
+    d  novel: not like known antibiotics (four signed-off rows + beta-lactam motif)
+    e  narrow spectrum: no Gram-positive signal
+    f  broad spectrum: not in e, and Gram-positive evidence built like c's doors
+
+Each leaf keeps EVERY compound, ranked, with a `scaffold_representative` flag on the best of each
+Murcko scaffold. Nothing is cut to a fixed size. Every cutoff is a constant below, with the date
+it was signed off; scripts/README.md carries the rationale.
+
+The older recipes (below) still run with --recipes all. Their shared pre-filter "STEP 1" is now
+step a plus the four antibiotic rows of step d, i.e. the 2026-12-07 STEP 1 plus the CO-ADD
+toxicity filters, which moved into step a on 2026-12-08.
+
 A "recipe" is an explicit, reviewable chain over the precalculated endpoints: an activity block for
 a pathogen, an optional permeability/efflux gate, and a diversity pick. Four are defined in
 config/molport_endpoints.csv — gramneg, mtb, eskape, malaria.
@@ -27,12 +50,16 @@ are decisions for a human to make while looking at the table — see scripts/REA
 
 Output
 ------
-    output/26_molport_recipes/23_{recipe}_selection.csv   ~100 scaffold-diverse compounds
+    output/26_molport_recipes/26_molport_{ab,acde,acdf}_selection.csv  the three tree leaves
+    output/26_molport_recipes/26_tree_counts.csv          size and scaffolds of every tree dataset
+    output/26_molport_recipes/26_step_{a,b,c,d,e,f}.csv   what each step's criteria admit or remove
+    output/26_molport_recipes/26_{recipe}_selection.csv   older recipes, ~100 scaffold-diverse compounds
     output/26_molport_recipes/26_recipe_summary.csv       one row per recipe, pool sizes and medians
 
 Usage
 -----
-    python scripts/26_molport_recipes.py
+    python scripts/26_molport_recipes.py                   # the tree (default)
+    python scripts/26_molport_recipes.py --recipes all     # every older recipe
     python scripts/26_molport_recipes.py --recipes gramneg,mtb
     python scripts/26_molport_recipes.py --pool-size 20000 --n-select 150
 
@@ -238,10 +265,11 @@ TRACK21_CHEMBL_THRESHOLD = 0.5
 TRACK21_CHEMBL_MIN_ORGANISMS = 3
 
 # --- EU-OpenScreen (eos3f8h) and CO-ADD (eos3dys) predictions --------------------------------
-# Never precalculated on MolPort; computed locally on 2026-12-07 for the Track 2.1 pool (20,351)
-# and the rest of the Track 2.2 pool (4,216), 24,567 compounds. Provenance sits next to the
-# file. Kept in tmp/, not data/: data/ is eosvc-tracked to a PUBLIC bucket, and MolPort-derived
-# predictions are not cleared for release.
+# Read from the condensed table (step 25, `role = external` in config/molport_endpoints.csv):
+# since 2026-12-08 both models are precalculated on all 5.3M compounds (cluster, eosvc
+# data/raw/molport). Until then they were run locally on 24,567 track-pool compounds
+# (tmp/euos_coadd/); on that overlap the two agree at Spearman 1.0 on all 29 columns and give
+# identical hit calls at 0.65.
 #
 # Both report LazyQSAR (3.9.2) RANK scores anchored to a fixed reference library of drug-like
 # molecules: 0.25 = reference p50, 0.50 = p90 ("beats 90% of drug-like space"), 0.65 = p99 —
@@ -251,8 +279,6 @@ TRACK21_CHEMBL_MIN_ORGANISMS = 3
 # Caution: CO-ADD and EU-OpenScreen are this paper's VALIDATION sets (scripts 05 and 06).
 # Selecting compounds with models trained on them is fine; using these selections to support
 # a claim about model performance would be circular.
-EXTERNAL_PREDICTIONS = os.path.join(tmp_dir, "euos_coadd", "predictions.parquet")
-
 # Track 2.1 narrowing, signed off 2026-12-07:
 #  - the chembl door must be CONFIRMED: at least one CO-ADD or EU-OS Gram-negative column is a
 #    hit (>= 0.65). CO-ADD agrees with the ChEMBL consensus at Spearman 0.36-0.38 inside the
@@ -260,7 +286,9 @@ EXTERNAL_PREDICTIONS = os.path.join(tmp_dir, "euos_coadd", "predictions.parquet"
 #    14-139 actives), so CO-ADD does most of the confirming. Unverified: if the curated ChEMBL
 #    models were trained on CO-ADD data deposited in ChEMBL, part of the agreement is shared
 #    training data rather than independent confirmation.
-#  - EVERY door must pass CO-ADD toxicity: cytotoxicity AND haemolysis < 0.50 (not in the top
+#  - EVERY door must pass CO-ADD toxicity. MOVED to step a (the screenable set) on 2026-12-08,
+#    so it now applies to every branch and every recipe; the track gates no longer repeat it.
+#    Cytotoxicity AND haemolysis < 0.50 (not in the top
 #    10% of drug-like space). Removes ~7% of each door. New information: Spearman with STEP 1's
 #    HepG2 model is 0.12 (cytotoxicity) and 0.01 (haemolysis), and haemolysis is checked
 #    nowhere else.
@@ -270,16 +298,16 @@ EXTERNAL_PREDICTIONS = os.path.join(tmp_dir, "euos_coadd", "predictions.parquet"
 #  Gram-negatives (median 0.117 vs 0.314 for chembl) and EFFLUX-DEPENDENT (tolC minus wild-type
 #  +0.154 vs -0.147), independently corroborating the tolC-training caveat on eos5nqn.
 TRACK21_CONFIRM = [
-    "eos3dys__ecoli_atcc25922_inhib_50", "eos3dys__ecoli_atcc25922_mic_25",
-    "eos3dys__kpneumoniae_atcc700603_inhib_50", "eos3dys__kpneumoniae_atcc700603_mic_25",
-    "eos3dys__abaumannii_atcc19606_inhib_50", "eos3dys__abaumannii_atcc19606_mic_25",
-    "eos3dys__paeruginosa_atcc27853_inhib_50", "eos3dys__paeruginosa_atcc27853_mic_25",
-    "eos3dys__paeruginosa_pao397_inhib_50", "eos3dys__paeruginosa_pao397_mic_25",
-    "eos3f8h__ecoli", "eos3f8h__kpneumoniae", "eos3f8h__abaumannii", "eos3f8h__paeruginosa",
+    "eos3dys_v3__ecoli_atcc25922_inhib_50", "eos3dys_v3__ecoli_atcc25922_mic_25",
+    "eos3dys_v3__kpneumoniae_atcc700603_inhib_50", "eos3dys_v3__kpneumoniae_atcc700603_mic_25",
+    "eos3dys_v3__abaumannii_atcc19606_inhib_50", "eos3dys_v3__abaumannii_atcc19606_mic_25",
+    "eos3dys_v3__paeruginosa_atcc27853_inhib_50", "eos3dys_v3__paeruginosa_atcc27853_mic_25",
+    "eos3dys_v3__paeruginosa_pao397_inhib_50", "eos3dys_v3__paeruginosa_pao397_mic_25",
+    "eos3f8h_v3__ecoli", "eos3f8h_v3__kpneumoniae", "eos3f8h_v3__abaumannii", "eos3f8h_v3__paeruginosa",
 ]
 TRACK21_CONFIRM_RANK = 0.65
 TRACK21_CONFIRMED_DOORS = {"chembl"}
-COADD_TOX = ["eos3dys__cytotoxicity_ic50", "eos3dys__hemolitic_activity"]
+COADD_TOX = ["eos3dys_v3__cytotoxicity_ic50", "eos3dys_v3__hemolitic_activity"]
 TRACK21_TOX_MAX_RANK = 0.50
 
 # Recipes the Track 2.1 entry gate applies to. Every other recipe draws from STEP 1 directly.
@@ -340,10 +368,10 @@ TRACK22_CHEMBL_MIN_OTHERS = 1
 #   Tox pass rates: chembl door 85.2%, collins door 93.9%.
 #   Caution: CO-ADD and EU-OS are this paper's validation sets (scripts 05, 06).
 TRACK22_CONFIRM = [
-    "eos3dys__saureus_atcc43300_inhib_50",  # CO-ADD MRSA
-    "eos3dys__saureus_atcc43300_mic_25",
-    "eos3f8h__saureus",  # EU-OS
-    "eos3f8h__efaecalis",
+    "eos3dys_v3__saureus_atcc43300_inhib_50",  # CO-ADD MRSA
+    "eos3dys_v3__saureus_atcc43300_mic_25",
+    "eos3f8h_v3__saureus",  # EU-OS
+    "eos3f8h_v3__efaecalis",
 ]
 TRACK22_CONFIRM_RANK = 0.50
 TRACK22_CONFIRMED_DOORS = {"chembl"}
@@ -390,6 +418,82 @@ TRACK21B_RECIPES = {"track21b_gramneg_selective"}
 #   Most of the evidence is CO-ADD, so this set leans hardest on a validation set.
 TRACK22B_GRAMNEG_RANK = 0.65
 TRACK22B_RECIPES = {"track22b_broad"}
+
+# === THE SELECTION TREE (2026-12-08) ========================================================
+# Step by step, as signed off by the user on 2026-12-08. Counts measured that day on the condensed
+# table rebuilt from the 2026-12-06 model snapshots.
+#
+# a  screenable — the STEP 1 physchem / alerts / toxicity rows (signed off 2026-12-07, constants
+#    STEP1_* above), plus CO-ADD cytotoxicity AND haemolysis < 0.50 (moved here from Track 2.1 on
+#    2026-12-08). The four antibiotic rows moved OUT, to step d: eos19mt's classes overlap
+#    antimalarial chemotypes (quinolines, peroxides) and must not filter the malaria branch.
+#    -> 1,557,947 (29.3%). The CO-ADD cutoff is TRACK21_TOX_MAX_RANK (0.50 = beats 90% of
+#    drug-like space).
+#
+# b  malaria — at least MALARIA_MIN_DOORS of three doors, within a:
+#      mmv    eos4rta, either single-point NF54 output (LDH or luminescence, 72 h) in the library
+#             top MALARIA_TOP_FRACTION. Raw cut at 0.5%: LDH >= 0.604, lum >= 0.640. The two
+#             IC50 outputs and the MAM model (eos80ch) are not used, by choice.
+#      maip   eos4zfy maip_score in the library top MALARIA_TOP_FRACTION (raw >= 60.1). MAIP's
+#             authors give no cutoff; their 2023 prospective screen took the top ~1% of 7.6M
+#             MolPort compounds per method.
+#      chembl eos4an7 consensus_score >= 0.5 (LazyQSAR rank: the drug-like p90; 2.94% of MolPort).
+#    Agreement replaces the CO-ADD / EU-OS confirmation of the bacterial branch: there is no
+#    independent malaria model precalculated on MolPort. -> 168 (131 scaffolds); routes
+#    mmv+chembl 95, mmv+maip 38, maip+chembl 31, all three 4. Measured alternatives: top 1% -> 430,
+#    top 0.1% -> 29. 57 compounds in a have no MAIP score and can enter only via the other two.
+#
+# c  Gram-negative — Track 2.1's three doors and chembl confirmation, unchanged (track21_entry);
+#    its toxicity narrowing now lives in step a. -> 3,805.
+#    Note, not changed: the 0.65 confirmation and the chembl door's 0.5 are LazyQSAR ranks
+#    (0.5 = drug-like p90), not "each classifier's own decision boundary" as written above.
+#
+# d  novel — the four antibiotic rows of STEP 1 (signed off 2026-12-07) plus no beta-lactam motif
+#    (eos2xeq betalactam_motif < 0.5, added 2026-12-08 to close the 1,318-compound gap the
+#    2026-12-07 note records). Applied to c only. -> 1,953 (1,463 scaffolds).
+#
+# e  narrow spectrum — every Gram-positive model below the library p75 (TRACK21B_*, signed off
+#    2026-12-07), AND no CO-ADD MRSA or EU-OS S. aureus / E. faecalis score >= NARROW_GRAMPOS_RANK
+#    (2026-12-08; removes 20). -> 217 (153 scaffolds).
+#
+# f  broad spectrum — not in e, AND Gram-positive evidence built like c's doors (2026-12-08):
+#      collins  eos18ie >= 0.3 (TRACK22_COLLINS)
+#      chembl   ChEMBL Gram-positive consensus >= 0.5 in >= BROAD_CHEMBL_MIN of the three
+#               (eos8lcw, eos81zy, eos5q52), confirmed by any TRACK22_CONFIRM >= 0.50
+#    There is no Gram-positive equivalent of the GNEProp door. -> 109 (95 scaffolds).
+#
+# Each leaf keeps every compound and flags one per Murcko scaffold (scaffold_representative),
+# the best by the leaf's ranking: b by the number of doors, then the mean library percentile of
+# the three malaria scores (MMV as the higher of LDH and luminescence); e by the
+# track21b_gramneg_selective recipe score; f by the eskape (breadth) recipe score.
+MALARIA_MMV = [
+    "eos4rta_v3__perc_nf54_ldh_72h_50_rank",
+    "eos4rta_v3__perc_nf54_lum_72h_50_rank",
+]
+MALARIA_MAIP = "eos4zfy_v2__maip_score"
+MALARIA_CHEMBL = "eos4an7_v1__consensus_score"
+MALARIA_TOP_FRACTION = 0.005
+MALARIA_CHEMBL_THRESHOLD = 0.5
+MALARIA_MIN_DOORS = 2
+
+NOVEL_BETALACTAM = "eos2xeq_v2__betalactam_motif"
+
+NARROW_GRAMPOS_RANK = 0.50
+
+BROAD_CHEMBL = [
+    "eos8lcw_v1__consensus_score",  # S. aureus
+    "eos81zy_v1__consensus_score",  # E. faecium
+    "eos5q52_v1__consensus_score",  # S. pneumoniae
+]
+BROAD_CHEMBL_THRESHOLD = 0.5
+BROAD_CHEMBL_MIN = 2
+
+# Leaf -> (label, recipe whose score ranks it, or None for the malaria ranking).
+TREE_LEAVES = {
+    "molport_ab": ("malaria", None),
+    "molport_acde": ("narrow spectrum (Gram-negative only)", "track21b_gramneg_selective"),
+    "molport_acdf": ("broad spectrum (Gram-negative and Gram-positive)", "eskape"),
+}
 
 # Roles from config/molport_endpoints.csv always carried into a selection, whatever it scored.
 CARRIED_ROLES = {"abx"}
@@ -996,28 +1100,68 @@ def abx_library_medians(parts):
     return {name: round(float(df[column].median()), 4) for name, column in available}
 
 
-def step1_criteria(df, class_columns):
-    """Build the named STEP 1 criteria over an already-read frame.
+def library_criteria(parts):
+    """Build every named library-wide criterion of steps a and d, in the order signed off.
+
+    The columns are read once. Steps a and d, and the legacy STEP 1, are then cascades over
+    subsets of this list (see `cascade`), so each criterion is defined in exactly one place.
+
+    Axes: `physchem`, `alerts` and `toxicity` make step a (the screenable set). `antibiotic` is
+    the four rows of the 2026-12-07 STEP 1; with `antibiotic_motif` (beta-lactam, 2026-12-08)
+    they make step d. The legacy STEP 1 used by the older recipes is every axis but
+    `antibiotic_motif`.
 
     Parameters
     ----------
-    df : pandas.DataFrame
-        Frame carrying every column `step1_columns` asks for.
-    class_columns : list of str
-        The eos19mt antibiotic-class columns present in the condensed table.
+    parts : list of str
+        Parquet part paths.
 
     Returns
     -------
     list of (str, str, pandas.Series)
-        (axis, criterion name, boolean keep-mask), in the order signed off.
+        (axis, criterion name, boolean keep-mask aligned to read_columns' row order).
+
+    Raises
+    ------
+    SystemExit
+        If a column is absent from the condensed table.
     """
+    available = set(pq.ParquetFile(parts[0]).schema.names)
+    classes = sorted(c for c in available if c.startswith("eos19mt_v3__"))
+    fixed = (
+        [f"eos7m30_v1__{c}" for c in ["molecular_weight", "qed", "logp"] + STEP1_TOX21]
+        + [f"eos7ye0_v3__{c}" for c in STEP1_CHEMFH]
+        + ["eos12x7_v1__nsps_score",
+           "eos42ez_v1__cytotoxicity_hepg2", "eos42ez_v1__cytotoxicity_hskmc",
+           "eos42ez_v1__cytotoxicity_imr90",
+           "eos2xeq_v2__has_pains", "eos2xeq_v2__has_brenk",
+           "eos2xeq_v2__is_sim_known_ab", "eos6ojg_v1__num_sim_0_3_all",
+           "eos11sm_v1__abx_score", NOVEL_BETALACTAM]
+        + COADD_TOX
+    )
+    missing = [c for c in fixed if c not in available]
+    if missing:
+        sys.exit(
+            f"Steps a and d need columns absent from the condensed table: {missing}. "
+            f"Re-run scripts/25_molport_condense.py with those models staged."
+        )
+    if not classes:
+        sys.exit(
+            "Step d needs the eos19mt antibiotic-class columns, which are absent from the "
+            "condensed table. Re-run scripts/25_molport_condense.py with eos19mt staged."
+        )
+
+    df = read_columns(parts, fixed + classes)
+
     def admet(name):
         return df[f"eos7m30_v1__{name}"]
 
     n_tox21 = (df[[f"eos7m30_v1__{c}" for c in STEP1_TOX21]]
                > STEP1_TOX21_THRESHOLD).sum(axis=1)
+    # NaN ChemFH (205 compounds) counts as zero flags; every other NaN fails its comparison.
     n_chemfh = (df[[f"eos7ye0_v3__{c}" for c in STEP1_CHEMFH]] >= 0.5).sum(axis=1)
     lo, hi = STEP1_MW_RANGE
+    tox = TRACK21_TOX_MAX_RANK
 
     return [
         ("physchem", f"MW between {lo} and {hi}",
@@ -1038,117 +1182,97 @@ def step1_criteria(df, class_columns):
         ("toxicity",
          f"at most {STEP1_MAX_TOX21_POSITIVE} of 12 Tox21 > {STEP1_TOX21_THRESHOLD}",
          n_tox21 <= STEP1_MAX_TOX21_POSITIVE),
+        ("toxicity", f"CO-ADD cytotoxicity < {tox} (eos3dys)", df[COADD_TOX[0]] < tox),
+        ("toxicity", f"CO-ADD haemolysis < {tox} (eos3dys)", df[COADD_TOX[1]] < tox),
         ("antibiotic", "no antibiotic class fires (eos19mt)",
-         df[class_columns].max(axis=1) < 0.5),
+         df[classes].max(axis=1) < 0.5),
         ("antibiotic", "not similar to known antibiotics (eos2xeq)",
          df["eos2xeq_v2__is_sim_known_ab"] < 0.5),
         ("antibiotic", "no AntibioticDB neighbour at Tanimoto >= 0.3",
          df["eos6ojg_v1__num_sim_0_3_all"] == 0),
         ("antibiotic", f"abx_score <= {STEP1_MAX_ABX_SCORE}",
          df["eos11sm_v1__abx_score"] <= STEP1_MAX_ABX_SCORE),
+        ("antibiotic_motif", "no beta-lactam motif (eos2xeq)", df[NOVEL_BETALACTAM] < 0.5),
     ]
 
 
-def step1_columns(available):
-    """Return the condensed-table columns STEP 1 reads, given the columns that exist."""
-    classes = sorted(c for c in available if c.startswith("eos19mt_v3__"))
-    fixed = (
-        [f"eos7m30_v1__{c}" for c in
-         ["molecular_weight", "qed", "logp"] + STEP1_TOX21]
-        + [f"eos7ye0_v3__{c}" for c in STEP1_CHEMFH]
-        + ["eos12x7_v1__nsps_score",
-           "eos42ez_v1__cytotoxicity_hepg2", "eos42ez_v1__cytotoxicity_hskmc",
-           "eos42ez_v1__cytotoxicity_imr90",
-           "eos2xeq_v2__has_pains", "eos2xeq_v2__has_brenk",
-           "eos2xeq_v2__is_sim_known_ab", "eos6ojg_v1__num_sim_0_3_all",
-           "eos11sm_v1__abx_score"]
-    )
-    return fixed, classes
-
-
-def step1_mask(parts):
-    """Build the library-wide STEP 1 mask shared by every recipe.
-
-    STEP 1 is a hard eligibility gate on physicochemical sanity, structural alerts, toxicity
-    and antibiotic-likeness. Like the novelty filter it is applied AFTER scoring and BEFORE
-    the pool cut, so percentile ranks stay computed over the whole library and a compound's
-    score never depends on which filter is active — only on whether it can be picked.
+def cascade(criteria, axes, within=None, label="survivors"):
+    """Apply the criteria on the given axes in order, recording what each removes.
 
     Parameters
     ----------
-    parts : list of str
-        Parquet part paths.
+    criteria : list of (str, str, pandas.Series)
+        From library_criteria.
+    axes : set of str
+        Axes to apply; the others are skipped.
+    within : pandas.Series, optional
+        Starting mask (the dataset this step narrows). All compounds when omitted.
+    label : str
+        Name of the closing record row.
 
     Returns
     -------
     tuple of (pandas.Series, list of dict)
-        A boolean mask aligned to read_columns' row order, and one record per criterion
-        giving what it removes alone and cumulatively, in the order applied.
+        The final mask, and one record per criterion: what it removes on its own within the
+        starting set, what it removes at its place in the order, and what remains.
     """
-    available = set(pq.ParquetFile(parts[0]).schema.names)
-    fixed, classes = step1_columns(available)
-    missing = [c for c in fixed if c not in available]
-    if missing:
-        sys.exit(
-            f"STEP 1 needs columns absent from the condensed table: {missing}. "
-            f"Re-run scripts/25_molport_condense.py with those models staged."
-        )
-    if not classes:
-        sys.exit(
-            "STEP 1 needs the eos19mt antibiotic-class columns, which are absent from the "
-            "condensed table. Re-run scripts/25_molport_condense.py with eos19mt staged."
-        )
-
-    df = read_columns(parts, fixed + classes)
-    total = len(df)
-    mask = pd.Series(True, index=df.index)
+    start = pd.Series(True, index=criteria[0][2].index) if within is None else within
+    mask = start.copy()
     record = []
-    for axis, name, keep in step1_criteria(df, classes):
+    for axis, name, keep in criteria:
+        if axis not in axes:
+            continue
         before = int(mask.sum())
         mask &= keep
         after = int(mask.sum())
         record.append({
             "axis": axis,
             "criterion": name,
-            "removes_alone": int((~keep).sum()),
+            "removes_alone": int((start & ~keep).sum()),
             "removes_here": before - after,
             "remaining": after,
         })
     record.append({
-        "axis": "", "criterion": "STEP 1 survivors", "removes_alone": pd.NA,
-        "removes_here": total - int(mask.sum()), "remaining": int(mask.sum()),
+        "axis": "", "criterion": label, "removes_alone": pd.NA,
+        "removes_here": int(start.sum()) - int(mask.sum()), "remaining": int(mask.sum()),
     })
     return mask, record
 
 
-def load_external(keys):
-    """Align the EU-OpenScreen / CO-ADD predictions to a library frame's rows.
+SCREENABLE_AXES = {"physchem", "alerts", "toxicity"}
+LEGACY_STEP1_AXES = SCREENABLE_AXES | {"antibiotic"}
+NOVEL_AXES = {"antibiotic", "antibiotic_motif"}
+
+
+def load_external(parts, columns):
+    """Read EU-OpenScreen / CO-ADD prediction columns from the condensed table.
 
     Parameters
     ----------
-    keys : pandas.DataFrame
-        Frame with `chunk` and `row` columns, in read_columns order.
+    parts : list of str
+        Parquet part paths.
+    columns : list of str
+        eos3dys_v3__ / eos3f8h_v3__ columns.
 
     Returns
     -------
     pandas.DataFrame
-        One row per input row, same index, with every prediction column; NaN for compounds
-        the external models were never run on.
+        The columns, in read_columns row order.
 
     Raises
     ------
     SystemExit
-        If the predictions file is absent.
+        If a column is absent (step 25 run without the `external` rows of the endpoint config).
     """
-    if not os.path.exists(EXTERNAL_PREDICTIONS):
+    available = set(pq.ParquetFile(parts[0]).schema.names)
+    missing = [c for c in columns if c not in available]
+    if missing:
         sys.exit(
-            f"{EXTERNAL_PREDICTIONS} not found. It holds the EU-OpenScreen (eos3f8h) and CO-ADD "
-            f"(eos3dys) predictions for the track pools; see its provenance.json."
+            f"EU-OS / CO-ADD columns absent from the condensed table: {missing}. Re-run "
+            f"scripts/25_molport_condense.py with the eos3dys / eos3f8h rows of "
+            f"config/{MOLPORT_ENDPOINT_CONFIG} staged."
         )
-    ext = pd.read_parquet(EXTERNAL_PREDICTIONS)
-    aligned = keys[["chunk", "row"]].merge(ext, on=["chunk", "row"], how="left")
-    aligned.index = keys.index
-    return aligned.drop(columns=["chunk", "row"])
+    return read_columns(parts, columns).drop(columns=["chunk", "row"])
 
 
 def track21_entry(parts):
@@ -1160,8 +1284,8 @@ def track21_entry(parts):
     these are independent votes rather than a stricter single criterion.
 
     The union is then NARROWED with the EU-OpenScreen / CO-ADD models: the chembl door must be
-    confirmed by a Gram-negative hit, and every door must pass CO-ADD toxicity (see the
-    TRACK21_CONFIRM / COADD_TOX constants).
+    confirmed by a Gram-negative hit (TRACK21_CONFIRM). CO-ADD toxicity, once applied here, is
+    part of step a since 2026-12-08.
 
     The gate is an ELIGIBILITY filter only. Like STEP 1 it is applied after scoring, so it never
     changes a compound's rank — only whether it can be picked.
@@ -1202,15 +1326,14 @@ def track21_entry(parts):
     chembl = n_chembl >= TRACK21_CHEMBL_MIN_ORGANISMS
     union = gneprop | collins | chembl
 
-    # Narrowing with EU-OS / CO-ADD. NaN (never predicted) passes neither test, and is reported
+    # Narrowing with EU-OS / CO-ADD. NaN (no prediction) does not confirm, and is reported
     # through `uncovered` rather than silently dropped.
-    ext = load_external(df[["chunk", "row"]])
+    ext = load_external(parts, TRACK21_CONFIRM)
     confirmed = (ext[TRACK21_CONFIRM] >= TRACK21_CONFIRM_RANK).any(axis=1)
-    tox_ok = (ext[COADD_TOX] < TRACK21_TOX_MAX_RANK).all(axis=1)
-    uncovered = union & ext[COADD_TOX + TRACK21_CONFIRM].isna().any(axis=1)
+    uncovered = union & ext[TRACK21_CONFIRM].isna().any(axis=1)
 
     doors = {"chembl": chembl, "collins": collins, "gneprop": gneprop}
-    narrowed = {n: (d & confirmed if n in TRACK21_CONFIRMED_DOORS else d) & tox_ok
+    narrowed = {n: (d & confirmed if n in TRACK21_CONFIRMED_DOORS else d)
                 for n, d in doors.items()}
     mask = narrowed["chembl"] | narrowed["collins"] | narrowed["gneprop"]
     route = pd.Series("", index=df.index, dtype=object)
@@ -1242,10 +1365,6 @@ def track21_entry(parts):
                    "criterion": f"chembl confirmed: any CO-ADD / EU-OS Gram-neg >= "
                                 f"{TRACK21_CONFIRM_RANK} (predicted rows only)",
                    "admits_library": int((chembl & confirmed).sum())})
-    record.append({"door": "narrowing",
-                   "criterion": f"CO-ADD cytotox AND haemolysis < {TRACK21_TOX_MAX_RANK} "
-                                f"(predicted rows only)",
-                   "admits_library": int((union & tox_ok).sum())})
     record.append({"door": "", "criterion": "admitted by more than one door, after narrowing",
                    "admits_library": int((route.str.contains(r"\+", regex=True)).sum())})
     record.append({"door": "", "criterion": "TRACK 2.1 union, narrowed",
@@ -1261,7 +1380,7 @@ def track22_entry(parts):
     ChEMBL models do. See the TRACK22_* constants for the evidence behind each cutoff.
 
     The union is then NARROWED as in Track 2.1: the chembl door must be confirmed by a CO-ADD /
-    EU-OS Gram-positive column (TRACK22_CONFIRM), and every door must pass CO-ADD toxicity.
+    EU-OS Gram-positive column (TRACK22_CONFIRM).
 
     Same contract as track21_entry: an eligibility filter applied after scoring, so it never
     changes a compound's rank.
@@ -1301,15 +1420,14 @@ def track22_entry(parts):
 
     union = chembl | collins
 
-    # Narrowing with EU-OS / CO-ADD, as in Track 2.1; NaN passes neither test and is reported
-    # through `uncovered`.
-    ext = load_external(df[["chunk", "row"]])
+    # Narrowing with EU-OS / CO-ADD, as in Track 2.1; NaN does not confirm and is reported
+    # through `uncovered`. CO-ADD toxicity is part of step a since 2026-12-08.
+    ext = load_external(parts, TRACK22_CONFIRM)
     confirmed = (ext[TRACK22_CONFIRM] >= TRACK22_CONFIRM_RANK).any(axis=1)
-    tox_ok = (ext[COADD_TOX] < TRACK21_TOX_MAX_RANK).all(axis=1)
-    uncovered = union & ext[COADD_TOX + TRACK22_CONFIRM].isna().any(axis=1)
+    uncovered = union & ext[TRACK22_CONFIRM].isna().any(axis=1)
 
     doors = {"chembl": chembl, "collins": collins}
-    narrowed = {n: (d & confirmed if n in TRACK22_CONFIRMED_DOORS else d) & tox_ok
+    narrowed = {n: (d & confirmed if n in TRACK22_CONFIRMED_DOORS else d)
                 for n, d in doors.items()}
     mask = pd.Series(False, index=df.index)
     route = pd.Series("", index=df.index, dtype=object)
@@ -1335,10 +1453,6 @@ def track22_entry(parts):
                    "criterion": f"chembl confirmed: any CO-ADD / EU-OS Gram-pos >= "
                                 f"{TRACK22_CONFIRM_RANK} (predicted rows only)",
                    "admits_library": int((chembl & confirmed).sum())})
-    record.append({"door": "narrowing",
-                   "criterion": f"CO-ADD cytotox AND haemolysis < {TRACK21_TOX_MAX_RANK} "
-                                f"(predicted rows only)",
-                   "admits_library": int((union & tox_ok).sum())})
     record.append({"door": "", "criterion": "admitted by more than one door, after narrowing",
                    "admits_library": int((route.str.contains(r"\+", regex=True)).sum())})
     record.append({"door": "", "criterion": "TRACK 2.2 union, narrowed",
@@ -1423,7 +1537,7 @@ def track22b_entry(parts):
     collins = pd.Series(False, index=df.index)
     for col, threshold in TRACK21_COLLINS.items():
         collins |= df[col] >= threshold
-    ext = load_external(df[["chunk", "row"]])
+    ext = load_external(parts, TRACK21_CONFIRM)
     external = (ext[TRACK21_CONFIRM] >= TRACK22B_GRAMNEG_RANK).any(axis=1)
     uncovered = uncovered | (mask22 & ext[TRACK21_CONFIRM].isna().any(axis=1))
 
@@ -1456,6 +1570,324 @@ ENTRY_GATES = {
     **{r: ("TRACK 2.2b — broad-spectrum", track22b_entry, "track22b")
        for r in TRACK22B_RECIPES},
 }
+
+
+def join_routes(doors, index):
+    """Label each row with every door that admitted it, joined by "+" ("" if none).
+
+    Parameters
+    ----------
+    doors : dict of {str: pandas.Series}
+        Door name -> boolean mask, in the order the names should appear.
+    index : pandas.Index
+        The rows to label.
+
+    Returns
+    -------
+    pandas.Series
+        The route label per row.
+    """
+    route = pd.Series("", index=index, dtype=object)
+    for name, door in doors.items():
+        sep = route.where(route == "", route + "+")
+        route = route.where(~door, sep + name)
+    return route
+
+
+def require_columns(parts, columns, step):
+    """Exit with a clear message if any column is absent from the condensed table."""
+    available = set(pq.ParquetFile(parts[0]).schema.names)
+    missing = [c for c in columns if c not in available]
+    if missing:
+        sys.exit(
+            f"{step} needs columns absent from the condensed table: {missing}. "
+            f"Re-run scripts/25_molport_condense.py with those models staged."
+        )
+
+
+def malaria_step(parts, screenable):
+    """Step b: compounds of molport_a on which at least MALARIA_MIN_DOORS malaria doors agree.
+
+    Percentiles are over the whole library (pandas rank(pct=True), ties averaged), so a door's
+    cutoff does not depend on step a.
+
+    Parameters
+    ----------
+    parts : list of str
+        Parquet part paths.
+    screenable : pandas.Series
+        The step a mask.
+
+    Returns
+    -------
+    tuple of (pandas.Series, pandas.Series, pandas.DataFrame, list of dict)
+        The molport_ab mask; the route label; per-compound ranking columns (n_doors, the three
+        library percentiles and their mean, the raw scores); and a record of what each door admits.
+    """
+    columns = MALARIA_MMV + [MALARIA_MAIP, MALARIA_CHEMBL]
+    require_columns(parts, columns, "Step b (malaria)")
+    df = read_columns(parts, columns)
+    pct = df[columns].rank(pct=True)
+    top = 1.0 - MALARIA_TOP_FRACTION
+
+    doors = {
+        "mmv": (pct[MALARIA_MMV] >= top).any(axis=1),
+        "maip": pct[MALARIA_MAIP] >= top,
+        "chembl": df[MALARIA_CHEMBL] >= MALARIA_CHEMBL_THRESHOLD,
+    }
+    n_doors = sum(d.astype(int) for d in doors.values())
+    mask = screenable & (n_doors >= MALARIA_MIN_DOORS)
+
+    scores = pd.DataFrame({
+        "n_doors": n_doors,
+        "mmv_percentile": pct[MALARIA_MMV].max(axis=1),
+        "maip_percentile": pct[MALARIA_MAIP],
+        "chembl_percentile": pct[MALARIA_CHEMBL],
+    })
+    # The mean skips a missing score (57 compounds in molport_a have no MAIP score).
+    scores["malaria_mean_percentile"] = scores[
+        ["mmv_percentile", "maip_percentile", "chembl_percentile"]].mean(axis=1)
+    for col in columns:
+        scores[col] = df[col]
+
+    pct_label = f"top {MALARIA_TOP_FRACTION * 100:g}%"
+    cut = {c: float(df[c].quantile(top)) for c in MALARIA_MMV + [MALARIA_MAIP]}
+    criteria = {
+        "mmv": f"{MALARIA_MMV[0]} >= {cut[MALARIA_MMV[0]]:.3f} or {MALARIA_MMV[1]} >= "
+               f"{cut[MALARIA_MMV[1]]:.3f} (library {pct_label})",
+        "maip": f"{MALARIA_MAIP} >= {cut[MALARIA_MAIP]:.1f} (library {pct_label})",
+        "chembl": f"{MALARIA_CHEMBL} >= {MALARIA_CHEMBL_THRESHOLD}",
+    }
+    record = [{"door": name, "criterion": criteria[name],
+               "admits_library": int(door.sum()),
+               "admits_molport_a": int((door & screenable).sum())}
+              for name, door in doors.items()]
+    record.append({"door": "", "criterion": f"at least {MALARIA_MIN_DOORS} of 3 doors",
+                   "admits_library": int((n_doors >= MALARIA_MIN_DOORS).sum()),
+                   "admits_molport_a": int(mask.sum())})
+    return mask, join_routes(doors, df.index), scores, record
+
+
+def spectrum_steps(parts, novel):
+    """Steps e (narrow spectrum) and f (broad spectrum), both from molport_acd.
+
+    Parameters
+    ----------
+    parts : list of str
+        Parquet part paths.
+    novel : pandas.Series
+        The molport_acd mask.
+
+    Returns
+    -------
+    tuple of (pandas.Series, list of dict, pandas.Series, pandas.Series, list of dict)
+        The molport_acde mask and its record; the molport_acdf mask, its Gram-positive route
+        label, and its record.
+    """
+    collins_cols = list(TRACK22_COLLINS)
+    columns = list(dict.fromkeys(TRACK21B_GRAMPOS + BROAD_CHEMBL + collins_cols))
+    require_columns(parts, columns, "Steps e and f")
+    df = read_columns(parts, columns)
+    ext = load_external(parts, TRACK22_CONFIRM)
+
+    # Step e. Library-wide percentiles; NaN (2 organometallics) never passes.
+    pct = df[TRACK21B_GRAMPOS].rank(pct=True)
+    below = (pct < TRACK21B_MAX_PERCENTILE).all(axis=1)
+    no_external = ~(ext[TRACK22_CONFIRM] >= NARROW_GRAMPOS_RANK).any(axis=1)
+    raw = ", ".join(f"{c} < {df[c].quantile(TRACK21B_MAX_PERCENTILE):.3f}"
+                    for c in TRACK21B_GRAMPOS)
+    narrow_criteria = [
+        ("grampos", f"all four Gram-positive models below library "
+                    f"p{TRACK21B_MAX_PERCENTILE * 100:g} ({raw})", below),
+        ("grampos", f"no CO-ADD MRSA / EU-OS S. aureus, E. faecalis >= {NARROW_GRAMPOS_RANK}",
+         no_external),
+    ]
+    narrow, narrow_record = cascade(narrow_criteria, {"grampos"}, within=novel,
+                                    label="molport_acde")
+
+    # Step f: not in e, and a Gram-positive door.
+    collins = pd.Series(False, index=df.index)
+    for col, threshold in TRACK22_COLLINS.items():
+        collins |= df[col] >= threshold
+    n_chembl = (df[BROAD_CHEMBL] >= BROAD_CHEMBL_THRESHOLD).sum(axis=1)
+    confirmed = (ext[TRACK22_CONFIRM] >= TRACK22_CONFIRM_RANK).any(axis=1)
+    chembl = (n_chembl >= BROAD_CHEMBL_MIN) & confirmed
+    pool = novel & ~narrow
+    doors = {"collins": collins, "chembl": chembl}
+    broad = pool & (collins | chembl)
+    broad_record = [
+        {"door": "collins", "criterion": " or ".join(f"{c} >= {t}"
+                                                     for c, t in TRACK22_COLLINS.items()),
+         "in_pool": int((pool & collins).sum())},
+        {"door": "chembl", "criterion": f"ChEMBL Gram-positive consensus >= "
+                                        f"{BROAD_CHEMBL_THRESHOLD} in >= {BROAD_CHEMBL_MIN} of "
+                                        f"{len(BROAD_CHEMBL)}",
+         "in_pool": int((pool & (n_chembl >= BROAD_CHEMBL_MIN)).sum())},
+        {"door": "chembl", "criterion": f"... confirmed by any CO-ADD MRSA / EU-OS Gram-positive "
+                                        f">= {TRACK22_CONFIRM_RANK}",
+         "in_pool": int((pool & chembl).sum())},
+        {"door": "", "criterion": "molport_acdf (molport_acd not in molport_acde, union)",
+         "in_pool": int(broad.sum())},
+    ]
+    return narrow, narrow_record, broad, join_routes(doors, df.index), broad_record
+
+
+def flag_scaffold_representatives(ranked):
+    """Flag the best-ranked compound of each Murcko scaffold; nothing is removed.
+
+    Parameters
+    ----------
+    ranked : pandas.DataFrame
+        Rows in rank order, carrying `murcko_scaffold`.
+
+    Returns
+    -------
+    pandas.DataFrame
+        The same rows with a boolean `scaffold_representative` column.
+    """
+    reps = scaffold_pick(ranked, len(ranked)).index
+    ranked = ranked.copy()
+    ranked["scaffold_representative"] = ranked.index.isin(reps)
+    return ranked
+
+
+def malaria_leaf(parts, clean, catalogue, mask, route, scores):
+    """Write-ready molport_ab: every compound, ranked, with MolPort IDs and scaffold flags.
+
+    Ranked by the number of doors, then the mean library percentile of the three malaria scores.
+    """
+    leaf = read_columns(parts, [])[mask]
+    leaf = leaf.join(read_rows_for_pool(parts, ["input"], leaf), on=["chunk", "row"])
+    leaf["route"] = route[mask]
+    leaf = leaf.join(scores[mask])
+    leaf = leaf.sort_values(["n_doors", "malaria_mean_percentile"], ascending=False)
+    leaf["murcko_scaffold"] = murcko_scaffolds(leaf["input"])
+    leaf = flag_scaffold_representatives(leaf)
+    leaf.insert(0, "rank", range(1, len(leaf) + 1))
+    leaf["catalogue_row"] = [c * MOLPORT_CHUNK_SIZE + r if c in clean else pd.NA
+                             for c, r in zip(leaf["chunk"], leaf["row"])]
+    if catalogue is not None:
+        leaf.insert(1, "molport_id", [catalogue["collection_id"].iloc[int(p)] if pd.notna(p)
+                                      else "" for p in leaf["catalogue_row"]])
+    return leaf
+
+
+def scaffold_count(smiles):
+    """Number of distinct Murcko scaffolds, each acyclic compound counted on its own."""
+    scaffolds = pd.Series(murcko_scaffolds(smiles))
+    return int(scaffolds[scaffolds != ""].nunique() + (scaffolds == "").sum())
+
+
+def write_records(name, record):
+    """Write one step's record to output_dir and echo it."""
+    path = os.path.join(output_dir, f"26_{name}.csv")
+    pd.DataFrame(record).to_csv(path, index=False)
+    print(f"  -> {path}")
+
+
+def print_cascade(record):
+    """Print a cascade record as an aligned table."""
+    for r in record:
+        alone = "" if pd.isna(r["removes_alone"]) else f"alone -{r['removes_alone']:>9,}"
+        print(f"      {r['axis']:<17}{r['criterion'][:70]:<72}{alone:<17}"
+              f"here -{r['removes_here']:>9,}   left {r['remaining']:>9,}")
+
+
+def run_tree(cfg, blocks, parts, clean, catalogue, abx_library, pool_size):
+    """Build the selection tree, a to f, and write its three leaves.
+
+    Returns
+    -------
+    list of dict
+        One summary row per leaf.
+    """
+    criteria = library_criteria(parts)
+
+    print("\n  step a — molport_data -> molport_a (screenable)")
+    screenable, record_a = cascade(criteria, SCREENABLE_AXES, label="molport_a")
+    print_cascade(record_a)
+    write_records("step_a", record_a)
+
+    print("\n  step b — molport_a -> molport_ab (malaria)")
+    malaria, malaria_route, malaria_scores, record_b = malaria_step(parts, screenable)
+    for r in record_b:
+        print(f"      {r['door']:<8}{r['criterion'][:96]:<98}library {r['admits_library']:>9,}"
+              f"   molport_a {r['admits_molport_a']:>7,}")
+    write_records("step_b", record_b)
+
+    print("\n  step c — molport_a -> molport_ac (Gram-negative)")
+    gramneg_all, gramneg_route, record_c, uncovered = track21_entry(parts)
+    gramneg = screenable & gramneg_all
+    record_c = list(record_c) + [{"door": "", "criterion": "molport_ac (union, within molport_a)",
+                                  "admits_library": int(gramneg.sum())}]
+    for r in record_c:
+        print(f"      {r['door']:<12}{r['criterion'][:80]:<82}admits {r['admits_library']:>9,}")
+    gap = int((uncovered & screenable).sum())
+    if gap:
+        print(f"      NOTE: {gap:,} compounds in molport_a lack an EU-OS / CO-ADD Gram-negative "
+              f"prediction; through the chembl door they cannot be confirmed.")
+    write_records("step_c", record_c)
+
+    print("\n  step d — molport_ac -> molport_acd (novel)")
+    novel, record_d = cascade(criteria, NOVEL_AXES, within=gramneg, label="molport_acd")
+    print_cascade(record_d)
+    write_records("step_d", record_d)
+
+    print("\n  steps e, f — molport_acd -> molport_acde (narrow), molport_acdf (broad)")
+    narrow, record_e, broad, broad_route, record_f = spectrum_steps(parts, novel)
+    print_cascade(record_e)
+    write_records("step_e", record_e)
+    for r in record_f:
+        print(f"      {r['door']:<10}{r['criterion'][:90]:<92}{r['in_pool']:>7,}")
+    write_records("step_f", record_f)
+    assert not (narrow & broad).any(), "molport_acde and molport_acdf must not overlap"
+
+    datasets = {"molport_data": None, "molport_a": screenable, "molport_ab": malaria,
+                "molport_ac": gramneg, "molport_acd": novel, "molport_acde": narrow,
+                "molport_acdf": broad}
+    summaries = []
+    leaves = {}
+
+    # The malaria leaf has its own ranking; the bacterial leaves rank with a recipe score.
+    leaves["molport_ab"] = malaria_leaf(parts, clean, catalogue, malaria, malaria_route,
+                                        malaria_scores)
+    for leaf, (label, recipe) in TREE_LEAVES.items():
+        if recipe is None:
+            continue
+        mask = narrow if leaf == "molport_acde" else broad
+        route = (gramneg_route if leaf == "molport_acde"
+                 else gramneg_route + " | grampos:" + broad_route)
+        selection, summary = run_recipe(
+            cfg, blocks, parts, clean, recipe, max(pool_size, int(mask.sum())), 0, catalogue,
+            abx_library, screenable, record_a, None, "none", {}, entry=mask, entry_route=route,
+        )
+        leaves[leaf] = flag_scaffold_representatives(selection)
+        summary.update({"recipe": leaf, "label": label, "ranked_by": recipe})
+        summaries.append(summary)
+
+    print("\n  the tree:")
+    counts = []
+    for name, mask in datasets.items():
+        n = len(screenable) if mask is None else int(mask.sum())
+        row = {"dataset": name, "compounds": n, "scaffolds": pd.NA,
+               "scaffold_representatives": pd.NA}
+        if name in leaves:
+            row["scaffolds"] = int(leaves[name]["scaffold_representative"].sum())
+            row["scaffold_representatives"] = row["scaffolds"]
+        elif mask is not None and n <= pool_size:
+            smiles = read_rows_for_pool(parts, ["input"], read_columns(parts, [])[mask])
+            row["scaffolds"] = scaffold_count(smiles["input"])
+        counts.append(row)
+        scaf = "" if pd.isna(row["scaffolds"]) else f"  ({row['scaffolds']:,} scaffolds)"
+        print(f"      {name:<14}{n:>10,}{scaf}")
+    write_records("tree_counts", counts)
+
+    for leaf, table in leaves.items():
+        path = os.path.join(output_dir, f"26_{leaf}_selection.csv")
+        table.to_csv(path, index=False)
+        print(f"  -> {path}  ({len(table):,} compounds, "
+              f"{int(table['scaffold_representative'].sum()):,} scaffold representatives)")
+    return summaries
 
 
 def novelty_mask(parts, preset):
@@ -1750,18 +2182,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--recipes",
-        default="all",
-        help="Comma-separated recipes, or 'all' (default) for every recipe in the blocks config.",
+        default="tree",
+        help="'tree' (default): the 2026-12-08 selection tree, steps a to f, and its three "
+             "leaves. Otherwise comma-separated older recipes, or 'all' for every recipe in the "
+             "blocks config.",
     )
     parser.add_argument("--pool-size", type=int, default=DEFAULT_POOL_SIZE)
     parser.add_argument("--n-select", type=int, default=DEFAULT_N_SELECT)
 
-    # STEP 1, the pre-filter shared by every recipe, signed off 2026-12-07. ON by default.
+    # STEP 1, the pre-filter shared by the older recipes. ON by default. Not used by the tree.
     parser.add_argument(
         "--no-step1",
         action="store_true",
-        help="Disable the shared STEP 1 pre-filter (physchem, alerts, toxicity, antibiotic "
-             "likeness). STEP 1 is ON by default and keeps ~22.6%% of the library.",
+        help="Older recipes only: disable the shared STEP 1 pre-filter (step a plus the four "
+             "antibiotic rows of step d). ON by default.",
     )
 
     # Antibiotic-novelty filter. This PRE-DATES STEP 1, whose antibiotic axis supersedes it, so
@@ -1782,7 +2216,10 @@ def main():
 
     blocks = load_recipe_blocks()
     known = list(dict.fromkeys(blocks["recipe"]))
-    if args.recipes.strip() == "all":
+    tree = args.recipes.strip() == "tree"
+    if tree:
+        recipes = []
+    elif args.recipes.strip() == "all":
         recipes = known
     else:
         recipes = [r.strip() for r in args.recipes.split(",") if r.strip()]
@@ -1818,8 +2255,20 @@ def main():
     if abx_library:
         print(f"  library antibiotic-likeness medians: {abx_library}")
 
-    # STEP 1 first: the shared gate every recipe draws from.
-    step1, step1_record = (None, []) if args.no_step1 else step1_mask(parts)
+    if tree:
+        summaries = run_tree(cfg, blocks, parts, clean, catalogue, abx_library, args.pool_size)
+        summary_path = os.path.join(output_dir, "26_tree_summary.csv")
+        pd.DataFrame(summaries).to_csv(summary_path, index=False)
+        print(f"  -> {summary_path}")
+        return
+
+    # STEP 1 first: the shared gate every older recipe draws from. Since 2026-12-08 it is step a
+    # (which now includes the CO-ADD toxicity filters) plus the four antibiotic rows of step d.
+    if args.no_step1:
+        step1, step1_record = None, []
+    else:
+        step1, step1_record = cascade(library_criteria(parts), LEGACY_STEP1_AXES,
+                                      label="STEP 1 survivors")
     if step1 is None:
         print("\n  STEP 1: DISABLED (--no-step1).")
     else:
@@ -1868,15 +2317,12 @@ def main():
             continue
         mask, route, record, uncovered = gate_fn(parts)
         if uncovered is not None and step1 is not None:
-            # A compound that needed EU-OS / CO-ADD predictions and has none would be dropped
-            # silently. Refuse instead: the external models must be run on it first.
+            # EU-OS / CO-ADD now cover the whole library; a gap means the model returned no
+            # value for that compound. Reported, not silently dropped.
             gap = int((uncovered & step1).sum())
             if gap:
-                sys.exit(
-                    f"{label}: {gap:,} compounds in the STEP 1 pool need EU-OS / CO-ADD "
-                    f"predictions that {EXTERNAL_PREDICTIONS} does not hold. Run eos3f8h and "
-                    f"eos3dys on them and add them to the file before re-running."
-                )
+                print(f"  NOTE: {label}: {gap:,} compounds in the STEP 1 pool lack an EU-OS / "
+                      f"CO-ADD prediction the narrowing needs.")
         gates[stem] = (mask, route, record)
         print(f"\n  {label} entry gate (union of doors):")
         for r in record:

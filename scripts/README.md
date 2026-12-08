@@ -3035,6 +3035,9 @@ about a minute (15 ChEMBL models: 533 parts, 3.4 GB, 5,322,799 compounds).
 compound in the standardized library order: `data/raw/molport/{model}_{vMajor}.csv`, then
 `data/raw/chembl_predictions/molport/` (the 15 ChEMBL models). No S3 credentials are needed any more; the
 step used to stream the AI2050 chunk files from a private bucket.
+**eos4n4d_v1 (assembled here, 2026-12-08):** the AI2050 bucket held 532 of 533 chunks; chunk 528 was run on this
+machine with Ersilia 0.1.64 (Docker image `ersiliaos/eos4n4d:latest`, built 2026-10-30; the snapshot lists v1.1.0), after the same image reproduced 500
+cluster predictions from chunk 527 exactly. Two ferrocene-type compounds in chunk 528 have no prediction, as in eos11sm.
 **Versions come from the Airtable snapshot**, not from the config's `version` column: a config row at
 another version is reported and the snapshot version is read; a model absent from the snapshot is skipped.
 Columns are named `{model}_{vMajor}__{column}`. On 2026-12-07, 26 of the 44 configured models were behind
@@ -3056,8 +3059,70 @@ replaces `eos7d58`, which is no longer in the snapshot (same 49 columns).
 **Output location:** `tmp/`, a derived cache rebuilt from `data/raw` in a minute.
 
 ## 26_molport_recipes.py
+**Default since 2026-12-08: the selection tree.** Builds six named datasets from the condensed
+table, each the one before it narrowed by one step, and writes the three leaves with every
+compound ranked and the best compound of each Murcko scaffold flagged (`scaffold_representative`).
+The older recipes (described after this section) still run with `--recipes all`.
+
+```
+molport_data -a-> molport_a -b-> molport_ab                                   malaria (leaf)
+                            -c-> molport_ac -d-> molport_acd -e-> molport_acde narrow spectrum (leaf)
+                                                             -f-> molport_acdf broad spectrum (leaf)
+```
+
+Each step was signed off by the user on 2026-12-08. Counts are from the condensed table rebuilt
+that day from the 2026-12-06 model snapshots. The tree page is kept as a private Claude artifact.
+
+| step | dataset | compounds | rule |
+|---|---|---|---|
+| a | `molport_a` | 1,557,947 | The STEP 1 physchem, alerts and toxicity rows (below), **plus CO-ADD cytotoxicity < 0.50 and haemolysis < 0.50** (eos3dys, moved here from Track 2.1). The four antibiotic rows moved to d: eos19mt classes overlap antimalarial chemotypes and must not filter the malaria branch. |
+| b | `molport_ab` | 168 (131 scaffolds) | At least **2 of 3** doors agree. MMV: eos4rta NF54 LDH or luminescence single-point rank in the **library top 0.5%** (≥ 0.604 / ≥ 0.640). MAIP: eos4zfy `maip_score` in the **library top 0.5%** (≥ 60.1). ChEMBL: eos4an7 `consensus_score` **≥ 0.5**. |
+| c | `molport_ac` | 3,805 | Track 2.1's three doors and chembl confirmation, unchanged (below). |
+| d | `molport_acd` | 1,953 (1,463 scaffolds) | The four STEP 1 antibiotic rows, **plus no β-lactam motif** (eos2xeq `betalactam_motif` < 0.5). |
+| e | `molport_acde` | 217 (153 scaffolds) | All four Gram-positive models below the library p75 (Track 2.1b, below), **and no CO-ADD MRSA or EU-OS S. aureus / E. faecalis score ≥ 0.50**. |
+| f | `molport_acdf` | 109 (95 scaffolds) | Not in e, **and** eos18ie ≥ 0.3, **or** ChEMBL Gram-positive consensus ≥ 0.5 in ≥ 2 of 3 (eos8lcw, eos81zy, eos5q52) confirmed by any CO-ADD MRSA / EU-OS Gram-positive score ≥ 0.50. |
+
+**Why these cutoffs.**
+- **b, top 0.5%:** neither MMV nor MAIP comes with a recommended cutoff. MAIP's authors, in their
+  2023 prospective screen, took the top ~1% of 7.6M MolPort compounds per method. The user chose
+  0.5% over 1% (430 compounds) and 0.1% (29). eos4an7 is a LazyQSAR rank, so 0.5 is the drug-like
+  p90 (2.94% of MolPort).
+- **b, two of three:** there is no independent malaria model precalculated on MolPort to confirm
+  with, as CO-ADD / EU-OS do for bacteria, so agreement between models plays that role.
+  Routes: MMV + ChEMBL 95, MMV + MAIP 38, MAIP + ChEMBL 31, all three 4.
+- **b, not used:** the two MMV IC50 outputs, MMV HepG2 (eos3le9) and the MAM model (eos80ch).
+- **d, β-lactam:** closes the gap recorded at STEP 1 sign-off (β-lactam motifs survived STEP 1).
+- **e, the 0.50 exclusion:** removes the 20 compounds that the p75 rule keeps but CO-ADD or
+  EU-OS predict Gram-positive active.
+- **f:** built like c's doors. There is no Gram-positive equivalent of GNEProp. The confirmation is
+  nearly all the CO-ADD MRSA MIC model.
+
+**Scaffold representative, per leaf:** b by number of doors, then the mean library percentile of
+the three malaria scores (MMV as the higher of LDH and luminescence); e by the
+`track21b_gramneg_selective` recipe score; f by the `eskape` (breadth) recipe score. Analogues are
+kept and flagged, never removed.
+
+**EU-OS and CO-ADD** are read from the condensed table since 2026-12-08: eos3dys v3 and eos3f8h v3
+are precalculated on all 5.3M compounds (`role = external` in `config/molport_endpoints.csv`). On
+the 24,567 compounds of the earlier local run they agree at Spearman 1.0 on all 29 columns.
+
+**Open, not changed:** c's chembl door and its 0.65 confirmation are LazyQSAR ranks (0.5 = drug-like
+p90, 0.65 = p99, the documented decision boundary), not "each classifier's own decision boundary"
+as the Track 2.1 note below says.
+
+```bash
+python scripts/26_molport_recipes.py                  # the tree
+python scripts/26_molport_recipes.py --recipes all    # the older recipes
+```
+
+Outputs: `26_molport_{ab,acde,acdf}_selection.csv`, `26_tree_counts.csv`, `26_step_{a..f}.csv`
+(what each criterion admits or removes) and `26_tree_summary.csv`.
+
+### The older recipes
 Applies **fourteen** selection recipes to the condensed table and writes ~100 scaffold-diverse
-compounds each to `output/26_molport_recipes/`, plus `26_recipe_summary.csv`.
+compounds each to `output/26_molport_recipes/`, plus `26_recipe_summary.csv`. Their shared STEP 1
+is, since 2026-12-08, step a plus the four antibiotic rows of step d: the 2026-12-07 STEP 1 plus
+the CO-ADD toxicity filters. The track gates no longer apply CO-ADD toxicity themselves.
 **Model versions (2026-12-07):** every column name is `{model}_{vMajor}__{column}` at the Airtable snapshot's
 version, as step 25 writes it: the `version` columns of `config/molport_endpoints.csv` and
 `config/molport_recipe_blocks.csv` and the names written in the script were moved to the snapshot (the 15 ChEMBL
