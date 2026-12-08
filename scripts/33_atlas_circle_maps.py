@@ -6,8 +6,8 @@ over a larger library (for example a percentile over the full MolPort; user deci
 step 22's geography with no colour fill. Every tile with columns in the table gets one circle, coloured by
 the mean value: the mean over compounds of each column (missing values skipped), then the mean over the tile's
 columns in the table (user decision 2026-12-08: one circle per tile). Colour: cool-warm (cobalt, white at 0.5,
-crimson) on a fixed 0–1 scale; area proportional to the distance from 0.5, also on a fixed scale (user decision
-2026-12-08). The values themselves are never clipped or rescaled (values outside 0–1 take the end colours).
+crimson) on a fixed 0–1 scale; diameter proportional to the distance from 0.5 (area grows with its square, so the
+extremes stand out), also on a fixed scale (user decision 2026-12-08). The values themselves are never clipped or rescaled (values outside 0–1 take the end colours).
 
 **Column matching (user decision 2026-12-08: exact version only).** Columns are named
 ``{model}_{vN}__{column}`` (the form of step 25's condensed table). A column is used when ``model:column`` is

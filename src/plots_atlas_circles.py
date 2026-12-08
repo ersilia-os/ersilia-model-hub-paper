@@ -2,9 +2,10 @@
 
 The sheet is the geography of the terrain maps (``draw_sheet`` with no tint: white land, borders, category
 stripes and names). Each tile with a value gets one circle placed on the tile. Colour: a cool-warm palette (cobalt, white at 0.5,
-crimson), so cool means below the library median and warm above. Area: proportional to the distance from 0.5
-(user decision 2026-12-08), on a fixed scale (``CIRCLE_MAX_DIAMETER`` at 0 or 1), so maps compare directly and
-tiles where the set is typical shrink to dots.
+crimson), so cool means below the library median and warm above. Diameter: proportional to the distance from 0.5,
+so area grows with its square and the extremes stand out (user decision 2026-12-08; it was area proportional to the
+distance until then). Fixed scale (``CIRCLE_MAX_DIAMETER`` at 0 or 1), so maps compare directly and tiles where the
+set is typical shrink to dots.
 """
 
 import numpy as np
@@ -24,9 +25,9 @@ SIZE_KEY_STEPS = (0.05, 0.15, 0.3, 0.5)
 
 
 def circle_diameter(value):
-    """Diameter (cells) whose area is proportional to ``|value - 0.5|``; 0.5 gives no circle."""
+    """Diameter (cells) proportional to ``|value - 0.5|``, so the extremes stand out; 0.5 gives no circle."""
     d = np.clip(np.abs(np.asarray(value, dtype=float) - 0.5), 0.0, 0.5)
-    return CIRCLE_MAX_DIAMETER * np.sqrt(d / 0.5)
+    return CIRCLE_MAX_DIAMETER * d / 0.5
 
 
 def tile_anchors(geo):
