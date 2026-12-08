@@ -3118,7 +3118,12 @@ python scripts/26_molport_recipes.py --recipes all    # the older recipes
 ```
 
 Outputs: `26_molport_{ab,acde,acdf}_selection.csv`, `26_tree_counts.csv`, `26_step_{a..f}.csv`
-(what each criterion admits or removes) and `26_tree_summary.csv`.
+(what each criterion admits or removes) and `26_tree_summary.csv`. `26_tree_percentiles.csv` feeds the step 34
+dots: for each dataset and each of the 107 columns the tree filters on, the mean MolPort percentile (mid-rank over
+all 5,322,799 compounds). Each column carries the direction its step favours (user sign-off 2026-12-08): `lower`
+for toxicity, alerts, ChemFH, antibiotic classes and similarity, abx_score, logP; `higher` for QED, complexity and
+every malaria and Gram-negative activity column; `range` for molecular weight (kept between two bounds, never
+turned); `grampos` for the Gram-positive columns, favourable low on the narrow leaf and high on the broad one.
 
 ### The older recipes
 Applies **fourteen** selection recipes to the condensed table and writes ~100 scaffold-diverse
@@ -3876,6 +3881,13 @@ are labelled F1–F6, not a–f, so they are not confused with panel letters; da
 cannot span 1.56 M to 109. No counts are printed. **Colour:** the atlas country of the step's models (F1 amber then
 cobalt, drug-likeness and alerts then toxicity; F2 antiparasitic; F3, F5, F6 antibacterial; F4 antibiotic classes). The
 model lists are a constant in `src/plots_molport_pipeline.py` that mirrors step 26.
+**Dots (user decision 2026-12-08):** on each map, one dot per atlas tile holding a column the tree filters on (84
+tiles), at the step 33 tile anchor. Value: the dataset's mean MolPort percentile from `26_tree_percentiles.csv`,
+turned so that high is favourable, averaged over the tile's pipeline columns. All columns are on the atlas at the
+version step 26 reads, so no name matching across versions is needed. **Size:** 0.3 mm across at 0.5, growing with
+the square root of the distance from 0.5 to 1.6 mm at 0 or 1. **Colour:** crimson (0), white (0.5), lime (1), on a
+fixed 0–1 scale. Binary columns (alerts, motifs, classes) are heavily tied, so a set that drops every flagged
+compound moves only a little from 0.5.
 
 ## 29_literature_novelty_gradient.py
 Compares Hub recognition across the `gradient` tiers. **Primary readout, fixed before the

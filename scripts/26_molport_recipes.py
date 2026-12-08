@@ -1779,6 +1779,90 @@ def scaffold_count(smiles):
     return int(scaffolds[scaffolds != ""].nunique() + (scaffolds == "").sum())
 
 
+def tree_columns(parts):
+    """Every column a step of the tree filters on, with the direction the step favours.
+
+    Assembled from the constants the steps use, so it follows them. Directions (user sign-off
+    2026-12-08): ``higher`` or ``lower`` is favourable; ``range`` (molecular weight, kept between
+    two bounds) has none; ``grampos`` is favourable low for the narrow leaf and high for the broad
+    one.
+
+    Parameters
+    ----------
+    parts : list of str
+        Parquet part paths.
+
+    Returns
+    -------
+    list of (str, str)
+        (column, direction), each column once.
+    """
+    available = set(pq.ParquetFile(parts[0]).schema.names)
+    classes = sorted(c for c in available if c.startswith("eos19mt_v3__"))
+    out = [("eos7m30_v1__molecular_weight", "range"), ("eos7m30_v1__qed", "higher"),
+           ("eos7m30_v1__logp", "lower"), ("eos12x7_v1__nsps_score", "higher")]
+    lower = (
+        ["eos2xeq_v2__has_pains", "eos2xeq_v2__has_brenk"]
+        + [f"eos7ye0_v3__{c}" for c in STEP1_CHEMFH]
+        + ["eos42ez_v1__cytotoxicity_hepg2", "eos42ez_v1__cytotoxicity_hskmc",
+           "eos42ez_v1__cytotoxicity_imr90"]
+        + [f"eos7m30_v1__{c}" for c in STEP1_TOX21]
+        + COADD_TOX
+        + classes
+        + ["eos2xeq_v2__is_sim_known_ab", "eos6ojg_v1__num_sim_0_3_all",
+           "eos11sm_v1__abx_score", NOVEL_BETALACTAM]
+    )
+    higher = (
+        MALARIA_MMV + [MALARIA_MAIP, MALARIA_CHEMBL]
+        + list(TRACK21_GNEPROP) + list(TRACK21_COLLINS) + TRACK21_CHEMBL + TRACK21_CONFIRM
+    )
+    grampos = TRACK21B_GRAMPOS + BROAD_CHEMBL + list(TRACK22_COLLINS) + TRACK22_CONFIRM
+    out += [(c, "lower") for c in lower] + [(c, "higher") for c in higher]
+    out += [(c, "grampos") for c in grampos]
+    seen = {}
+    for col, direction in out:
+        seen.setdefault(col, direction)
+    return list(seen.items())
+
+
+def tree_percentiles(parts, datasets, group_size=16):
+    """Mean MolPort percentile of every tree column over each dataset of the tree.
+
+    The percentile is the mid-rank over all screenable MolPort compounds (the share below, ties
+    counted half; missing values stay missing), as in tools/molport_scaled_sample.py. Feeds the
+    pipeline dots of step 34.
+
+    Parameters
+    ----------
+    parts : list of str
+        Parquet part paths.
+    datasets : dict
+        Dataset name -> boolean mask aligned to read_columns' row order (None: every compound).
+    group_size : int
+        Columns read at a time, to bound memory.
+
+    Returns
+    -------
+    list of dict
+        One row per dataset and column: dataset, column, direction, mean_percentile, n.
+    """
+    columns = tree_columns(parts)
+    require_columns(parts, [c for c, _ in columns], "Tree percentiles")
+    rows = []
+    for i in range(0, len(columns), group_size):
+        group = columns[i:i + group_size]
+        df = read_columns(parts, [c for c, _ in group])
+        for col, direction in group:
+            values = df[col]
+            pct = (values.rank(method="average") - 0.5) / values.notna().sum()
+            for name, mask in datasets.items():
+                sel = pct if mask is None else pct[mask.to_numpy()]
+                rows.append({"dataset": name, "column": col, "direction": direction,
+                             "mean_percentile": float(sel.mean()),
+                             "n": int(sel.notna().sum())})
+    return rows
+
+
 def write_records(name, record):
     """Write one step's record to output_dir and echo it."""
     path = os.path.join(output_dir, f"26_{name}.csv")
@@ -1882,6 +1966,8 @@ def run_tree(cfg, blocks, parts, clean, catalogue, abx_library, pool_size):
         scaf = "" if pd.isna(row["scaffolds"]) else f"  ({row['scaffolds']:,} scaffolds)"
         print(f"      {name:<14}{n:>10,}{scaf}")
     write_records("tree_counts", counts)
+    print("\n  mean MolPort percentile of each tree column per dataset (step 34)")
+    write_records("tree_percentiles", tree_percentiles(parts, datasets))
 
     for leaf, table in leaves.items():
         path = os.path.join(output_dir, f"26_{leaf}_selection.csv")

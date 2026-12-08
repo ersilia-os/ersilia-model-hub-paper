@@ -1,16 +1,22 @@
-"""Step 34 - the MolPort selection pipeline as blank atlas maps joined by bands.
+"""Step 34 - the MolPort selection pipeline as white atlas maps joined by bands, with the pipeline's tiles as dots.
 
 A 2 x 6 cell panel (180 x 60 mm, the full page width) for the second half of the atlas figure: the step 26
 selection tree (steps F1 to F6, datasets molport_data to molport_acdf) drawn as seven blank 21.6 mm atlas maps
 joined by bands. A band's width follows the compounds its step keeps (log scale, ``MM_PER_DECADE`` in
 ``src/plots_molport_pipeline.py``); its colour is the atlas country of the step's models. No counts are printed.
 
+On each map, one dot per atlas tile holding a column that step 26 filters on (84 tiles, 107 columns): the
+dataset's mean MolPort percentile, turned so that high is favourable (directions signed off 2026-12-08, recorded
+by step 26). Small and white at 0.5; larger and greener towards 1, larger and redder towards 0.
+
 The model lists per step are a constant in ``src/plots_molport_pipeline.py`` that mirrors step 26.
 
 Inputs
 ------
-output/26_molport_recipes/26_tree_counts.csv  (compounds per dataset)
-output/22_atlas_terrain_maps/22_geography.json (map borders)
+output/26_molport_recipes/26_tree_counts.csv        (compounds per dataset)
+output/26_molport_recipes/26_tree_percentiles.csv   (mean MolPort percentile per dataset and column)
+output/20_endpoint_atlas_layout/20_atlas_layout.csv, 20_tiles.csv, 20_tile_members.csv   (step 20: the
+    geography, shared with steps 22 and 33, and the tile of each column)
 
 Outputs
 -------
@@ -19,7 +25,6 @@ output/34_molport_pipeline/pdf/34_molport_pipeline.pdf
 output/34_molport_pipeline/figure_cells.json
 """
 
-import json
 import os
 import sys
 
@@ -29,11 +34,13 @@ import pandas as pd
 root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
-from plots_molport_pipeline import STEPS, MolportPipelinePlot, band_width
+from atlas_geography import atlas_geography
+from plots_atlas_circles import tile_anchors
+from plots_molport_pipeline import STEPS, MolportPipelinePlot, band_width, tile_values
 from plotting_utils import merge_figure_cells
 
 recipes_dir = os.path.join(root, "..", "output", "26_molport_recipes")
-terrain_dir = os.path.join(root, "..", "output", "22_atlas_terrain_maps")
+atlas_dir = os.path.join(root, "..", "output", "20_endpoint_atlas_layout")
 output_dir = os.path.join(root, "..", "output", "34_molport_pipeline")
 os.makedirs(output_dir, exist_ok=True)
 
@@ -49,14 +56,19 @@ def _save_keeping_layout(plot, folder):
 
 
 def main():
-    with open(os.path.join(terrain_dir, "22_geography.json")) as f:
-        geo = json.load(f)
+    geo = atlas_geography(
+        pd.read_csv(os.path.join(atlas_dir, "20_atlas_layout.csv")),
+        pd.read_csv(os.path.join(atlas_dir, "20_tiles.csv")),
+    )
+    members = pd.read_csv(os.path.join(atlas_dir, "20_tile_members.csv"))
+    percentiles = pd.read_csv(os.path.join(recipes_dir, "26_tree_percentiles.csv"))
+    values = tile_values(percentiles, members)
     counts = (
         pd.read_csv(os.path.join(recipes_dir, "26_tree_counts.csv"))
         .set_index("dataset")["compounds"]
         .to_dict()
     )
-    plot = MolportPipelinePlot(geo, counts)
+    plot = MolportPipelinePlot(geo, counts, tile_anchors(geo), values)
     if not plot.is_available:
         sys.exit("missing geography or step 26 counts")
     plot.fig.set_layout_engine("none")
@@ -66,7 +78,11 @@ def main():
         f"saved {plot.name} ({plot.cells[0]} x {plot.cells[1]} cells) -> {output_dir}"
     )
     for step, (dataset, _, _) in STEPS.items():
-        print(f"  {step} {dataset:<14} band {band_width(counts[dataset]):.2f} mm")
+        v = pd.Series(values[dataset])
+        print(
+            f"  {step} {dataset:<14} band {band_width(counts[dataset]):.2f} mm, "
+            f"{len(v)} dots, value {v.min():.2f}-{v.max():.2f}"
+        )
 
 
 if __name__ == "__main__":
