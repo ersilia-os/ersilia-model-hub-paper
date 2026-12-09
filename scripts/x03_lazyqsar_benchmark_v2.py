@@ -454,7 +454,7 @@ def draw_journey(bar_left: float) -> str:
         out.append(text(cx, yb, s, size=FS_BIG, anchor="middle"))
         return cx + r
 
-    seg = 170
+    seg = 130
     out.append(pipe(x, x + seg, y, STEP["data"]))
     out.append(italic(x + seg / 2, above, "Data used to train", size=FS_SMALL, anchor="middle"))
     x = circled_label(x + seg, "Fit")
@@ -463,13 +463,17 @@ def draw_journey(bar_left: float) -> str:
         out.append(pipe(x + k * sub, x + (k + 1) * sub, y, STEP[name]))
         out.append(text(x + (k + 0.5) * sub, above, str(k + 1), size=FS_SMALL, weight=700,
                         fill=STEP[name], anchor="middle"))
-    x += 4 * sub + gap
-    w_model = text_width("Model", FS_BIG)
-    out.append(box_icon(x + w_model / 2, y - 44, 30))
-    x = step_label(x, "Model")
-    seg = 150
+    x += 4 * sub
+    # "Packed model" in a black-outlined box that the pipes run into, box icon on top
+    w_model = text_width("Packed model", FS_BIG) + 2 * 12
+    h_model = 52
+    out.append(rect(x, y - h_model / 2, w_model, h_model, fill="#ffffff", stroke=INK, sw=1.5, rx=8))
+    out.append(text(x + w_model / 2, yb, "Packed model", size=FS_BIG, anchor="middle"))
+    out.append(box_icon(x + w_model / 2, y - h_model / 2 - 24, 30))
+    x += w_model
+    seg = 100
     out.append(pipe(x, x + seg, y, STEP["model"]))
-    out.append(italic(x + seg / 2, above, "Packed", size=FS_SMALL, anchor="middle"))
+    out.append(italic(x + seg / 2, above, "Used to", size=FS_SMALL, anchor="middle"))
     x = circled_label(x + seg, "Predict")
     out.append(pipe(x, bar_left - 8, y, STEP["score"], w=4, dash="9 6"))
     out.append(italic((x + bar_left - 8) / 2, y - 12, "Score", size=FS_SMALL, anchor="middle"))
@@ -698,7 +702,8 @@ def build_bars(height_mm: float) -> tuple[str, float, float, float, tuple[float,
     stylia.set_format("print")
     stylia.set_style("article")
     # npg colours not used in panel a, so the bars do not read as pipeline steps
-    mode_colors = {"none": NPG["silver"], "fast": NPG["periwinkle"], "slow": NPG["fuchsia"]}
+    # softened (70% colour, 30% white) so the bars sit back from the scheme
+    mode_colors = {m: tint(NPG[c], 0.7) for m, c in [("none", "silver"), ("fast", "periwinkle"), ("slow", "fuchsia")]}
 
     fig, axs = stylia.create_figure(nrows=2, ncols=1, width=1.0, height=1.0)
     fig.set_size_inches(fig.get_size_inches()[0], height_mm / 25.4)
