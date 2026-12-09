@@ -84,7 +84,7 @@ ARIAL_BOLD_TTF = find_font("Arial Bold.ttf")
 # =============================================================================
 
 
-W, H = 1600, 566  # canvas px (same size as the v1 scheme)
+W, H = 1600, 542  # canvas px (v1 scheme is 566 tall; v2 tiles are 24 px shorter)
 PAGE_W_MM = 180  # stylia print width (Nature two-column); height follows the aspect ratio
 
 # --------------------------------------------------------------------------- style
@@ -333,7 +333,7 @@ X_LEFT, X_RIGHT = SCHEME_MARGIN, W - SCHEME_MARGIN
 TILE_W = (X_RIGHT - X_LEFT - 4 * GUTTER) / 5
 TILE_XS = [X_LEFT + i * (TILE_W + GUTTER) for i in range(5)]
 TOP_Y0, TOP_Y1 = 20, 208  # training-data tile and funnel (TOP_Y1 + GUTTER = ROW_Y0)
-ROW_Y0, ROW_Y1 = 222, 546  # the five step tiles
+ROW_Y0, ROW_Y1 = 222, 522  # the five step tiles
 Y_PIPE = 110
 # Header square: as tall as the title's capital letters, from the cap line down to the baseline, so it
 # lines up exactly with the text (cap height measured from the Arial file at the title size).
