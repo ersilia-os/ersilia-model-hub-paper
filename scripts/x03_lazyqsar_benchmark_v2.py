@@ -488,9 +488,9 @@ def draw_describe(x: float) -> str:
         for c in range(n_feat):
             cx = strip_x + c * pitch
             if kind == "bits":
-                out.append(rect(cx, base - 14, pitch - 1, 16, fill=INK if bits[c] else "#ffffff"))
+                out.append(rect(cx, base - 14, pitch - 1, 16, fill=color if bits[c] else tint(color, 0.15)))
             elif kind == "vals":
-                out.append(rect(cx, base + 2 - vals[c], pitch - 1, vals[c], fill=INK))
+                out.append(rect(cx, base + 2 - vals[c], pitch - 1, vals[c], fill=color))
             else:
                 out.append(rect(cx, base - 14, pitch - 1, 16, fill=color,
                                 extra=f'fill-opacity="{0.15 + 0.85 * emb[kind][c]:.2f}"'))
