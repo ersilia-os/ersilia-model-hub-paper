@@ -3748,6 +3748,26 @@ public output column of each sub-model, mapped through the model's `reports.csv`
 staged files; writes `output/x02_pathogen_model_summary_table/pathogen_model_summary_table.csv`.
 
 ## x03_lazyqsar_benchmark.py
-Supplementary figure: LazyQSAR v3.4.2 on 13 TDC benchmarks (AUROC and AUPR) against the best Polaris leaderboard score
-of each benchmark's official metric. Reads `data/raw/lazyqsar_benchmark/all_results.csv` and `polaris_reference.csv`
-(both staged by step 00); writes `output/x03_lazyqsar_benchmark/`.
+Supplementary figure on LazyQSAR, in three panels. **a:** the method scheme in the look of the Ersilia Model Hub
+infographic: light grey tiles, one stylia npg colour per step with a numbered square and an underlined title, italic
+names on thin tree lines, and the flow (training data, Fit, Packed model, Predict, compound library) drawn as coloured
+pipes ending in a funnel of selected compounds. Its content (fit: describe, select, learn, combine; predict: score) and
+the RDKit molecule drawing come from `make_figure.py` in `dante:/aloy/home/acomajuncosa/Ersilia/lazy-qsar/figure/`;
+it was restyled on 2026-12-07/09 and the original drawing was dropped. **b, c:** LazyQSAR v3.9.0 on 13 TDC benchmarks
+(AUROC, AUPR) against the best Polaris leaderboard score of each benchmark's official metric. Reads
+`data/raw/lazyqsar_benchmark/all_results.csv` and `polaris_reference.csv` (both staged by step 00); writes
+`Figure_SX.svg`, `.pdf` and `.png` to `output/x03_lazyqsar_benchmark/`.
+**Colours:** each step in a has its own npg colour (data lime, describe turquoise, select amber, learn cobalt, combine
+orchid, model tangerine, score crimson). b and c use the npg colours a does not (RF silver, LazyQSAR fast periwinkle,
+slow fuchsia), softened to 70% colour so the bars sit back from the scheme.
+**Layout:** the scheme and the matplotlib panels are both 180 mm wide; they are stacked as SVG and converted with
+`rsvg-convert` (conda-forge `librsvg`), so the PDF stays vector. The scheme is scaled so its content spans the plot
+frames of b and c (10.3–178.2 mm); b+c are as tall as a (61.8 mm), and the figure is 180 × 130.6 mm. It needs
+`Arial.ttf` and `Arial Bold.ttf` in `~/.fonts` or `~/.local/share/fonts` (not in the repo). Panel letters and the
+combined layout depart from `docs/figure_conventions.md` on purpose.
+**Version:** `LAZYQSAR_VERSION` in `src/default.py` sets the results folder step 00 downloads
+(`ersilia-ml-benchmark/output/lazyqsar/{version}/` in `eosvc-public`). It is `v3.9.0`, the run on
+the Polaris data (`data_source = polaris`), published on 2026-12-07; it replaced `v3.4.2` on the same day. The
+`v3.9.0-eosbench` run (same benchmarks, `data_source = eosbench`) is not used. The Polaris reference lines are unchanged:
+the pinned `defaults.py` best scores equal the rank-1 scores of v3.9.0's `leaderboard_reference.csv`.
+

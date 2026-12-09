@@ -44,3 +44,5 @@ eosquality==0.4.1
 # RuntimeError on ANY difference, so 2026.3.2+ cannot load the canonical index at all.
 # eosquality 0.4.1 pins the same version. This pin binds the whole `paper` env.
 rdkit==2026.3.1
+# Not pip-installable: x03 needs rsvg-convert, from conda-forge (tested with librsvg 2.58.4):
+#     conda install -c conda-forge librsvg
