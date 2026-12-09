@@ -445,10 +445,19 @@ def draw_journey(bar_left: float) -> str:
         out.append(text(x, yb, s, size=FS_BIG))
         return x + text_width(s, FS_BIG) + gap
 
+    def circled_label(x, s):
+        # blank circle (black outline) whose left edge meets the incoming pipe; returns its right edge
+        r = text_width("Predict", FS_BIG) / 2 + 10  # one size for both circles, set by the longer word
+        cx = x + r
+        out.append(f'<circle cx="{cx:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="#ffffff" stroke="{INK}" '
+                   f'stroke-width="1.5"/>')
+        out.append(text(cx, yb, s, size=FS_BIG, anchor="middle"))
+        return cx + r
+
     seg = 170
     out.append(pipe(x, x + seg, y, STEP["data"]))
     out.append(italic(x + seg / 2, above, "Data used to train", size=FS_SMALL, anchor="middle"))
-    x = step_label(x + seg + gap, "Fit")
+    x = circled_label(x + seg, "Fit")
     sub = 60
     for k, name in enumerate(FIT_STEPS):
         out.append(pipe(x + k * sub, x + (k + 1) * sub, y, STEP[name]))
@@ -461,7 +470,7 @@ def draw_journey(bar_left: float) -> str:
     seg = 150
     out.append(pipe(x, x + seg, y, STEP["model"]))
     out.append(italic(x + seg / 2, above, "Packed", size=FS_SMALL, anchor="middle"))
-    x = step_label(x + seg + gap, "Predict")
+    x = circled_label(x + seg, "Predict")
     out.append(pipe(x, bar_left - 8, y, STEP["score"], w=4, dash="9 6"))
     out.append(italic((x + bar_left - 8) / 2, y - 12, "Score", size=FS_SMALL, anchor="middle"))
     return "".join(out)
@@ -688,7 +697,8 @@ def build_bars(height_mm: float) -> tuple[str, float, float, float, tuple[float,
 
     stylia.set_format("print")
     stylia.set_style("article")
-    mode_colors = {"none": NPG["silver"], "fast": NPG["cobalt"], "slow": NPG["crimson"]}  # same npg hexes as panel a
+    # npg colours not used in panel a, so the bars do not read as pipeline steps
+    mode_colors = {"none": NPG["silver"], "fast": NPG["periwinkle"], "slow": NPG["fuchsia"]}
 
     fig, axs = stylia.create_figure(nrows=2, ncols=1, width=1.0, height=1.0)
     fig.set_size_inches(fig.get_size_inches()[0], height_mm / 25.4)
