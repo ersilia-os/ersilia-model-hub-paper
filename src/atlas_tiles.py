@@ -21,7 +21,51 @@ from scipy.cluster.hierarchy import fcluster, linkage
 from scipy.spatial.distance import squareform
 
 
-def build_tiles(affinity, tiers, categories, cut, tier_weights):
+def cap_shares(weights, cap):
+    """Limit every weight to ``cap`` of the total, handing the excess to the others in proportion.
+
+    Parameters
+    ----------
+    weights : numpy.ndarray
+        Tile weights (positive).
+    cap : float or None
+        Largest share of the total any weight may hold, in (0, 1); None leaves the weights as they are.
+
+    Returns
+    -------
+    numpy.ndarray
+        Weights with the same total and no weight above ``cap`` of it.
+    """
+    w = np.asarray(weights, dtype=float).copy()
+    if cap is None:
+        return w
+    total = w.sum()
+    limit = cap * total
+    if limit * len(w) < total:
+        raise ValueError(f"A cap of {cap} of the total cannot hold {len(w)} tiles")
+    for _ in range(100):
+        over = w > limit * (1 + 1e-12)
+        if not over.any():
+            break
+        excess = (w[over] - limit).sum()
+        w[over] = limit
+        free = ~over & (w < limit)
+        w[free] += excess * w[free] / w[free].sum()
+    return w
+
+
+def build_tiles(
+    affinity,
+    tiers,
+    categories,
+    cut,
+    tier_weights,
+    footprint=None,
+    damping=0.0,
+    gain=0.0,
+    tile_cap=None,
+    endpoint_factor=None,
+):
     """Cluster the tiered endpoint columns into tiles.
 
     Parameters
@@ -36,6 +80,17 @@ def build_tiles(affinity, tiers, categories, cut, tier_weights):
         Mean affinity inside a cluster must be at least this (0.7 = the sign-off value).
     tier_weights : dict
         Weight per tier, e.g. ``{1: 4, 2: 2, 3: 1}``.
+    footprint : dict, optional
+        Analysis steps of the paper that name each model (``model_id`` -> steps); missing models count 0.
+    damping : float
+        A model's columns are weighted by ``(columns of the model) ** -damping`` (0 = as the tiers alone, 1 = one
+        share per model).
+    gain : float
+        Columns are weighted by ``1 + gain * steps`` of their model.
+    endpoint_factor : dict, optional
+        Importance factor per endpoint (``model_id:column`` -> factor, default 1), multiplied into the weight.
+    tile_cap : float, optional
+        Largest share of the summed weight a tile may hold (see :func:`cap_shares`).
 
     Returns
     -------
@@ -57,7 +112,9 @@ def build_tiles(affinity, tiers, categories, cut, tier_weights):
     tiers["endpoint"] = tiers["model_id"] + ":" + tiers["column_name"]
     missing = [e for e in tiers["endpoint"] if e not in affinity.index]
     if missing:
-        raise KeyError(f"{len(missing)} tiered columns are not in the affinity matrix: {missing[:5]}")
+        raise KeyError(
+            f"{len(missing)} tiered columns are not in the affinity matrix: {missing[:5]}"
+        )
     keep = (categories.loc[tiers["endpoint"], "country"] != "Excluded").to_numpy()
     tiers = tiers[keep].sort_values("endpoint").reset_index(drop=True)
     eps = list(tiers["endpoint"])
@@ -71,19 +128,41 @@ def build_tiles(affinity, tiers, categories, cut, tier_weights):
     rank = {c: i for i, c in enumerate(first.index)}
     tile_idx = np.array([rank[c] for c in cluster])
     size = np.bincount(tile_idx)
+    n_model = tiers.groupby("model_id")["model_id"].transform("size").to_numpy(float)
+    steps = tiers["model_id"].map(footprint or {}).fillna(0).to_numpy(float)
+    factor = n_model**-damping * (1.0 + gain * steps)
+    factor *= tiers["endpoint"].map(endpoint_factor or {}).fillna(1.0).to_numpy(float)
+    base = tiers["tier"].map(tier_weights).to_numpy(float) / size[tile_idx]
+    # The factor redistributes area between models; it must not change the map's size (the grid follows the summed
+    # weight, and the fixed Chemical space country would otherwise grow in proportion), so the total stays as without it.
+    factor *= base.sum() / (base * factor).sum()
     members = pd.DataFrame(
         {
             "endpoint": eps,
             "tile": [f"tile{t:03d}" for t in tile_idx],
             "tier": tiers["tier"].to_numpy(),
-            "weight": tiers["tier"].map(tier_weights).to_numpy(float) / size[tile_idx],
+            "weight": base * factor,
             "country": categories.loc[eps, "country"].to_numpy(),
             "province": categories.loc[eps, "province"].fillna("").to_numpy(),
         }
     )
+    if tile_cap is not None:
+        tile_sum = members.groupby("tile")["weight"].transform("sum")
+        names = sorted(members["tile"].unique())
+        capped = pd.Series(
+            cap_shares(
+                members.groupby("tile")["weight"].sum().loc[names].to_numpy(), tile_cap
+            ),
+            index=names,
+        )
+        members["weight"] *= members["tile"].map(capped) / tile_sum
     rows = []
     for t, g in members.groupby("tile", sort=True):
-        by = g.groupby(["country", "province"]).weight.sum().sort_values(ascending=False, kind="stable")
+        by = (
+            g.groupby(["country", "province"])
+            .weight.sum()
+            .sort_values(ascending=False, kind="stable")
+        )
         best = by.index[0]
         rows.append(
             {
@@ -169,7 +248,9 @@ def expand_tiles(tiles, cells):
     pandas.DataFrame
         ``tile``, ``country``, ``province``; one row per cell, tiles in the order given.
     """
-    out = tiles.loc[tiles.index.repeat(np.asarray(cells)), ["tile", "country", "province"]]
+    out = tiles.loc[
+        tiles.index.repeat(np.asarray(cells)), ["tile", "country", "province"]
+    ]
     return out.reset_index(drop=True)
 
 
@@ -195,7 +276,12 @@ def neighbour_affinity(layout, tile_affinity):
     for (r, c), t in cell.items():
         for step in ((r + 1, c), (r, c + 1)):
             u = cell.get(step)
-            if u is not None and u != t and t in tile_affinity.index and u in tile_affinity.index:
+            if (
+                u is not None
+                and u != t
+                and t in tile_affinity.index
+                and u in tile_affinity.index
+            ):
                 pairs.add(tuple(sorted((t, u))))
     vals = [tile_affinity.at[a, b] for a, b in pairs]
     m = tile_affinity.to_numpy()

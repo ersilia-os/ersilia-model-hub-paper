@@ -162,6 +162,27 @@ def _snap(target, cells):
     return out
 
 
+def _snap_compact(slots, owner, cells, pull, iters):
+    """Like :func:`_snap`, but each group's slots drift to the centroid of the cells it received.
+
+    Repeating the capacity-constrained assignment with slots re-centred on the groups' own cells
+    turns each group into a compact, near-convex region (a balanced Lloyd iteration). ``pull`` is the
+    weight kept on the original target (embedding) position, which preserves the correlation layout:
+    1 gives plain :func:`_snap`, 0 is pure compactness.
+    """
+    slots = np.asarray(slots, dtype=float)
+    owner = np.asarray(owner)
+    base = slots.copy()
+    pick = _snap(slots, cells)
+    for _ in range(iters):
+        for g in np.unique(owner):
+            m = owner == g
+            centre = cells[pick[m]].mean(axis=0)
+            slots[m] = pull * base[m] + (1 - pull) * centre
+        pick = _snap(slots, cells)
+    return pick
+
+
 def _all_cells(grid):
     return np.array([(r, c) for r in range(grid) for c in range(grid)], dtype=float)
 
@@ -188,7 +209,15 @@ def correlation_layout(xy, grid):
 
 
 def territory_layout(
-    xy, countries, provinces, grid, free_country="Unassigned", fixed=None
+    xy,
+    countries,
+    provinces,
+    grid,
+    free_country="Unassigned",
+    fixed=None,
+    pull=1.0,
+    iters=0,
+    pull_by_country=None,
 ):
     """Contiguous territories: every country, then every province, gets exactly its endpoint count.
 
@@ -217,6 +246,10 @@ def territory_layout(
         (n, 2) target ``(row, col)`` positions that replace the embedding for some rows (NaN = use
         the embedding). Used to anchor a country that has no embedding, such as Chemical space; the
         embedding is then scaled on the other rows only.
+    pull, iters : float, int
+        Compactness of countries and provinces (see :func:`_snap_compact`); ``iters=0`` is off.
+    pull_by_country : dict or None
+        Country -> ``pull`` used when splitting that country into provinces (default ``pull``).
 
     Returns
     -------
@@ -262,7 +295,7 @@ def territory_layout(
         owner = np.asarray(owner)
         if not len(slots):
             continue
-        pick = _snap(np.asarray(slots), open_cells)
+        pick = _snap_compact(slots, owner, open_cells, pull, iters)
         for c in group:
             country_cells[c] = open_cells[pick[owner == c]]
         used = np.zeros(len(open_cells), bool)
@@ -279,7 +312,9 @@ def territory_layout(
                 pslots += [target[pm].mean(axis=0)] * len(pm)
                 powner += [p] * len(pm)
             powner = np.asarray(powner)
-            ppick = _snap(np.asarray(pslots), ccells)
+            ppick = _snap_compact(
+                pslots, powner, ccells, (pull_by_country or {}).get(c, pull), iters
+            )
             for p in provs:
                 pm = members[provinces[members] == p]
                 pcells = ccells[ppick[powner == p]]

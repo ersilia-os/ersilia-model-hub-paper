@@ -36,10 +36,24 @@ eosvc download --path output/19_endpoint_pairs
 | 1 | 01 model metadata, 02 hub timeline |
 | 2 | 03 ChEMBL model performance, 04 pathogen circles, 05 EU-OPENSCREEN, 06 CO-ADD |
 | 3 | 07–10 score matrices and endpoint analyses, 11 confounders, 12 E. coli endpoint map, 13–16 projections, 17 eosquality |
-| 4 | 18–19 endpoint cache and pairs, 20–22 endpoints atlas |
+| 4 | 18–19 endpoint cache and pairs, 20–22 endpoints atlas, 23–24 atlas legend and compound panels |
+| Not yet placed | 25–26 MolPort compound selection, 27–29 literature compounds, 30–31 terrain models |
 | Supplementary | x01 ChEMBL curation, x02 model summary table, x03 LazyQSAR benchmark |
 
 Details per script, with the decisions behind them: [`scripts/README.md`](scripts/README.md). Figure format and layout rules: [`docs/figure_conventions.md`](docs/figure_conventions.md). Outputs land in `output/NN_<name>/` (tables, plus `png/` and `pdf/` figures).
+
+## MolPort compound selection (steps 25–26)
+
+Steps 25 and 26 select candidate compounds from the 5.3M-compound MolPort screen, using fourteen antibacterial "recipes": declarative combinations of Model Hub endpoints, each with a stated purpose. The per-model predictions and the catalogue IDs are in this repo's eosvc:
+
+```bash
+eosvc download --path data/raw/molport                    # predictions and catalogue IDs
+eosvc download --path data/raw/chembl_predictions/molport  # the 15 ChEMBL models
+python scripts/25_molport_condense.py                      # -> tmp/molport_condensed/
+python scripts/26_molport_recipes.py                       # -> output/26_molport_recipes/
+```
+
+Design note and per-recipe rationale: [`docs/2026-12-05_molport_recipes.md`](docs/2026-12-05_molport_recipes.md). The recipes are config, not code: `config/molport_recipe_blocks.csv` (what each scores) and `config/molport_recipe_stories.csv` (what each is for), with `config/molport_endpoints.csv` deciding which model columns step 25 condenses.
 
 ## About the Ersilia Open Source Initiative
 

@@ -4,7 +4,7 @@ eos12x7,,Drug-likeness and synthesis,Synthetic accessibility,
 eos157v,,ADMET,Solubility and lipophilicity,
 eos18ie,,Antibacterial,Gram-positive,
 eos19dk,,Excluded,Projection,"chemical-space projection coordinates: they train the Chemical space SOM, not tiles"
-eos19mt,,Antibacterial,Antibiotic classes,model default; column rows override
+eos19mt,,Antibiotic classes,Antibiotic classes,"own country: class-level model, its tiles do not correlate with antibacterial activity tiles; column rows override"
 eos19mt,antifungal,Antifungal,,column assigned by what it measures
 eos1af5,,ADMET,Absorption and permeability,
 eos1amr,,ADMET,Distribution and binding,

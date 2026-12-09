@@ -5,7 +5,7 @@ polylines, name placements). The base map tints each territory with its pale cat
 terrain of a molecule is drawn over the same geography by the molecule maps (added in a later pass).
 
 Map conventions (after the molecular-map session): countries have a white casing and a dark dash-dot
-line, provinces a fine dotted line; names in spaced capitals (countries) and italic letterspaced
+line, provinces a fine dotted line; names in bold title case (countries) and italic letterspaced
 (provinces) set along each territory's main axis; cells holding no endpoint are hatched paper; a
 double neat line with graticule ticks closes the sheet.
 """
@@ -18,13 +18,33 @@ from matplotlib.patches import PathPatch, Rectangle
 from matplotlib.path import Path
 
 from plotting_base import BasePlot
-from plotting_colors import (ATLAS_CONTOUR, ATLAS_CONTOUR_MID, ATLAS_HATCH, ATLAS_INK,
-                             ATLAS_PAPER)
+from plotting_colors import (
+    ATLAS_CONTOUR,
+    ATLAS_CONTOUR_MID,
+    ATLAS_HATCH,
+    ATLAS_INK,
+    ATLAS_PAPER,
+)
 
 PAPER = ATLAS_PAPER
 HATCH = ATLAS_HATCH
-INK = ATLAS_INK  # Ersilia plum: borders, names, frame
+INK = ATLAS_INK  # stylia black: borders, names, frame (the paper's text colour)
+PROVINCE_FIT_FONT = 3.6  # pt: smallest province name that fits inside its territory
+PROVINCE_MIN_FONT = (
+    3.2  # pt: floor when nothing fits (the name then spills over the borders)
+)
 MARGIN = 0.5  # sheet margin around the grid, in cells
+
+
+# White casing under the borders: province width in points, country width in cells (scales with the figure).
+BORDER_DEFAULT = {
+    "prov_casing_lw": 1.6,
+    "prov_lw": 0.5,
+    "prov_casing_alpha": 1.0,
+    "cty_casing": 0.24,
+    "cty_casing_alpha": 1.0,
+    "cty_white_only": False,  # True: the casing is the whole country border (a plain white line)
+}
 
 
 def pale(colour, amount=0.68):
@@ -44,7 +64,7 @@ def sheet_cells(geo, cols=None):
     return (int(round(cols * (nr + 2 * MARGIN) / (nc + 2 * MARGIN))), cols)
 
 
-def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
+def draw_sheet(ax, geo, tint=None, colors=None, tiles=False, border=None):
     """Draw hatched paper, optional territory tint, borders, names and the map-sheet frame.
 
     Parameters
@@ -60,7 +80,11 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
         None (the terrain maps); ``tint`` itself is used when given.
     tiles : bool
         Draw the irregular endpoint tiles (``geo["tiles"]``) as thin white outlines over the terrain.
+    border : dict or None
+        Overrides of ``BORDER_DEFAULT`` (white casing under province and country borders); None keeps the
+        look of the base map.
     """
+    b_ = {**BORDER_DEFAULT, **(border or {})}
     nr, nc = geo["shape"]
     m = MARGIN
     ax.set_xlim(-m, nc + m)
@@ -112,13 +136,19 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
     ]
     # Province borders: fine dotted line on a light casing.
     ax.add_collection(
-        LineCollection(prov, colors="white", linewidths=1.6, zorder=3, capstyle="round")
+        LineCollection(
+            prov,
+            colors=(1, 1, 1, b_["prov_casing_alpha"]),
+            linewidths=b_["prov_casing_lw"],
+            zorder=3,
+            capstyle="round",
+        )
     )
     ax.add_collection(
         LineCollection(
             prov,
             colors=INK,
-            linewidths=0.5,
+            linewidths=b_["prov_lw"],
             linestyles=(0, (0.6, 2.2)),
             zorder=4,
             capstyle="round",
@@ -129,11 +159,15 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
     cell = ax.figure.get_figwidth() * 72.0 / (nc + 2 * m)  # points per cell
     ax.add_collection(
         LineCollection(
-            cty, colors="white", linewidths=0.24 * cell, zorder=5, capstyle="round"
+            cty,
+            colors=(1, 1, 1, b_["cty_casing_alpha"]),
+            linewidths=b_["cty_casing"] * cell,
+            zorder=5,
+            capstyle="round",
         )
     )
     src = tint if tint is not None else colors
-    if src is not None:
+    if src is not None and not b_["cty_white_only"]:
         country_colour = {}
         for ci, cname in enumerate(geo["countries"]):
             first = next(k for k in geo["provinces"] if k[0] == cname)
@@ -151,15 +185,16 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
                 lines, colors=cols, linewidths=0.055 * cell, zorder=5.5, capstyle="butt"
             )
         )
-    ax.add_collection(
-        LineCollection(
-            cty,
-            colors=INK,
-            linewidths=0.05 * cell,
-            linestyles=(0, (5, 1.6, 1, 1.6)),
-            zorder=6,
+    if not b_["cty_white_only"]:
+        ax.add_collection(
+            LineCollection(
+                cty,
+                colors=INK,
+                linewidths=0.05 * cell,
+                linestyles=(0, (5, 1.6, 1, 1.6)),
+                zorder=6,
+            )
         )
-    )
 
     # Cells without an endpoint: an irregular hatched sea with a coastline, above the terrain and
     # the borders so nothing is drawn in the water.
@@ -176,9 +211,7 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
             )
         )
         ax.add_patch(
-            PathPatch(
-                path, facecolor="none", edgecolor=INK, linewidth=0.7, zorder=6.6
-            )
+            PathPatch(path, facecolor="none", edgecolor=INK, linewidth=0.7, zorder=6.6)
         )
 
     ppc = ax.figure.get_figwidth() * 72.0 / (nc + 2 * m)  # points per cell
@@ -198,16 +231,36 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
                 rotation=nm["angle"],
                 fontsize=fs,
                 fontweight="bold",
-                color=INK,
                 path_effects=halo,
                 zorder=8,
             )
         else:
-            text = " ".join(nm["text"])
-            fs = 0.75 * nm["length"] * ppc / (len(nm["text"]) * 0.7)
-            if fs < 3.2:  # territory too small to carry its name legibly
-                continue
-            fs = min(fs, 6.2)
+            # Letterspaced on one line when the territory is long enough; otherwise plain text, then plain text on
+            # two lines, so that no province goes without a name. The font never goes below PROVINCE_MIN_FONT.
+            name = nm["text"]
+            words = name.split()
+            variants = [
+                ("\u200a".join(name), len(name) * 0.7),
+                (name, len(name) * 0.55),
+            ]
+            if len(words) > 1:
+                cut = min(
+                    range(1, len(words)),
+                    key=lambda j: abs(
+                        len(" ".join(words[:j])) - len(" ".join(words[j:]))
+                    ),
+                )
+                lines = (" ".join(words[:cut]), " ".join(words[cut:]))
+                variants.append(("\n".join(lines), max(map(len, lines)) * 0.55))
+            fs, text = 0.0, variants[0][0]
+            for cand, width in variants:
+                size = 0.75 * nm["length"] * ppc / width
+                if size >= PROVINCE_FIT_FONT:
+                    fs, text = size, cand
+                    break
+                if size > fs:
+                    fs, text = size, cand
+            fs = float(np.clip(fs, PROVINCE_MIN_FONT, 6.2))
             ax.text(
                 nm["x"],
                 nm["y"],
@@ -217,7 +270,7 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
                 rotation=nm["angle"],
                 fontsize=fs,
                 fontstyle="italic",
-                color=INK,
+                linespacing=0.95,
                 path_effects=halo,
                 zorder=7,
             )
@@ -235,7 +288,14 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False):
             rects += [(-band, t, band, 1), (nc, t, band, 1)]
         for rect in rects:
             ax.add_patch(
-                Rectangle(rect[:2], rect[2], rect[3], facecolor=INK, edgecolor="none", zorder=9)
+                Rectangle(
+                    rect[:2],
+                    rect[2],
+                    rect[3],
+                    facecolor=INK,
+                    edgecolor="none",
+                    zorder=9,
+                )
             )
     for off, lw in ((0.0, 0.4), (band, 0.4), (m, 0.9)):
         ax.add_patch(
@@ -267,8 +327,10 @@ CONTOUR_STEP = 0.025
 INDEX_STEP = 0.10
 
 
-def draw_terrain(ax, t, rgb, shape):
+def draw_terrain(ax, t, rgb, shape, flat=False, line_scale=1.0):
     """Draw the lit terrain and its contour hierarchy under the territory borders.
+
+    With ``flat`` the colours are drawn as they are (nearest-pixel, no contours): each tile keeps its own colour.
 
     Parameters
     ----------
@@ -278,22 +340,31 @@ def draw_terrain(ax, t, rgb, shape):
         Lit colours from ``atlas_terrain.relief_rgb``.
     shape : tuple of int
         ``(rows, cols)`` of the sheet in cells.
+    line_scale : float
+        Multiplier of the contour line widths, for maps drawn much smaller than a full sheet.
     """
     nr, nc = shape
-    ax.imshow(rgb, extent=(0, nc, nr, 0), interpolation="bilinear", zorder=1)
+    ax.imshow(
+        rgb,
+        extent=(0, nc, nr, 0),
+        interpolation="nearest" if flat else "bilinear",
+        zorder=1,
+    )
+    if flat:
+        return
     ny, nx = t.shape
     xs = (np.arange(nx) + 0.5) / nx * nc
     ys = (np.arange(ny) + 0.5) / ny * nr
     thin = np.arange(CONTOUR_STEP, 1.0, CONTOUR_STEP)
     index = np.arange(INDEX_STEP, 1.0, INDEX_STEP)
     ax.contour(
-        xs, ys, t, levels=thin, colors=ATLAS_CONTOUR, linewidths=0.12, alpha=0.30, zorder=2
+        xs, ys, t, levels=thin, colors=ATLAS_CONTOUR, linewidths=0.12 * line_scale, alpha=0.30, zorder=2
     )
     ax.contour(
-        xs, ys, t, levels=index, colors=ATLAS_CONTOUR, linewidths=0.28, alpha=0.55, zorder=2
+        xs, ys, t, levels=index, colors=ATLAS_CONTOUR, linewidths=0.28 * line_scale, alpha=0.55, zorder=2
     )
     ax.contour(
-        xs, ys, t, levels=[0.5], colors=ATLAS_CONTOUR_MID, linewidths=0.55, alpha=0.85, zorder=2
+        xs, ys, t, levels=[0.5], colors=ATLAS_CONTOUR_MID, linewidths=0.55 * line_scale, alpha=0.85, zorder=2
     )
 
 
@@ -301,14 +372,24 @@ class TerrainMapPlot(BasePlot):
     """One molecule's terrain on the atlas geography."""
 
     def __init__(
-        self, geo, t, rgb, name, colors=None, tiles=False, ax=None, cells=None
+        self,
+        geo,
+        t,
+        rgb,
+        name,
+        colors=None,
+        tiles=False,
+        ax=None,
+        cells=None,
+        border=None,
+        flat=False,
     ):
         if cells is None:
             cells = sheet_cells(geo)
         BasePlot.__init__(self, ax=ax, cells=cells)
         self.name = name
-        draw_sheet(self.ax, geo, tint=None, colors=colors, tiles=tiles)
-        draw_terrain(self.ax, t, rgb, geo["shape"])
+        draw_sheet(self.ax, geo, tint=None, colors=colors, tiles=tiles, border=border)
+        draw_terrain(self.ax, t, rgb, geo["shape"], flat=flat)
 
 
 class TerrainKeyPlot(BasePlot):

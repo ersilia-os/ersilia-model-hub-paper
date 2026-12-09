@@ -2850,19 +2850,23 @@ endpoint cells.
 **Environment:** needs `stylia` (in the `paper` env).
 
 ## 21_molecule_atlas_maps.py
-Builds the molecule x tile matrix for the 214 example molecules in `config/atlas_molecules.csv`: each column's value
+Builds the molecule x tile matrix for the 217 example molecules in `config/atlas_molecules.csv`: each column's value
 is read from the local per-model prediction files (fetched from Isaura by step 00) and converted to a percentile
 against the full 1.35M-compound library; a tile's percentile is the mean of its member columns' percentiles. The
 per-column tables are written too.
 **Molecules:** ChEMBL 37 (2026-05-01) approved small molecules found in the library by exact flat-SMILES match
 (the library is only read): all 154 anti-infectives (WHO ATC J01, J04, P01, J02/D01, P02), plus 30 random
 withdrawn-or-black-box and 30 random other approved drugs (seed 42). Built by `tools/select_atlas_molecules.py`.
+Three more were added by hand on 2026-12-07 for step 24's panel: Terfenadine (CHEMBL17157, withdrawn), Fexofenadine
+(CHEMBL914) and Nilotinib (CHEMBL255863, black box). All three are in the library, matched by exact flat SMILES as
+the tool does; no new predictions were needed. Re-running the tool would drop them (they are not random picks).
 **Percentile:** raw (no direction flip, no threshold). Columns in step 07's matrix are read from it, the others from
-the model's own prediction file. The pair matrix was computed from newer releases of some models than the local
-files, so 56 columns have another name in the file: matched by case (20), by dropping `rank` / `proba` /
-`probability` and reading Roman numerals as digits (35), or as the only unmatched column of a one-column model (1);
-every match is listed in `21_column_map.csv`. **Assumption:** a `*_rank` column is a monotone transform of the file's
-score, so its percentile against the library is the same; not checked against the newer release.
+the model's own prediction file; every column read from a file is listed in `21_column_map.csv`. **Versions:** on
+2026-12-07 every input is on the Airtable snapshot 2026-12-06: the 120 prediction files (116 atlas + 4 chemical-space
+models) carry the snapshot version; step 07's matrix equals those files (all 58 of its models, checked on 3,000
+compounds); and the step 18 cache and step 19 pairs record snapshot versions for every model. All 285 file columns
+now match by exact name. (An earlier run, with step 19 computed from newer releases than the local files, needed 56
+renamed matches and assumed `*_rank` columns were monotone in the file's score; neither applies now.)
 **Missing models:** `eos2b6f`, `eos531m`, `eos7eos`, `eos7s53` and `eos8bpb` had no local prediction file on
 2026-12-01 (37 columns, 21 flat tiles). They were fetched from Isaura the same day with
 `00_download_data.py --annotation-only` (now `--only`; 1,355,109 compounds each; NaN in `eos2b6f` 3.6%, `eos8bpb` 0.9%, none in the others), and
@@ -2948,6 +2952,783 @@ from the average example molecule, as for every endpoint. Designs tried and reje
 separate landmass; a fixed library density with a dot (the same for every molecule).
 **Output:** molecule maps are PNG only (hundreds of files); the base map and colour keys also get a PDF.
 Names: a small country with several provinces (Chemical space) gets a shorter name so its provinces find room for theirs; long province names have short display forms (`SHORT_NAMES` in `src/atlas_geography.py`). Border and name placement are indicative, not data. Needs `stylia` (in the `paper` env).
+
+## 23_atlas_legend_panel.py
+Draws the legend panel of the atlas figure: a numbered miniature of the base map with its tile outlines, and the numbered key of countries and provinces in the
+colours of the map. Numbers (1 to 21, in key order) sit on the provinces and inside the key chips.
+**Size:** 2 x 3 cells = 60 x 90 mm, portrait, one third of the 180 mm page width (user decision, 2026-12-05: the earlier tile
+close-up added little, so the square was dropped for a larger miniature).
+**Antibiotic classes is a country of its own (user decision, 2026-12-05):** `eos19mt` is a class-level model whose 37 tiles
+do not correlate with the antibacterial-activity tiles, so `config/atlas_categories.csv` now sets it as a country (fuchsia).
+Steps 20 and 22 were re-run: it takes 39 cells and Antibacterial keeps 632. Country hues are now fixed in
+`COUNTRY_HUES` (`src/plots_atlas.py`), so a new country no longer shifts the others.
+**Environment:** needs `stylia` (in the `paper` env).
+**Position swap (user decision, 2026-12-05):** Antibiotic classes sits above Drug-likeness on the right edge. Step 20 exchanges
+the centroids of the paired countries in `ATLAS_SWAP_COUNTRIES` (`src/default.py`) before the layout; contiguity is unchanged
+(country 1.000, province 0.997). This removed the small tongue of the Absorption province (tiles `eos39dp:ppb` and
+`eos81ew:pampa5_proba1`) that poked into Drug-likeness.
+**Straight-segment geography (user decision, 2026-12-05):** `build_geography(style="segments")` (default, `src/atlas_geography.py`)
+replaces the noisy winding territories. All tiles are the cells of one power diagram over the sheet (area = the tile's
+grid cells; the 64 SOM cells of a Chemical space province are spread over that province's grid cells), a province is the union
+of its tiles, and country and province borders run along the shared tile edges, so every outline is made of straight
+segments. The old construction stays available as `style="smooth"`. Chemical space cells are stored apart as
+`tiles["lattice_polys"]` and drawn by the legend. Known limits: Antibacterial / Mycobacteria is in two pieces (a small
+fragment next to Permeability) and the country names of Drug-likeness and Chemical space can touch province names.
+The terrain maps in `output/22_atlas_terrain_maps/png` predate this and need step 22 re-run.
+**Border smoothing:** after the power diagram, every border chain is smoothed (25 Laplacian steps of 0.5, `smooth_iter` and
+`smooth_step` in `_build_segment_geography`), junctions and sheet edges pinned, so Chemical space and the other countries lose
+the spikes where small and large tiles interlock; tiles and borders move together and stay straight-edged.
+**Meander (user decision, 2026-12-05):** the first straight-edged version looked like a Voronoi diagram, not a map. Every shared
+tile edge is now cut into pieces of at most 0.3 cells and the whole diagram is displaced by one smooth field (`warp` in
+`_build_segment_geography`: correlation 1.1 cells / amplitude 0.22 cells, plus 0.4 / 0.06; zero on the sheet edge). Shared vertices
+and edge points move together, so tile outlines and borders still coincide; border smoothing was lowered to 8 steps.
+
+
+## 24_atlas_compound_panel.py
+Panel B of the atlas figure: fifteen compound terrain maps (percentile mode) in a 5 x 3 grid, 120 x 90 mm (4 x 3 cells), each captioned with the compound name and its class. Run step 22 first with the same fifteen names:
+`22_atlas_terrain_maps.py --names <the fifteen> --mode percentile --export-arrays`.
+**Compounds** (`COMPOUNDS` in the script, user selection 2026-12-05): Fluconazole, Linezolid, Pretomanid,
+Triclabendazole, Chloroquine, Cloxacillin, Piperacillin, Terfenadine, Fexofenadine, Ciprofloxacin, Miltefosine,
+Nilotinib, Artesunate, Zafirlukast, Emetine. All fifteen are in `config/atlas_molecules.csv` since 2026-12-07 (see
+step 21), so no `--molecule-dir` run is needed. Rebuilt 2026-12-07 on the 2026-12-06 snapshot.
+
+## Layout compactness and geography (2026-12-05)
+Step 20 adds a capacity-constrained Lloyd iteration to the country and province splits (`ATLAS_COMPACT_PULL = 0.25`, `ATLAS_COMPACT_ITERS = 12`). It removed the Mycobacteria exclave (province contiguity 0.997 to 1.000) and raised neighbour affinity (0.232 to 0.240). Step 22 uses the smooth border style with `ATLAS_GEO_SEED = 1`, chosen by eye (seed 42 folded the Chemical space edge). Country names on the maps and in the legend are bold title case, never all capitals.
+
+**Geography spikes (2026-12-05).** Step 22 now uses `ATLAS_GEO_SEED = 6` (compared with seeds 1-6 on the current layout), `ATLAS_GEO_SMOOTH = 0.9` and `ATLAS_GEO_OPEN = 0.7`: after the noise, each territory is morphologically opened (`atlas_geography._open_labels`), which removes slivers and peninsulas narrower than 1.4 cells and rounds wedge tips. All three values were chosen by eye.
+
+## Atlas panels B and terrain colour (2026-12-05)
+**Cell swaps:** `ATLAS_CELL_SWAPS` (`src/default.py`) exchanges three pairs of cells in the finished step 20 layout, chosen by eye, so Toxicity no longer reaches the bottom edge as a wedge. Each tile keeps its province; neighbour affinity changed from 0.240 to 0.239.
+
+**Panel B (step 24):** 5 x 3 maps of 21.6 mm, name and class under each, a percentile colour key along the bottom (ticks at 0, 25, 50, 75, 100 placed through the step 22 logistic stretch). The first four compounds are the review drugs, the other eleven are placeholders. Country borders are a plain white line and contours are thinned (`LINE_SCALE = 0.4`) because the maps are about 22 mm.
+
+**Terrain saturation:** `ATLAS_TERRAIN_SATURATION = 1.0` (`src/default.py`), the palette signed off on 2026-11-30. On 2026-12-05 70% saturation and three alternative palettes (muted hypsometric, even-lightness, cool-to-warm earth with lighter blues) were compared by eye and rejected; the setting stays available for lower values.
+
+## 25_molport_condense.py
+Condenses the MolPort predictions into one queryable table: one parquet part per chunk under
+`tmp/molport_condensed/`, with the columns listed in `config/molport_endpoints.csv` side by side. Runs in
+about a minute (15 ChEMBL models: 533 parts, 3.4 GB, 5,322,799 compounds).
+**Inputs (rewritten 2026-12-07):** one CSV per model in this repo's eosvc, `key, input, <outputs>`, every
+compound in the standardized library order: `data/raw/molport/{model}_{vMajor}.csv`, then
+`data/raw/chembl_predictions/molport/` (the 15 ChEMBL models). No S3 credentials are needed any more; the
+step used to stream the AI2050 chunk files from a private bucket.
+**Versions come from the Airtable snapshot**, not from the config's `version` column: a config row at
+another version is reported and the snapshot version is read; a model absent from the snapshot is skipped.
+Columns are named `{model}_{vMajor}__{column}`. On 2026-12-07, 26 of the 44 configured models were behind
+the snapshot (the 15 ChEMBL models v5/v6 -> v1, and 11 others), so step 26's hard-coded column names and
+the config need updating once all files are uploaded.
+**Missing files stop the step** unless `--allow-missing` is given, which condenses the models present and
+lists the rest (also written to `_manifest.json`). A configured column absent from a file always stops it.
+**Row alignment is asserted, not assumed.** Every chunk compares the `input` column of all models and
+writes nothing on a mismatch, and every file must hold exactly the library's rows.
+**Chunk boundaries:** the per-model files carry none, but step 26 needs them to assign catalogue IDs.
+`config/molport_chunk_sizes.csv` holds the rows per standardized chunk, taken from the table the earlier
+S3 version of this step built with the same alignment check. **22 of the 533 chunks are short** (standardization
+dropped molecules), not only chunks 12 and 34. Checked 2026-12-07: the rewritten step reproduces that table's
+`input` column in all 533 chunks, and the ChEMBL sub-model columns are identical to the v5/v6 values (only
+`consensus_score` changed with v1).
+**Model choices kept from the S3 version:** `eos4k4f` is excluded (run on the raw, not the standardized,
+library); `eos7ike` (eNTRy rules) is excluded for incomplete coverage (417 of 533 chunks); `eos7m30` (ADMET)
+replaces `eos7d58`, which is no longer in the snapshot (same 49 columns).
+**Output location:** `tmp/`, a derived cache rebuilt from `data/raw` in a minute.
+
+## 26_molport_recipes.py
+Applies **fourteen** selection recipes to the condensed table and writes ~100 scaffold-diverse
+compounds each to `output/26_molport_recipes/`, plus `26_recipe_summary.csv`.
+**Model versions (2026-12-07):** every column name is `{model}_{vMajor}__{column}` at the Airtable snapshot's
+version, as step 25 writes it: the `version` columns of `config/molport_endpoints.csv` and
+`config/molport_recipe_blocks.csv` and the names written in the script were moved to the snapshot (the 15 ChEMBL
+models v5/v6 -> v1; eos2xeq v2, eos19mt v3, eos7ye0 v3 and eight more), and `eos7m30` replaces `eos7d58`. Scores
+will change once step 25 is rerun on the new files: the ChEMBL consensus scores changed with v1, and new
+major versions of the other models may give different values.
+
+**Full design note: [`docs/2026-12-05_molport_recipes.md`](../docs/2026-12-05_molport_recipes.md).**
+That file carries the per-recipe rationale, the evidence-quality table and the decisions still
+awaiting sign-off. This section covers only the mechanics.
+
+**Recipes are declared, not coded.** `config/molport_recipe_blocks.csv` holds one row per
+(recipe, block, column) and `config/molport_recipe_stories.csv` holds the narrative purpose of
+each; both are generated by `tools/build_molport_recipe_blocks.py`. Adding a recipe is a config
+change, not a code change. `config/molport_endpoints.csv` keeps one job only: deciding what
+step 25 downloads.
+
+**Scoring — percentile rank, not thresholds.** Each endpoint becomes a percentile rank over the
+library, flipped where `direction == lower`. Absolute cutoffs are never used: `eos5nqn`'s outputs
+have a median of 0.0004 and a 99th percentile of 0.07, so a fixed probability threshold would mean
+something different for every model.
+
+**Three reductions, applied before anything is combined.** This is the most important mechanical
+choice in the design, and it replaces the old flat mean over scored columns:
+
+| reduction | why |
+|---|---|
+| columns -> model (mean) | `eos4an7` emits 52 columns, `eos3804` emits 1. Otherwise one model outvotes another 52:1. |
+| models -> organism (mean) | *S. aureus* has two models, *E. faecium* has one. Otherwise *S. aureus* counts double. |
+| blocks -> score (weighted mean) | activity 1.0; gate, liability, adme, chemotype 0.5. Otherwise a 13-column liability block outvotes a 3-organism activity block. |
+
+The old behaviour weighted a recipe by how many assays happened to be curated for each organism.
+
+**Four scoring modes**, set per recipe in the config:
+
+| mode | definition |
+|---|---|
+| `depth` | mean organism percentile |
+| `breadth` | fraction of organisms above the 99th percentile |
+| `orthogonal` | per organism `min(curated, experimental)`, then `max` across organisms |
+| `selective` | `best - mean(others)`, rescaled to [0,1]; the winning organism is reported per compound |
+
+`orthogonal` takes the **minimum** of the two evidence types on purpose: a compound scores only
+where a ChEMBL-curated consensus model and an independent laboratory whole-cell screen agree, so no
+single over-confident model can carry a hit. Only four organisms have both (*E. coli*,
+*S. aureus*, *A. baumannii*, *N. gonorrhoeae*) - that scarcity is the binding constraint on the
+most rigorous recipe in the set.
+
+One deliberate exception to the mean rule: the `chemotype` block of `novel_chemotype` is reduced
+with **min**, because "belongs to no known antibiotic class" must be governed by the strongest of
+the 38 class matches. Averaging would let an obvious macrolide pass on the 37 classes it is not.
+
+**Every recipe reports spectrum.** `spectrum_breadth` (how many organisms a compound clears at the
+99th percentile) and a per-organism percentile column ride along in every selection, whatever the
+recipe scored, because it is the most useful single piece of context for reading a hit.
+
+**Evidence quality is not uniform and the recipes do not hide it.** Training-set sizes range from
+544,107 compounds (`eos43d6`, *M. tuberculosis*) to 438 (`eos5qya`, *N. gonorrhoeae*) and 96
+(`eos7iak`, *Campylobacter*). The `enteric` and `gonorrhoea` recipes rest on the bottom two and are
+labelled EXPLORATORY in their stories: a hit there is a hypothesis about a model, not a compound.
+
+### STEP 1 — the pre-filter shared by every recipe
+
+**Signed off 2026-12-07. ON by default; disable with `--no-step1`.** One library-wide gate on
+four axes, applied before any recipe-specific scoring, so every recipe ranks within the same
+pool. **It keeps 1,202,677 of 5,322,799 compounds (22.59%).**
+
+Like the novelty filter it is applied *after* percentile ranks are computed and *before* the
+pool cut, so a compound's score never depends on which filter is active — only whether it is
+eligible to be picked.
+
+| axis | criterion | removes alone | removes here | remaining |
+|---|---|---|---|---|
+| physchem | MW 300–600 | 820,815 | 820,815 | 4,501,984 |
+| physchem | QED > 0.4 | 739,751 | 658,893 | 3,843,091 |
+| physchem | logP ≤ 5 | 671,972 | 304,146 | 3,538,945 |
+| physchem | `eos12x7` nsps_score > 12 | 1,723,568 | 909,495 | 2,629,450 |
+| alerts | no PAINS (`eos2xeq`) | 308,037 | 135,370 | 2,494,080 |
+| alerts | no Brenk (`eos2xeq`) | 1,510,130 | 425,845 | 2,068,235 |
+| alerts | ≤ 3 of 7 ChemFH flags (`eos7ye0`) | 872,931 | 87,375 | 1,980,860 |
+| toxicity | HepG2 ≤ 0.2 (`eos42ez`) | 1,624,159 | 340,182 | 1,640,678 |
+| toxicity | HSkMC and IMR90 ≤ 0.5 (`eos42ez`) | 95,233 | 5 | 1,640,673 |
+| toxicity | ≤ 3 of 12 Tox21 > 0.5 (`eos7d58`) | 297,425 | 5,772 | 1,634,901 |
+| antibiotic | no antibiotic class fires (`eos19mt`) | 426,308 | 116,387 | 1,518,514 |
+| antibiotic | not similar to known abx (`eos2xeq`) | 6,112 | 217 | 1,518,297 |
+| antibiotic | no AntibioticDB neighbour at Tc 0.3 (`eos6ojg`) | 1,595,339 | 268,165 | 1,250,132 |
+| antibiotic | `eos11sm` abx_score ≤ 0.2 | 598,916 | 47,455 | **1,202,677** |
+
+"Removes here" is order-dependent and the order above is the one signed off; the 1,202,677
+total is not. Written to `output/26_molport_recipes/23_step1_cascade.csv` on every run.
+
+**Why the Tox21 count and not hERG or DILI.** The ADMET endpoints are not calibrated for an
+absolute cutoff on this library: `dili` has a median of 0.921 and `herg` 0.620, so a 0.5 rule
+would remove 77% and 64% of MolPort on model calibration rather than on toxicity — while
+`nr_ar_lbd` (median 0.010) would remove 0.03%. Requiring *zero* of all 19 endpoints below 0.5
+keeps only 4.4% of the library. STEP 1 therefore counts positives across the **twelve Tox21
+assays proper** (`nr_*`, `sr_*`) and leaves the seven clinical endpoints out. If hERG and DILI
+are ever wanted they belong as within-library percentile ranks, not absolute cutoffs.
+
+**Two criteria are near-inert in this order and are kept only for completeness of the
+methods**: the skeletal-muscle/lung-fibroblast gate removes 5 compounds beyond HepG2 ≤ 0.2,
+and `eos2xeq is_sim_known_ab` removes 217 beyond the class and AntibioticDB filters.
+
+**Known gap.** STEP 1's antibiotic axis supersedes the `--novelty` presets below and omits
+their four structural motifs, so **1,318 β-lactam-motif compounds (0.11% of the pool) survive
+it**. Fluoroquinolone, nitrofuran and carbapenem motifs are removed anyway by Brenk and the
+class filter. Layer `--novelty strong` on top to exclude the β-lactams too.
+
+**The risk to revisit first** if a recipe comes back thin or chemically monotonous is Brenk
+(425,845) plus nsps > 12 (909,495): together 1.33M removed on lead-likeness grounds rather
+than liability grounds. The toxicity gates are not the place to look.
+
+```bash
+python scripts/26_molport_recipes.py                  # STEP 1 on, the signed-off default
+python scripts/26_molport_recipes.py --no-step1       # pre-STEP-1 behaviour
+```
+
+### STEP 2, TRACK 2.1 — Gram-negative, entered through three doors
+
+STEP 2 splits into two tracks, both drawing from the STEP 1 survivors. Track 2.1 asks for
+Gram-negative whole-cell activity. Its eligibility gate is a **union, not a cascade**: a
+compound enters through any door, and the `route` column in the output lists every door that
+admitted it (e.g. `chembl+collins`). Signed off 2026-12-07. Recipe `track21_gramneg`; the
+gate is `track21_entry()` in the script.
+
+| Door | Criterion | Admits (MolPort) |
+|---|---|---|
+| `gneprop` | `eos5nqn` **both** `tolc_activity ≥ 0.2` **and** `hts_activity ≥ 0.2` | 11,147 |
+| `collins` | **either** `eos4e40 inhibition_50um ≥ 0.5` **or** `eos3804 abaumannii_inhibition_probability ≥ 0.5` | 21,054 |
+| `chembl` | `consensus_score ≥ 0.5` in **at least 3 of 5**: `eos5eya` *E. coli*, `eos2e3s` *P. aeruginosa*, `eos6wb7` *K. pneumoniae*, `eos9bpi` *Enterobacter*, `eos21dr` *A. baumannii* | 76,315 |
+| | admitted by more than one door | 5,127 |
+| | **union** | **103,332** |
+| | **union ∩ STEP 1 — the Track 2.1 pool** | **20,351** |
+
+20,351 compounds, 13,492 distinct Murcko scaffolds, median pairwise Tanimoto 0.137. Routes:
+`chembl` 19,471 · `collins` 435 · `gneprop` 315 · `chembl+collins` 127 · `chembl+gneprop` 3.
+Before the `chembl` door was added (earlier the same day) the pool was 880: 318 `gneprop`,
+562 `collins`, 534 scaffolds.
+
+**The `chembl` door, and its two caveats.** 0.5 is each classifier's own decision boundary.
+But it is not equally strict per organism — share of the STEP 1 pool at ≥ 0.5: *E. coli*
+1.0%, *A. baumannii* 2.6%, *K. pneumoniae* 5.4%, *Enterobacter* 6.2%, *P. aeruginosa* 7.3% —
+so a 3-of-5 vote can be met by the three most permissive models alone. And these scores are
+not calibrated like GNEProp (library means 0.17–0.22), so 0.5 is only ~2.5× the mean: much
+weaker enrichment than the other doors. The door supplies 96% of the pool and is meant to be
+**narrowed afterwards with the EU-OpenScreen (`eos3f8h`) and CO-ADD (`eos3dys`) models**, which
+were never precalculated on MolPort and are being run on these 20,351 compounds only (local,
+`tmp/track21_euos_coadd/`, ~150 compounds/min per model). Also note that the ChEMBL consensus
+scores track general antibacterial activity more than Gram-negative activity specifically:
+*S. aureus* ChEMBL correlates 0.61 with *E. coli* ChEMBL.
+
+**Why the thresholds are where they are.** `eos5nqn` is calibrated: its library means are
+0.00434 (`tolc`) and 0.00235 (`hts`), implying base hit rates of 0.43% and 0.24%. Those sit
+inside the 0.1–0.5% the source screen reports, so the calibration assumption is checkable and
+checks out, and 0.2 is **~46× and ~85× the screen's own hit rate**. ⚠️ **That multiple is our
+justification, not the paper's threshold** — bioRxiv returned HTTP 403 to every automated
+fetch, so the authors' own criterion was never read. Do not cite it as theirs.
+
+The same logic does **not** transfer to the Collins models. `eos4e40` (Stokes 2020, halicin,
+*E. coli* at 50 µM) and `eos3804` (Liu 2023, abaucin, *A. baumannii*) have library means of
+0.0274 and 0.0438 — matching 46× would need a probability above 1. At 0.5 they sit at ~18×
+and ~11× their own screens' rates, and take the top 0.034% / 0.013% of the STEP 1 pool.
+
+**Why a union.** The doors barely agree. Inside the STEP 1 pool, Spearman between `eos5nqn`
+`tolc` and the Collins models is **0.16** and **0.28**, and −0.25 to −0.01 with the five
+ChEMBL consensus scores; at ≥ 0.4 the GNEProp and Collins doors share **zero** compounds. They are independent votes, not a strict/loose pair of the same test. The
+union is also *more* diverse than either door alone (median Tanimoto 0.128 vs `gneprop`'s
+0.150 over its own 318).
+
+**Not a cross-check:** `eos74km`'s `gram_negative` class probability correlates with none of
+these three models (|ρ| < 0.05). It is not measuring the same thing; do not use it to validate
+this track.
+
+**Known and unresolved — the joint ranking collapses the `gneprop` door.** Measured on the
+two-door pool of 880, before the `chembl` door existed: ranking all 880 together and
+diversity-picking 100 returned **98 `collins` / 2 `gneprop`** (GNEProp median rank 658 of
+880). Not re-measured on the 20,351-compound pool. Two causes, only one legitimate:
+
+1. *Circularity.* `eos4e40` and `eos3804` are two of the eleven columns in this recipe's
+   activity block, so compounds admitted by the Collins door are then ranked using the same
+   models (activity block mean 0.695 vs 0.552).
+2. *A real permeability gap.* `eos5nqn` was trained on an **efflux-deficient tolC** strain, so
+   it calls active things wild-type *E. coli* pumps out, and the accumulation/efflux gate block
+   marks them down (0.462 vs 0.561). This is evidence, not an artefact.
+
+No fix has been applied. **Compounds are still being accumulated across tracks, so Track 2.1
+is run with `--n-select 0`, which writes the whole eligible pool instead of picking 100.** The
+ranking question is deferred until the final slate is assembled.
+
+```bash
+# all track pools, whole, no diversity pick. --pool-size must exceed the pool (default 10,000
+# would silently truncate Track 2.1 to its top-scoring 10,000).
+python scripts/26_molport_recipes.py \
+    --recipes track21_gramneg,track21b_gramneg_selective,track22_grampos \
+    --n-select 0 --pool-size 1000000
+```
+
+Outputs `output/26_molport_recipes/23_track21_entry.csv`, `23_track21b_entry.csv` and
+`23_track22_entry.csv` (what each door and filter admits) alongside the usual selection CSVs.
+
+#### Track 2.1 narrowing with EU-OpenScreen and CO-ADD
+
+Neither `eos3f8h` (EU-OpenScreen, 7 columns) nor `eos3dys` (CO-ADD, 22 columns) was
+precalculated on MolPort. Both were run locally on 2026-12-07, only on the track pools: the
+20,351-compound Track 2.1 pool and the 4,216 Track 2.2 compounds not already in it — 24,567 in
+all, in `tmp/euos_coadd/predictions.parquet` with a `provenance.json` beside it. (`tmp/`, not
+`data/`: `data/` syncs to a public bucket and MolPort-derived predictions are not cleared for
+release.) Throughput was ~150 compounds/min per model with two running in parallel, so running
+them on the whole 1.2M STEP 1 pool (≥ 5 days per model) was not attempted.
+
+**The scale.** Both report LazyQSAR 3.9.2 **rank scores anchored to a fixed reference library
+of drug-like molecules**: 0.25 = reference median, **0.50 = beats 90% of drug-like space**,
+**0.65 = beats 99%, the models' own decision boundary for a hit**, 0.75 = beats 99.9%. Checked in
+the lazyqsar source at v3.9.2 (`lazyqsar/utils/ranking.py`, `TAIL_ANCHORS` / `DECISION_RANK`).
+So, unlike most models here, these cutoffs have an absolute meaning.
+
+**Rule, signed off 2026-12-07:**
+
+1. The `chembl` door must be **confirmed**: at least one CO-ADD or EU-OS Gram-negative column
+   (10 CO-ADD columns over *E. coli*, *K. pneumoniae*, *A. baumannii*, 2 *P. aeruginosa*
+   strains; 4 EU-OS columns) is a **hit, ≥ 0.65**.
+2. **Every** door must pass **CO-ADD toxicity: cytotoxicity and haemolysis both < 0.50** (not
+   in the top 10% of drug-like space).
+
+**Result: Track 2.1 goes from 20,351 to 2,158** (1,613 scaffolds). Routes: `chembl` 1,339 ·
+`collins` 501 · `gneprop` 294 · `chembl+collins` 24. A compound admitted by `collins` or
+`gneprop` stays in when its `chembl` route is unconfirmed. **Track 2.1b goes from 625 to 197.**
+The code refuses to run if a STEP 1 compound that needs these predictions has none, so loosening
+a door later cannot silently drop compounds.
+
+| Option considered (on the 19,601-compound `chembl` door) | Keeps |
+|---|---|
+| any CO-ADD Gram-negative column a hit | 1,538 |
+| any EU-OS Gram-negative column a hit | 56 |
+| **CO-ADD or EU-OS hit — chosen** | **1,578** |
+| CO-ADD and EU-OS hit | 16 |
+| CO-ADD or EU-OS in top 10% (≥ 0.50) | 14,664 |
+| CO-ADD and EU-OS both in top 10% | 1,616 |
+| CO-ADD toxicity < 0.50 (alone) | 18,337 |
+
+**What the comparison showed.**
+- CO-ADD agrees with the ChEMBL consensus at Spearman 0.36–0.38 inside the pool; EU-OS at
+  0.19. EU-OS rarely calls a hit (its training screens had 14–139 actives per organism), so
+  CO-ADD does most of the confirming. **Unverified:** if the curated ChEMBL models included
+  CO-ADD screens deposited in ChEMBL, part of the agreement is shared training data.
+- The toxicity columns are new information: Spearman with STEP 1's HepG2 model is 0.12
+  (cytotoxicity) and 0.01 (haemolysis). Each removes ~7% of each door.
+- **CO-ADD independently corroborates the GNEProp caveat.** Median CO-ADD Gram-negative activity
+  is 0.117 for the `gneprop` door vs 0.314 for `chembl`, and CO-ADD's *E. coli tolC* minus
+  wild-type is **+0.154** for `gneprop` vs −0.147 for `chembl`: the GNEProp compounds look
+  efflux-dependent, as expected from a model trained on a *tolC* strain. Recorded; not acted on.
+  Holding `gneprop` to the confirmation rule would nearly empty it.
+
+**Caution:** CO-ADD and EU-OpenScreen are this paper's validation sets (scripts 05 and 06).
+Selecting compounds with them is fine; using these selections to support a claim about model
+performance would be circular.
+
+### STEP 2, TRACK 2.1b — Gram-negative AND selective (not Gram-positive)
+
+Takes the Track 2.1 output and keeps only compounds **not predicted active against
+Gram-positives**: **every** Gram-positive model must score **below the library 75th
+percentile**. Recipe `track21b_gramneg_selective`; the gate is `track21b_entry()`, built as
+"Track 2.1 gate AND selectivity", so any later change to Track 2.1 (e.g. narrowing its
+`chembl` door with EU-OS / CO-ADD) flows into 2.1b automatically. Signed off 2026-12-07 —
+the user's choice of p75, over the p90 first proposed.
+
+| Gram-positive model | Library p75 (raw score) | Removes from the 20,351 alone | Sole reason for removal |
+|---|---|---|---|
+| `eos18ie` *S. aureus* (Wong 2024) | 0.050 | 10,297 | 298 |
+| `eos8lcw` *S. aureus* (ChEMBL) | 0.280 | 16,672 | 622 |
+| `eos81zy` *E. faecium* (ChEMBL) | 0.319 | 11,245 | 117 |
+| `eos5q52` *S. pneumoniae* (ChEMBL) | 0.337 | 17,536 | 1,076 |
+
+**Result, on the narrowed Track 2.1 pool (2,158): 197 kept**, 127 Murcko scaffolds. By door:
+`gneprop` 109, `collins` 70, `chembl` 18. Before the narrowing (on 20,351) it was 625 — `chembl`
+440, `gneprop` 115, `collins` 70 — so the narrowing removed almost all `chembl` compounds that
+looked Gram-negative-selective: CO-ADD / EU-OS rarely confirm them.
+
+**Adding the CO-ADD / EU-OS Gram-positive counter-screens changes almost nothing** (measured,
+not applied): no CO-ADD MRSA / EU-OS *S. aureus* / *E. faecalis* hit still keeps 197; none in
+their top 10% keeps 188. The four MolPort models already do the work.
+
+**Why percentiles, why all four.** Percentiles put the four models on one scale. On raw
+scores, the permissive *S. pneumoniae* model (47% of the pool at its own 0.5 cut) would do
+most of the removing; here no single model decides. The low p75 values mean a survivor's
+predicted Gram-positive activity is no higher than an ordinary MolPort compound's, on all four
+models.
+
+**Most of the Track 2.1 pool is predicted Gram-positive-active too.** Median of each
+compound's highest Gram-positive percentile: `gneprop` 0.80, `collins` 0.92, `chembl` 0.98.
+The ChEMBL consensus scores track general antibacterial activity, so `chembl`-door compounds
+are the least Gram-negative-specific; GNEProp's are the most.
+
+Alternatives considered (survivors from the 20,351):
+
+| Rule | Keeps |
+|---|---|
+| not in the Track 2.2 pool | 17,116 |
+| no Gram-positive model at its Track 2.2 cut | 8,950 |
+| every Gram-positive model below library p90 | 3,494 |
+| **every Gram-positive model below library p75 — chosen** | **625** |
+| every Gram-positive model below library p50 | 40 |
+| margin, max Gram-negative pct − max Gram-positive pct ≥ 0.20 | 1,024 |
+
+**Caveats.** "Selective" here means "not predicted Gram-positive active" — weaker evidence
+than a positive prediction. Truly Gram-negative-only activity is unusual and typically needs a
+target that only Gram-negatives have (the outer-membrane lipopolysaccharide machinery), so
+expect false selectives; treat this as enrichment, not proof. Two independent Gram-positive
+counter-screens are being computed for this exact pool — EU-OS `saureus` / `efaecalis` and
+CO-ADD MRSA (`tmp/track21_euos_coadd/`) — and could be added to the rule.
+
+### STEP 2, TRACK 2.2 — Gram-positive, door by door
+
+The second track, also drawing from the STEP 1 survivors, built the same way as Track 2.1: a
+union of doors, the `route` column recording which admitted each compound. Ranking inside the
+pool is the existing `grampos` recipe's (no permeability gate: Gram-positives have no outer
+membrane). Recipe `track22_grampos`; the gate is `track22_entry()`. **Two doors, narrowed with EU-OS / CO-ADD.**
+
+| Door | Criterion | Admits (MolPort) | In STEP 1 pool |
+|---|---|---|---|
+| `collins` | `eos18ie saureus_inhibition_probability ≥ 0.3` | 10,430 | 493 |
+| `chembl` | `eos8lcw` *S. aureus* `consensus_score ≥ 0.5` **required**, plus **at least 1 of** `eos81zy` *E. faecium* / `eos5q52` *S. pneumoniae* `≥ 0.5` | 60,985 | 6,996 |
+| | admitted by more than one door | 2,035 | 38 |
+| | **union** | **69,380** | **7,451** |
+
+7,451 compounds, 4,817 Murcko scaffolds, median pairwise Tanimoto 0.147. Routes: `chembl`
+6,958 · `collins` 455 · `chembl+collins` 38. Both doors signed off 2026-12-07.
+
+**Overlap with Track 2.1: 3,235 of the 7,451 (43%)** are also in the Track 2.1 pool, nearly
+all through the `chembl` door (3,068 of its 6,996). The two tracks together hold 24,567 distinct
+compounds. Kept for now: a compound in both tracks is a broad-spectrum candidate.
+
+**Why the `chembl` door requires *S. aureus*.** 0.5 is not equally strict per organism —
+share of the STEP 1 pool at ≥ 0.5: *S. aureus* 0.96%, *E. faecium* 1.74%, *S. pneumoniae*
+6.74%. A plain "2 of 3" rule (the direct analogue of Track 2.1's) would admit 12,486, but 5,490
+of those on *E. faecium* plus the permissive *S. pneumoniae* model alone. Requiring
+*S. aureus* anchors the door on the priority pathogen and on the strictest, best-supported
+model (19 sub-models vs 9 for the other two), while still asking for a second organism.
+
+| Rule considered | Admits | In Track 2.1 | Scaffolds |
+|---|---|---|---|
+| ≥ 0.5 in all 3 | 2,558 | 1,229 | 1,706 |
+| ≥ 0.5 in at least 2 of 3 | 12,486 | 3,927 | 8,489 |
+| ***S. aureus* ≥ 0.5 AND 1 other ≥ 0.5** — chosen | **6,996** | **3,068** | **4,512** |
+| top 1% in at least 2 of 3 | 5,383 | 2,365 | 3,550 |
+| top 1% in all 3 | 671 | 368 | 524 |
+
+**Why `eos18ie` at 0.3.** `eos18ie` is Wong et al. 2024 (*Nature*, Collins lab). Facts checked against the
+authors' repository `felixjwong/antibioticsai` (Nature and Europe PMC refused the full text):
+the training screen has **512 actives in 39,312 compounds (1.30%)**, counted from their
+`train.csv`; "active" is ≥ 80% inhibition at 50 µM (Ersilia metadata). Their README calls 0.409
+"a high antibiotic prediction score" for a worked example — an anchor, **not** a stated
+selection cutoff; their filtering notebook starts from a ready-made hit list, so the cutoff they
+applied to their 12M-compound screen is not in the code.
+
+Calibration is weaker than GNEProp's: the MolPort mean is **0.0368, 2.8× the 1.30% training
+hit rate**, so the model over-predicts here and "× hit rate" multiples are inflated by ~2.8×.
+Use the pool percentile as the honest measure:
+
+| Cutoff | × training hit rate | Top % of STEP 1 pool | Admits | In Track 2.1 | Scaffolds | Median Tanimoto |
+|---|---|---|---|---|---|---|
+| 0.2 | 15× | 0.45% | 5,469 | 1,537 | 3,496 | 0.146 |
+| 0.25 | 19× | 0.14% | 1,631 | 554 | 1,087 | 0.148 |
+| **0.3** | **23×** | **0.04%** | **493** | **201** | **359** | **0.155** |
+| 0.35 | 27× | 0.013% | 151 | 73 | 121 | 0.163 |
+| 0.4 | 31× | 0.003% | 41 | 28 | 38 | 0.188 |
+
+0.3 sizes the door like Track 2.1's single-model doors (318, 562) and keeps it diverse; above
+0.35 the set narrows into series.
+
+**STEP 1 removes almost everything this model is confident about**: 1,272 of the 1,273
+MolPort compounds at ≥ 0.5, 91% of them on the antibiotic axis — its confident calls are mostly
+known anti-staphylococcal chemistry. And STEP 1's toxicity axis already applies the same
+paper's counter-screen: `eos42ez` is Wong et al.'s HepG2 / skeletal muscle / IMR-90 ensemble.
+
+#### Track 2.2 narrowing with EU-OpenScreen and CO-ADD
+
+Same scheme as Track 2.1 (see its narrowing section for the LazyQSAR scale and the
+validation-set caution), **with a lower confirmation cutoff. Signed off 2026-12-07:**
+
+1. The `chembl` door must be **confirmed**: at least one of CO-ADD MRSA (`inhib_50`,
+   `mic_25`), EU-OS *S. aureus* or EU-OS *E. faecalis* is **≥ 0.50 (top 10% of drug-like
+   space)**.
+2. **Every** door must pass the same **CO-ADD toxicity filter** (both < 0.50).
+
+**Why 0.50, not Track 2.1's 0.65:** these models rarely call a Gram-positive hit. Share of the
+`chembl` door at ≥ 0.50 / ≥ 0.65: CO-ADD MRSA inhibition 3.2% / 0.0%, CO-ADD MRSA MIC 24.2% /
+1.2%, EU-OS *S. aureus* 0.4% / 0.0%, EU-OS *E. faecalis* 1.3% / 0.0%. At 0.65 the door would
+keep 41 compounds (Track 2.2 = 504, nearly all `collins`).
+
+**Result: Track 2.2 goes from 7,451 to 1,737** (1,212 scaffolds, median Tanimoto 0.144).
+Routes: `chembl` 1,274 · `collins` 453 · `chembl+collins` 10. Tox pass rates: `chembl` 85.2%,
+`collins` 93.9%. No new predictions were needed: the 4,216 Track 2.2 compounds not in the
+Track 2.1 pool were run on 2026-12-07 (`tmp/euos_coadd/`).
+
+### STEP 2, TRACK 2.2b — broad-spectrum (Gram-positive AND Gram-negative)
+
+Takes the narrowed Track 2.2 output and keeps compounds that **also** carry Gram-negative
+evidence **not** from the ChEMBL consensus models. Recipe `track22b_broad`, gate
+`track22b_entry()`, ranked by the `eskape` breadth recipe. Signed off 2026-12-07, chosen over a
+Gram-positive-selective 2.2b (target: at least 100–200 compounds after 2.1b and 2.2b).
+
+Gram-negative evidence is any of:
+- the GNEProp door (`eos5nqn`, both endpoints ≥ 0.2);
+- the Collins door (`eos4e40` or `eos3804` ≥ 0.5);
+- a CO-ADD / EU-OS Gram-negative **hit**, ≥ 0.65 (the same 14 columns as Track 2.1).
+
+**Why the ChEMBL Gram-negative models are left out:** they track general antibacterial
+activity (*S. aureus* vs *E. coli* ChEMBL Spearman 0.61), so most Gram-positive compounds pass
+them. They alone would admit 664 more compounds.
+
+**Result: 250 kept**, 202 Murcko scaffolds, median Tanimoto 0.143. Gram-negative evidence:
+CO-ADD / EU-OS 222, `collins` 38, `gneprop` 1 (a compound can have more than one). The `route`
+column reads `<Gram-positive door(s)> | gramneg:<evidence>`. **Disjoint from Track 2.1b** by
+construction. **Caution:** most of the Gram-negative evidence is CO-ADD, a validation set of
+this paper, so this track leans hardest on it.
+
+Options measured on 2026-12-07 (all within STEP 1; none needed new predictions):
+
+| 2.2b option | Compounds | Scaffolds |
+|---|---|---|
+| **2.2 at 0.50 AND (gneprop or collins or CO-ADD/EU-OS Gram-neg hit) — chosen** | **250** | **202** |
+| same, 2.2 at 0.65 | 63 | 53 |
+| 2.2 at 0.50 AND any 2.1 door, ChEMBL included | 865 | 571 |
+| 2.2 at 0.50 AND any whole-cell Gram-neg model ≥ library p90 | 713 | 518 |
+| Track 2.1 narrowed AND Track 2.2 at 0.50 | 201 | 161 |
+| Track 2.1 narrowed AND all 4 Gram-pos models ≥ library p75 | 325 | 269 |
+| *Gram-positive-selective:* 2.2 at 0.50 AND 4 whole-cell Gram-neg models < p75 | 450 | 390 |
+| *Gram-positive-selective:* same, 2.2 at 0.65 | 78 | 65 |
+
+A literal mirror of 2.1b (all nine MolPort Gram-negative columns < p75) keeps **0**: the ChEMBL
+Gram-negative models score 74–98% of Track 2.2 at p75 or above.
+
+**Open for Track 2.2:** overlap with Track 2.1 is kept (201 of the 1,737 are also in narrowed
+Track 2.1). It does not reach the final sets: 2.1b and 2.2b share no compound.
+
+### The antibiotic-novelty filter
+
+**Superseded by STEP 1's antibiotic axis as of 2026-12-07, and now defaults to `none`.**
+Leaving `strong` on would double-filter and change the pool that was signed off. Its one
+remaining use is the four structural motifs STEP 1 omits. The rest of this section describes
+the filter as it stood before STEP 1.
+
+`--novelty strong` was signed off on 2026-12-05, after the unfiltered run was shown to be
+rediscovering known antibiotics (see the diagnostic table below).
+
+Every preset excludes a compound that is flagged by `eos2xeq is_sim_known_ab`, has **any**
+AntibioticDB antibiotic within Tanimoto 0.5 (`eos6ojg`), or carries a β-lactam, fluoroquinolone,
+nitrofuran or carbapenem motif. The presets differ only in the last two criteria:
+
+| preset | `eos11sm abx_score` | AntibioticDB at Tc 0.3 | library eligible |
+|---|---|---|---|
+| `moderate` | ≤ 0.50 | not required | 98.6% |
+| `strong` | ≤ 0.25 | must be 0 | 68.6% |
+| `maximum` | ≤ 0.121 (library median) | must be 0 | 40.7% |
+| **`none`** (default since 2026-12-07) | — | — | 100% |
+
+```bash
+python scripts/26_molport_recipes.py --novelty strong  # also exclude the four abx motifs
+python scripts/26_molport_recipes.py --no-step1 --novelty strong  # pre-STEP-1 behaviour
+```
+
+**Why these numbers.** Antibiotic-like compounds are only ~0.8% of the library but ~74% of an
+unfiltered antibacterial selection — they are rare overall and concentrated at the top of the
+ranking. A strong filter therefore costs very little breadth. The `strong` preset's extra 30% comes
+almost entirely from the Tanimoto 0.3 neighbour rule (1,595,339 compounds on its own, against
+299,163 for the `abx_score` ceiling and 38,396 for the Tc 0.5 rule). That loose-similarity rule is
+the one that actually works: close-similarity rules alone leave remote analogues of known
+chemotypes in place, which is exactly how the fluoroquinolone series survived.
+
+`maximum` is available but not recommended: `eos11sm`'s absolute scale is not calibrated, so
+cutting at the library median discards half the library on an uncalibrated score.
+
+**The filter runs over the whole library, after scoring and before the top-`pool_size` cut.** Two
+consequences worth knowing. Scores are percentile ranks computed over the *full* library and are
+never recomputed, so filtering changes only who is eligible, never anyone's score. And the pool is
+the best 10,000 *novel* compounds rather than the survivors of a pool already dominated by known
+antibiotics — filtering the pool instead would have thrown away ~74% of it and picked from the
+remainder. The preset and the exclusion count are recorded in `novelty_preset` and
+`novelty_excluded_library` in the summary.
+
+The antibiotic-resemblance models (`eos11sm`, `eos2xeq`, `eos6ojg`, `eos19mt` — 57 columns) and the
+counter-screens (`eos42ez`, `eos7ye0` — 20 columns) are **also** carried into the output as columns,
+so the filter's effect stays auditable in the deliverable. The counter-screens filter nothing.
+
+**Catalogue IDs are verified, not assumed.** Two libraries are in play. The catalogue file
+(`smiles_ids.csv`) follows the **raw** library, which is uniform: 532 chunks of 10,000 plus a last
+of 2,863, i.e. 5,322,863 compounds exactly. The models consumed the **standardized** library, which
+is *not* uniform — standardization dropped molecules from a handful of chunks (12, 34, 158, 197,
+217 and others: 8 compounds in the first 217 chunks). For a chunk where the two counts agree,
+standardized row *i* is raw row *i* and the catalogue entry sits at `chunk * 10000 + i`. Where they
+disagree, every row after the first drop shifts by an unknown amount, and the molecules cannot be
+re-matched because standardization also rewrites structures (salt stripping, tautomers) — so a raw
+SMILES need not canonicalise back to its standardized form. Those compounds get a **blank**
+`molport_id` rather than a guessed one, and the count lands in `n_without_molport_id` in the summary.
+
+The mapping is then checked rather than trusted: a sample of rows is scored at the true offset and
+at a deliberately shifted one. An absolute floor would be useless here, because agreement at the
+true offset is only 80–98% (standardization again) and varies with chunk. The shifted control is
+what makes the test sharp — measured **98.2% true vs 0.0% at a +7-row control**. Below
+`CATALOGUE_MATCH_MIN` or within `CATALOGUE_CONTROL_RATIO` of the control, the script writes nothing.
+
+**Diversity pick:** the best-ranked compound of each distinct Bemis-Murcko scaffold, taken in rank
+order from a pool of `--pool-size` (default 10,000). Acyclic compounds each count as their own
+scaffold rather than collapsing into one group.
+
+**Antibiotic-likeness diagnostic.** The summary carries three columns for the selection next to the
+same figure for the whole library, so "is this recipe just rediscovering known antibiotics?" is
+answerable from the table rather than by eye. `eos11sm abx_score`, `eos6ojg num_sim_0_5_all` (count
+of AntibioticDB antibiotics within Tanimoto 0.5) and `eos2xeq is_sim_known_ab`. These are the
+**reporting** columns; the filter that acts on them is the novelty preset above.
+
+A fourth measure, `selection_median_tanimoto`, is the median pairwise Tanimoto (Morgan r2/2048)
+*within* each selection — a direct test of "is this one chemical series?", which the scaffold count
+cannot answer. Above `ONE_SERIES_TANIMOTO` (0.40) the script prints a warning; it still filters
+nothing.
+
+#### Why the filter exists: the unfiltered run
+
+This is what `--novelty none` produces on the full library (all 533 chunks, 5,322,799 compounds).
+Library median `abx_score` is 0.121; library median AntibioticDB neighbours and `is_sim_known_ab`
+are both 0. **This is no longer the default output** — it is kept here as the evidence behind the
+filter, and is reproducible with `--novelty none`.
+
+| recipe | abx_score (sel. / lib.) | AntibioticDB neighbours | similar_to_known_ab | fluoroquinolone motif | median pairwise Tanimoto |
+|---|---|---|---|---|---|
+| gramneg | **0.75** / 0.12 | **4** / 0 | **74/100** | **72/100** | 0.32 |
+| eskape | **0.74** / 0.12 | **4** / 0 | **74/100** | **69/100** | 0.27 |
+| mtb | 0.14 / 0.12 | 0 / 0 | 6/100 | 0/100 | 0.17 |
+| malaria | 0.17 / 0.12 | 0 / 0 | 3/100 | 0/100 | 0.11 |
+
+The two antibacterial recipes are recovering known antibiotics: in both, **about three quarters of
+the 100 selected compounds carry a fluoroquinolone motif** and are flagged as similar to a known
+antibiotic, against a library baseline of essentially zero. The top `gramneg` compounds are
+N-acylpiperazinyl fluoroquinolones (norfloxacin/ciprofloxacin analogues) with consecutive MolPort
+catalogue IDs, i.e. one vendor series, despite sitting on *distinct* Murcko scaffolds. So a
+distinct Murcko scaffold does **not** mean a distinct chemotype, and the scaffold pick alone will
+not deliver novelty — note that the median pairwise Tanimoto (0.32, 0.27) stays below the
+`ONE_SERIES_TANIMOTO` warning line and therefore does *not* catch this on its own.
+`mtb` and `malaria` sit at library baseline on every antibiotic measure.
+
+Two liability counts worth reading alongside the above, also out of 100 selected: Brenk alerts
+(gramneg 39, eskape 63, **mtb 99**, malaria 64) and PAINS (gramneg 1, eskape 7, mtb 13, malaria 19).
+The `mtb` selection being 99/100 Brenk-flagged is the clearest single argument for open decision 3.
+
+This is unsurprising rather than wrong: `eos5nqn` and the ChEMBL *E. coli*/ESKAPE models were
+trained largely on known antibacterials, so ranking on them recovers that chemistry. It is the
+finding that produced the novelty filter.
+
+#### The filtered run (`--novelty strong`, current default)
+
+The same four recipes, same scores, same pool size, with the filter on. Out of 100 selected
+compounds each:
+
+| recipe | abx_score (sel. / lib.) | sim. to known AB | any antibiotic motif | AntibioticDB nbrs (Tc 0.5 / 0.3) | median pairwise Tanimoto | top score |
+|---|---|---|---|---|---|---|
+| gramneg | 0.10 / 0.12 | 0 | 0 | 0 / 0 | 0.14 | 0.948 |
+| mtb | 0.11 / 0.12 | 0 | 0 | 0 / 0 | 0.16 | 0.859 |
+| eskape | 0.12 / 0.12 | 0 | 0 | 0 / 0 | 0.14 | 1.000 |
+| malaria | 0.15 / 0.12 | 0 | 0 | 0 / 0 | 0.12 | 1.000 |
+
+Every selection now sits **at or below** the library baseline on `abx_score`, where `gramneg` and
+`eskape` were at 0.75 before. The fluoroquinolone series is gone. Two further effects worth noting,
+neither of them a goal of the filter:
+
+- **Scaffold diversity rose**: the `gramneg` pool went from 5,200 to 6,086 distinct Murcko
+  scaffolds and `eskape` from 5,431 to 6,543, because the filter removes a dense cluster of
+  near-identical chemotypes. Median pairwise Tanimoto within a selection roughly halved
+  (gramneg 0.32 → 0.14, eskape 0.27 → 0.14), so the earlier one-series problem is resolved.
+- **Top scores barely moved** for `eskape` and `malaria` (both still 1.000); `gramneg`'s best fell
+  from 0.980 to 0.948. The filter costs very little ranked activity signal.
+
+Brenk and PAINS counts are essentially unchanged (gramneg 27/6, mtb **95**/13, eskape 47/14,
+malaria 53/14 out of 100). The novelty filter does not address structural liabilities — `mtb` is
+still almost entirely Brenk-flagged, which remains open decision 3.
+
+### Settled decisions
+- **Antibiotic-likeness** (2026-12-05): `--novelty strong`, applied library-wide by default. See
+  the novelty-filter section above for the exact criteria and the evidence.
+- **Malaria** (2026-12-05): dropped from the recipe set at the user's request; the work refocused
+  on antibacterial recipes. `eos4an7` remains staged, so it can be restored as a config change.
+- **`eskape`** (2026-12-05): `eos81zy` (*E. faecium*) added, the *E. coli* endpoints kept by
+  request. Read it as ESKAPE+*E. coli* rather than ESKAPE proper.
+
+### Decisions taken unattended on 2026-12-05 — REVIEW THESE FIRST
+Put to the user before the session went unattended, and not answered. All three are reversible.
+1. **Liabilities are scored down, not filtered** (weight 0.5): cytotoxicity, assay interference,
+   chelator fragments, NTD alerts, PAINS/Brenk. Nothing is dropped on a threshold, which keeps the
+   sign-off rule intact — but see open decision 2, which this does not resolve.
+2. **`orthogonal` aggregates across organisms with `max`**, not `mean`: strong agreed evidence for
+   at least one organism rather than agreement everywhere.
+3. **Block weights 1.0 activity / 0.5 everything else.** Defensible but arbitrary; a single
+   `WEIGHTS` constant in `tools/build_molport_recipe_blocks.py`.
+
+### Open decisions (none are hardcoded)
+These are recorded here rather than chosen in code, per the sign-off rule in `CLAUDE.md`.
+1. **Gates.** Whether permeability/efflux endpoints should *filter* (drop below a percentile) rather
+   than contribute to the rank, as they do now.
+2. **Counter-screens.** Cytotoxicity and frequent-hitter cutoffs: drop, or down-weight. The `mtb`
+   selection was 95/100 Brenk-flagged under scoring alone, so this is the live one.
+3. **Diversity.** Whether to replace the Murcko pick with fingerprint clustering (Butina/MaxMin on
+   Morgan r2/2048). Less pressing than it was: the novelty filter roughly halved within-selection
+   similarity on its own.
+4. **`eos7ike`** at 78% coverage: keep excluded, or include with gaps.
+5. **Run `eos6m2k` and `eos3dys` on MolPort.** Both are in the manuscript's own panel and neither
+   was precalculated on this library. `eos6m2k` (~30 gut commensals) would turn `narrow_selective`
+   into a real *spares-the-microbiome* story; `eos3dys` (CoADD, 5 organisms) would roughly double
+   the organisms eligible for `orthogonal` scoring. These are the two highest-value additions.
+6. **`eos7m30`** (ADMET) replaces `eos7d58` in `config/molport_endpoints.csv` (2026-12-07); its MolPort
+   predictions still have to be uploaded to `data/raw/molport/`.
+7. **Publishing:** the MolPort catalogue IDs and per-model predictions are in the public eosvc bucket
+   (`data/raw/molport/`, 2026-12-07); the condensed table stays in `tmp/`.
+
+`eos0h1a` and `eos0p1a` are **not to be used** (instruction of 2026-12-05) and are absent from
+`config/molport_endpoints.csv` and from `SPECS` in `tools/build_molport_endpoint_config.py`.
+They remain unidentified: absent from the Hub Airtable, 404 on both GitHub and DockerHub, and not
+referenced in the cluster bucket's own scripts or configs.
+
+## 27_literature_predictions.sh
+Runs the 8-compound literature shortlist of new-class anti-infectives through 37 Hub models
+**live with the Ersilia CLI** (fetch from DockerHub, serve, run, delete; one image on disk at a
+time). The compounds and their provenance are in `config/literature_compounds.csv` and
+`docs/2026-12-05_literature_new_classes.md`; the models, each with the reason it was picked, are in
+`config/literature_models.csv`.
+**Shortlist** (user decision, 2026-12-05): JNJ-6640, NG1, DN1, lolamicin, LEI-800, MMV367, DMU371,
+butyrolactol A. These 8 were picked from the 21 candidates that have a verified structure and no
+recorded pathogen activity in ChEMBL, favouring a flagship paper and a clear new target.
+**Model set** (user decision, option "b"): the matched pathogen models for each compound, plus
+the 15 ChEMBL pathogen models (spectrum), CO-ADD (`eos3dys`), EU-OPENSCREEN (`eos3f8h`) and
+human cytotoxicity (`eos42ez`). Known gaps: no *T. cruzi* model (DMU371) and no *C. auris* model
+(butyrolactol A). `eos43d6` (Mtb) is "In maintenance" in Airtable; its result needs that caveat.
+**No Isaura** for these compounds: they are new, so nothing precomputed is used for them.
+**Stereo variants** (user decision, 2026-12-05): the reference library stores stereo-flattened
+SMILES, and live scores moved by up to 0.11 between the stereo and flat forms. So every compound
+with stereochemistry (JNJ-6640, LEI-800, MMV367, butyrolactol A) also runs as a flat copy, giving
+12 rows per model. With the flat input, the live `eos42ez` scores for MMV367 and butyrolactol A
+matched the stored Isaura values to about 10 decimal places.
+
+**Compound sets** (`RUN`, from `config/literature_runs.csv`): `shortlist8` is the 8 above;
+`gradient` (user decision, 2026-12-05) adds same-era controls in three tiers. **seen** (4):
+ChEMBL pathogen actives CMX410, acidomycin, MMV006833, MED6-189. **established_class** (2):
+ACX-801 (ibezapolstat chemotype), EDI048 (KDU731 chemotype). **new_class** (19): every verified
+new-class compound. **ambiguous** (1): NQNO, in ChEMBL but with no antibacterial data. T111 is
+left out because it has no public structure. Outputs go to `output/27_literature_predictions/<run>/`.
+**Circularity** is recorded in `config/literature_circular.csv`: (compound, model) pairs where
+the model, or its training data, was used to discover or design the compound. These are NG1 and
+DN1 (Krishnan et al. *Cell* 2025: eos69jj, eos18ie, eos42ez) and compounds 1 and 2 (Wong et al.
+*Nature* 2024: eos18ie, eos42ez). Enterololin was checked and is not circular: it came from a
+wet-lab screen.
+
+## 28_literature_percentiles.py
+Places each live score from step 27 in the reference-library distribution of the same model
+column. Those predictions are staged from Isaura with
+`00_download_data.py --isaura-models config/literature_models.csv`.
+**Percentile** is a mid-rank, (n_below + 0.5·n_equal) / n_ref. It describes position only:
+**no activity threshold is applied**, and where to draw an "explained by the Hub" line is still
+to be decided with the user. Two checks ride along. The live run's Docker Hub major version
+must match the Isaura file's version (`version_match`); a mismatch is reported, not fixed.
+Only rows with `rank_on = yes` (the flat form) are a like-for-like position. Shortlist compounds already in the reference library (MMV367, butyrolactol A, matched on the
+InChIKey connectivity block) get their stored Isaura score next to the live one, as a
+reproducibility check.
+
+## 30_terrain_models_fetch.sh
+Fetches, with `ersilia fetch`, the 136 models behind the terrains figure (`config/terrain_models.csv`,
+list from the user 2026-12-05) and keeps them installed: nothing is served, run or deleted.
+**Skip rule (user decision 2026-12-05):** a model that is already installed is skipped, whatever its
+version. `_versions.tsv` records DockerHub's latest release next to the local card's Release.
+Only a different major version is flagged (`local_major_differs`), because the card can lag behind the
+image. A model whose DockerHub `latest` has no vX.Y.Z tag is not fetched (`no_release`). The script
+stops before a fetch when the Docker root has less than `MIN_FREE_GB` (default 100) free.
+
+## 31_terrain_isaura_reflib.py
+Downloads Isaura reference-library predictions for the same models, at the **major version of
+DockerHub's latest release** (user decision 2026-12-05). No fallback to an older version: models that
+Isaura doesn't have yet are reported as `not_in_isaura`. A local `{id}_{vMajor}.csv` with one row per
+reference-library compound (1,355,109) is skipped. A shorter file is reported and left alone unless
+`--retry-incomplete` is given. "Complete" is a row count only; empty values inside rows are not checked.
+Per-model results go to `output/31_terrain_isaura/_status.tsv`.
+Run per compound set: `python scripts/28_literature_percentiles.py <run>`, writing to
+`output/28_literature_percentiles/<run>/`, with `tier` and `circular` columns.
+
+## 29_literature_novelty_gradient.py
+Compares Hub recognition across the `gradient` tiers. **Primary readout, fixed before the
+gradient results existed:** each compound's percentile on the Ersilia ChEMBL model(s) of its own
+pathogen (`config/literature_own_models.csv`, averaged when there is more than one). The
+gradient run's own-pathogen mapping was written before its predictions were seen. Compounds with
+no own model (IID432 and DMU371 for *T. cruzi*, EDI048 for *Cryptosporidium*) get no primary
+readout. **Butyrolactol A** uses *C. albicans* as a proxy: its paper tested *C. neoformans* and
+*C. auris*.
+**Specificity** = own-pathogen percentile minus the mean over the other ChEMBL pathogen models,
+judged against the same residual over the 1.36 M library compounds. This separates
+pathogen-specific signal from compounds that score high on every model.
+**Tier contrast:** a one-sided Mann-Whitney U test (seen > new_class), reported as descriptive
+only: there are 4 seen compounds, and no significance threshold is applied.
 
 ## x01_chembl_data_curation.py
 Reproduces the ChEMBL data-curation story (upstream step 27 of `chembl-antimicrobial-tasks`) as 15
