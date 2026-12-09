@@ -92,8 +92,11 @@ PAGE_W_MM = 180  # stylia print width (Nature two-column); height follows the as
 # --------------------------------------------------------------------------- style
 FONT = "Arial"
 
-# Font sizes follow stylia's print format (stylia/vars.py): 5 / 6 / 8 pt.
-# Converted to canvas px for the final page width (PAGE_W_MM).
+# Font sizes follow stylia's print format (stylia/vars.py): 5 / 6 / 8 pt, converted to canvas px.
+# The px-per-pt factor depends on how much the scheme is scaled on the page, which is only known
+# once panels b and c have been drawn (the scheme is fitted to their plot frames), so main() calls
+# set_text_scale() before drawing the scheme. The values here, for a scheme exactly PAGE_W_MM wide,
+# are only a starting point.
 PX_PER_PT = W / (PAGE_W_MM / 25.4 * 72)
 FS_SMALL = 5 * PX_PER_PT   # FONTSIZE_SMALL: captions, chips, small labels
 FS_BODY = 6 * PX_PER_PT    # FONTSIZE: row names, box text, axis labels
@@ -225,7 +228,8 @@ def text_width(s: str, size: float, bold: bool = False) -> float:
     return _FONTS[key].getlength(s) * size / 100
 
 
-def text(x, y, s, size=FS_BODY, weight=400, fill=INK, anchor="start", extra=""):
+def text(x, y, s, size=None, weight=400, fill=INK, anchor="start", extra=""):
+    size = FS_BODY if size is None else size  # read at call time: set_text_scale() may change it
     return (f'<text x="{x:.1f}" y="{y:.1f}" font-family="{FONT}" font-size="{size:.2f}" '
             f'font-weight="{weight}" fill="{fill}" text-anchor="{anchor}" {extra}>{s}</text>')
 
@@ -334,10 +338,27 @@ Y_PIPE = 110
 # lines up exactly with the text (cap height measured from the Arial file at the title size).
 _H_BBOX = ImageFont.truetype(ARIAL_TTF, size=1000).getbbox("H")
 SQ = (_H_BBOX[3] - _H_BBOX[1]) / 1000 * FS_BIG
+
+
+def set_text_scale(mm_per_px: float) -> None:
+    """Set the canvas font sizes so text comes out at exactly 5 / 6 / 8 pt on the final page.
+
+    Parameters
+    ----------
+    mm_per_px : float
+        Millimetres per canvas pixel once the scheme is placed on the page.
+    """
+    global PX_PER_PT, FS_SMALL, FS_BODY, FS_BIG, SQ
+    PX_PER_PT = (25.4 / 72) / mm_per_px
+    FS_SMALL = stylia.FONTSIZE_SMALL * PX_PER_PT
+    FS_BODY = stylia.FONTSIZE * PX_PER_PT
+    FS_BIG = stylia.FONTSIZE_BIG * PX_PER_PT
+    SQ = (_H_BBOX[3] - _H_BBOX[1]) / 1000 * FS_BIG
 DIM = 'opacity="0.45"'  # descriptors and algorithms that are not kept
 
 
-def italic(x, y, s, size=FS_BODY, fill=INK, anchor="start"):
+def italic(x, y, s, size=None, fill=INK, anchor="start"):
+    size = FS_BODY if size is None else size
     return text(x, y, s, size=size, fill=fill, anchor=anchor, extra='font-style="italic"')
 
 
@@ -822,16 +843,18 @@ def nested(svg: str, x: float, y: float, width: float, height: float) -> str:
 
 
 def main():
+    # The scheme is scaled so that its content (inside SCHEME_MARGIN) spans the plot frames of b
+    # and c exactly. The frame edges depend on the tick labels, not on the figure height, so a
+    # first draw finds them and a second draws b+c as tall as the scaled scheme. The scale is known
+    # before the scheme is drawn, so its text is sized to land on stylia's exact point sizes.
+    _, _, _, _, (frame_x0, frame_x1) = build_bars(PAGE_W_MM * H / W)
+    mm_per_px = (frame_x1 - frame_x0) / (W - 2 * SCHEME_MARGIN)
+    set_text_scale(mm_per_px)
     scheme = build_scheme()
     ratios = [r for _, r in _DRAWN]
     shrunk = sorted({smi for smi, r in _DRAWN if r < 0.98 * max(ratios)})
     if shrunk:
         print("warning: drawn smaller than the common bond length:", ", ".join(shrunk))
-    # The scheme is scaled so that its content (inside SCHEME_MARGIN) spans the plot frames of b
-    # and c exactly. The frame edges depend on the tick labels, not on the figure height, so a
-    # first draw finds them and a second draws b+c as tall as the scaled scheme.
-    _, _, _, _, (frame_x0, frame_x1) = build_bars(PAGE_W_MM * H / W)
-    mm_per_px = (frame_x1 - frame_x0) / (W - 2 * SCHEME_MARGIN)
     scheme_x = frame_x0 - SCHEME_MARGIN * mm_per_px
     scheme_w = W * mm_per_px
     scheme_h = H * mm_per_px
@@ -862,6 +885,8 @@ def main():
                    check=True)
     print(f"Figure: {total_w:.0f} x {total_h:.1f} mm (scheme {scheme_h:.1f} mm, panels b/c {bars_h:.1f} mm)")
     print(f"Scheme content and plot frames span {frame[0]:.2f}-{frame[1]:.2f} mm")
+    pt = [round(size * mm_per_px * 72 / 25.4, 3) for size in (FS_SMALL, FS_BODY, FS_BIG)]
+    print(f"Scheme text on the page: {pt[0]} / {pt[1]} / {pt[2]} pt (stylia small / normal / large)")
     print(f"wrote {', '.join(os.path.relpath(p, repo_root) for p in (OUT_SVG, OUT_PDF, OUT_PNG))}")
 
 
