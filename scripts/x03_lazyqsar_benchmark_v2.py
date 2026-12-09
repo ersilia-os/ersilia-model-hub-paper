@@ -399,9 +399,10 @@ DESCRIPTORS = ["Morgan", "RDKit", "CheMeleon", "CLAMP", "CDDD"]
 
 
 def draw_training() -> str:
-    x, y0, w = X_LEFT, TOP_Y0, 266
+    x, y0, w = X_LEFT, TOP_Y0, TILE_W  # same width as the Describe tile below
     out = [rect(x, y0, w, TOP_Y1 - y0, fill=TILE_FILL), header(x + 16, y0 + 32, "Training data", STEP["data"])]
-    rows, row, cw = 6, 21, 118
+    rows, row = 6, 21
+    cw = (w - 32) / 2  # two columns filling the tile between 16 px side margins
     for k, (m, yv) in enumerate(TRAIN):
         c, r = divmod(k, rows)
         x0 = x + 16 + c * cw
@@ -438,7 +439,7 @@ def draw_journey(bar_left: float) -> str:
     out = []
     y, yb, gap = Y_PIPE, Y_PIPE + FS_BIG * 0.35, 12
     above = Y_PIPE - PIPE_W / 2 - 9
-    x = X_LEFT + 266 + GUTTER
+    x = X_LEFT + TILE_W + GUTTER
 
     def step_label(x, s):
         out.append(text(x, yb, s, size=FS_BIG))
@@ -687,8 +688,7 @@ def build_bars(height_mm: float) -> tuple[str, float, float, float, tuple[float,
 
     stylia.set_format("print")
     stylia.set_style("article")
-    colors = stylia.ArticleColors()
-    mode_colors = {"none": colors.silver, "fast": colors.cobalt, "slow": colors.crimson}
+    mode_colors = {"none": NPG["silver"], "fast": NPG["cobalt"], "slow": NPG["crimson"]}  # same npg hexes as panel a
 
     fig, axs = stylia.create_figure(nrows=2, ncols=1, width=1.0, height=1.0)
     fig.set_size_inches(fig.get_size_inches()[0], height_mm / 25.4)
@@ -719,7 +719,7 @@ def build_bars(height_mm: float) -> tuple[str, float, float, float, tuple[float,
                     benchmarks[b],
                     xi - group_half_width,
                     xi + group_half_width,
-                    color=colors.black,
+                    color=INK,
                     linewidth=stylia.LINEWIDTH_THICK,
                     zorder=5,
                 )
@@ -730,7 +730,7 @@ def build_bars(height_mm: float) -> tuple[str, float, float, float, tuple[float,
                     expected_aupr[b],
                     xi - group_half_width,
                     xi + group_half_width,
-                    color=colors.black,
+                    color=INK,
                     linestyle="--",
                     linewidth=stylia.LINEWIDTH_THICK,
                     zorder=5,
@@ -748,11 +748,11 @@ def build_bars(height_mm: float) -> tuple[str, float, float, float, tuple[float,
 
     legend_handles = [Patch(color=mode_colors[mode], label=MODE_LABELS[mode]) for mode in modes]
     legend_handles.append(
-        Line2D([0], [0], color=colors.black, linewidth=stylia.LINEWIDTH_THICK,
+        Line2D([0], [0], color=INK, linewidth=stylia.LINEWIDTH_THICK,
                label="Polaris LeaderBoard Best")
     )
     legend_handles.append(
-        Line2D([0], [0], color=colors.black, linewidth=stylia.LINEWIDTH_THICK, linestyle="--",
+        Line2D([0], [0], color=INK, linewidth=stylia.LINEWIDTH_THICK, linestyle="--",
                label="Expected AUPR (prevalence)")
     )
     # The letter b heads the lower block (top of the figure); the legend starts just below it.
@@ -770,7 +770,7 @@ def build_bars(height_mm: float) -> tuple[str, float, float, float, tuple[float,
     # The figure is saved at its own size (no bbox_inches="tight") so that it stays 180 mm wide
     # and its text keeps stylia's point sizes once stacked under the scheme.
     label_kwargs = {"fontsize": stylia.FONTSIZE_BIG, "fontweight": "bold", "ha": "left",
-                    "color": colors.black}
+                    "color": INK}
     label_b = fig.text(0.0, 1.0, "b", va="top", **label_kwargs)
     label_c = fig.text(0.0, 0.5, "c", va="bottom", **label_kwargs)
     fig.canvas.draw()
