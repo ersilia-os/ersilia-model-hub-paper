@@ -335,7 +335,10 @@ TILE_XS = [X_LEFT + i * (TILE_W + GUTTER) for i in range(5)]
 TOP_Y0, TOP_Y1 = 20, 200  # training-data tile and funnel
 ROW_Y0, ROW_Y1 = 222, 546  # the five step tiles
 Y_PIPE = 110
-SQ = 18  # header square
+# Header square: as tall as the title's capital letters, from the cap line down to the baseline, so it
+# lines up exactly with the text (cap height measured from the Arial file at the title size).
+_H_BBOX = ImageFont.truetype(ARIAL_TTF, size=1000).getbbox("H")
+SQ = (_H_BBOX[3] - _H_BBOX[1]) / 1000 * FS_BIG
 DIM = 'opacity="0.45"'  # descriptors and algorithms that are not kept
 
 
@@ -345,9 +348,9 @@ def italic(x, y, s, size=FS_BODY, fill=INK, anchor="start"):
 
 def header(x, y, title, color, number=None):
     """Coloured square (optionally numbered) and an underlined title, baseline at y."""
-    out = rect(x, y - SQ + 3, SQ, SQ, fill=color)
+    out = rect(x, y - SQ, SQ, SQ, fill=color)
     if number is not None:
-        out += text(x + SQ / 2, y - SQ / 2 + 3 + FS_SMALL * 0.36, str(number), size=FS_SMALL,
+        out += text(x + SQ / 2, y - SQ / 2 + FS_SMALL * 0.36, str(number), size=FS_SMALL,
                     weight=700, fill="#ffffff", anchor="middle")
     tx = x + SQ + 10
     out += text(tx, y, title, size=FS_BIG)
