@@ -476,7 +476,6 @@ def draw_journey(bar_left: float) -> str:
     out.append(italic(x + seg / 2, above, "Used to", size=FS_SMALL, anchor="middle"))
     x = circled_label(x + seg, "Predict")
     out.append(pipe(x, bar_left - 8, y, STEP["score"], w=4, dash="9 6"))
-    out.append(italic((x + bar_left - 8) / 2, y - 12, "Score", size=FS_SMALL, anchor="middle"))
     return "".join(out)
 
 
