@@ -332,7 +332,7 @@ GUTTER = 14
 X_LEFT, X_RIGHT = SCHEME_MARGIN, W - SCHEME_MARGIN
 TILE_W = (X_RIGHT - X_LEFT - 4 * GUTTER) / 5
 TILE_XS = [X_LEFT + i * (TILE_W + GUTTER) for i in range(5)]
-TOP_Y0, TOP_Y1 = 20, 200  # training-data tile and funnel
+TOP_Y0, TOP_Y1 = 20, 208  # training-data tile and funnel (TOP_Y1 + GUTTER = ROW_Y0)
 ROW_Y0, ROW_Y1 = 222, 546  # the five step tiles
 Y_PIPE = 110
 # Header square: as tall as the title's capital letters, from the cap line down to the baseline, so it
@@ -401,11 +401,11 @@ DESCRIPTORS = ["Morgan", "RDKit", "CheMeleon", "CLAMP", "CDDD"]
 def draw_training() -> str:
     x, y0, w = X_LEFT, TOP_Y0, 266
     out = [rect(x, y0, w, TOP_Y1 - y0, fill=TILE_FILL), header(x + 16, y0 + 32, "Training data", STEP["data"])]
-    rows, row, cw = 6, 22, 118
+    rows, row, cw = 6, 21, 118
     for k, (m, yv) in enumerate(TRAIN):
         c, r = divmod(k, rows)
         x0 = x + 16 + c * cw
-        cy = y0 + 62 + r * row
+        cy = y0 + 60 + r * row  # last row leaves a grey margin like the sides
         lx = x0 + cw - 22
         svg, _, xmax = mol_svg(MOLECULES[m], x0, cy - row / 2, 50, row, bond=BOND, extent=True, flat=True)
         out.append(svg)
