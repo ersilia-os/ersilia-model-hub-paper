@@ -566,7 +566,7 @@ def draw_combine(x: float) -> str:
     kept = [True, False, True, True, False]
     out += bar_rows(x, DESCRIPTORS, [.18, 0, .82, .50, 0], kept, color, trunk - 24)
     cap = ROW_Y1 - 18
-    pcy = tile_rows(5)[-1] + 34  # p just below the last descriptor, clear of the note
+    pcy = tile_rows(5)[-1] - 5  # p centred on the CDDD bar (bars sit at base - 11, 12 px tall)
     rr = 7
     for base, ok in zip(tile_rows(5), kept):
         if not ok:
