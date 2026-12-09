@@ -532,18 +532,26 @@ def draw_learn(x: float) -> str:
     color = STEP["learn"]
     out = [rect(x, ROW_Y0, TILE_W, ROW_Y1 - ROW_Y0, fill=TILE_FILL),
            header(x + 16, ROW_Y0 + 36, "Learn", color, 3)]
-    items = [("Impute, scale, filter", None, True), ("XGBoost", "XGBoost", True), ("RF", "RF", True),
-             ("Linear", "Linear", False), ("SVM", "SVM", False), ("Calibrate + pool", None, True)]
-    ys = tile_rows(len(items), step=30)
+    algos = [("XGBoost", True), ("RF", True), ("Linear", False), ("SVM", False)]
+    ys = tile_rows(6, step=30)
+    mids = [yy - FS_BODY * 0.33 for yy in ys]
     tx = x + 16 + SQ / 2
-    out.append(tree(tx, ROW_Y0 + 42, [yy - FS_BODY * 0.33 for yy in ys], color))
     ix = tx + 20
-    for (name, algo, picked), base in zip(items, ys):
+    # First level: the processing steps before and after learning.
+    out.append(tree(tx, ROW_Y0 + 42, [mids[0], mids[5]], color))
+    out.append(text(ix, ys[0], "Impute, scale, filter"))
+    out.append(text(ix, ys[5], "Calibrate + pool"))
+    # Second level: the candidate algorithms, a branch off the main line, each with its icon
+    # right after its name.
+    sx = ix + 6
+    out.append(line(tx, mids[1], sx, mids[1], color, 1.3))
+    out.append(tree(sx, mids[1], mids[1:5], color))
+    ax = sx + 20
+    for (name, picked), base in zip(algos, ys[1:5]):
         g = "" if picked else f" {DIM}"
         out.append(f"<g{g}>")
-        out.append(italic(ix, base, name) if algo else text(ix, base, name))
-        if algo:
-            out.append(algo_icon(algo, ix + 110, base - 12, color))
+        out.append(italic(ax, base, name))
+        out.append(algo_icon(name, ax + text_width(name, FS_BODY) + 8, base - 12, color))
         out.append("</g>")
     out.append(note(x + 16, ROW_Y1 - 18, ["Algorithms picked", "from the data"], icon_check, color))
     return "".join(out)
