@@ -1043,3 +1043,15 @@ MOLPORT_RECIPE_LABELS = {
 # ESKAPE is scored for BREADTH, not depth: how many organism activity blocks a compound ranks highly
 # in, rather than how extreme it is in any one. The other three recipes score depth.
 MOLPORT_BREADTH_RECIPES = ("eskape",)
+
+# --- Steps x06-x07: neighbour overlap between Representation models -------------------------------
+# x06 draws X06_N_QUERIES compounds from the reference library (RANDOM_SEED) and, for each numeric
+# Representation model, keeps every query's X06_K_NEIGHBOURS nearest library compounds (self excluded).
+# k = 10,000 chosen by the user (2026-12-10) so later steps can trim rather than recompute.
+X06_N_QUERIES = 10000
+X06_K_NEIGHBOURS = 10000
+# Distance per model (tanimoto | cosine | euclidean_z) and representation family, one row per
+# model, curated by hand.
+REPRESENTATION_METRICS_FILE = "representation_metrics.csv"
+# Neighbour-list depths at which x07 compares models.
+X07_K_LEVELS = (10, 100, 1000, 10000)
