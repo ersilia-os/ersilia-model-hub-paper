@@ -549,14 +549,21 @@ REPRESENTATION_FAMILY_COLORS = {
 # marker = construction (how it was built); columns of config/representation_metrics.csv. Chemistry
 # signals take distinct hues; the four biology levels are shades of one hue (cobalt), darkest for
 # targets and lightest for clinics, so they read as one family ordered like the ChemicalChecker.
+# The config keeps four biology levels (targets, networks, cells, clinics); figures show them as one
+# "Biology" group (user decision, 2026-12-11). Map config values with representation_signal_group().
 REPRESENTATION_SIGNAL_ORDER = [
     "Topology", "Shape and pharmacophore", "Physicochemistry", "Biosynthesis", "Chemistry (latent)",
-    "Biology: targets", "Biology: networks", "Biology: cells", "Biology: clinics", "Mixed",
+    "Biology", "Mixed",
 ]
 REPRESENTATION_SIGNAL_COLORS = dict(zip(
     REPRESENTATION_SIGNAL_ORDER,
-    [_AC.turquoise, _AC.amber, _AC.tangerine, _AC.lime, _AC.orchid, *shades("cobalt", 4), _AC.crimson],
+    [_AC.turquoise, _AC.amber, _AC.tangerine, _AC.lime, _AC.orchid, _AC.cobalt, _AC.crimson],
 ))
+
+
+def representation_signal_group(signal: str) -> str:
+    """Figure group of a config ``signal`` value: every "Biology: ..." level becomes "Biology"."""
+    return "Biology" if signal.startswith("Biology") else signal
 REPRESENTATION_CONSTRUCTION_ORDER = ["Rule-based", "Self-supervised", "Learned with labels", "Derived"]
 REPRESENTATION_CONSTRUCTION_MARKERS = {
     "Rule-based": "o", "Self-supervised": "^", "Learned with labels": "*", "Derived": "s",

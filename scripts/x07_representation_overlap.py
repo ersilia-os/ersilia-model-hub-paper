@@ -17,15 +17,18 @@ Figures (exploratory, to be refined) are drawn from the pair table and the ``fam
 family matrix and each model's nearest partner; plus one panel of overlap against k. Models keep
 the order of average-linkage clustering at the first k in every panel.
 
-Main figure ``x07_representation_overlap``: 2 x 2 square panels at full print width (180 mm);
-a = clustered heatmap at ``FIG_K``; b = per-query shared neighbours (of top ``FIG_K``) between
-``FIG_B_REFERENCE`` (morgan-binary-fps) and its ``FIG_B_TOP`` closest models: median dot and
-5th-95th percentile line each, coloured by the mean (the panel-a value); c = t-SNE map of the models on
--log10(shared fraction) at ``FIG_K``; d = grey placeholder (in progress).
+Main figure ``x07_representation_overlap``: two rows at full print width (180 mm), a square
+and a wide panel each; a = clustered heatmap at ``FIG_K`` (optimal leaf order, outliers first);
+b = each model's spread of a's values across the other models (median dot, 5th-95th percentile
+line coloured by x); c = per-query shared neighbours (of top ``FIG_K``) between
+``FIG_B_REFERENCE`` (morgan-binary-fps) and every other model: median dot and 5th-95th
+percentile line each, coloured as b; d = t-SNE map of the models on -log10(shared fraction) at
+``FIG_K``, with shaded regions and ID call-outs. Only Featurization models are used
+(``SUBTASKS``).
 
 Usage
 -----
-    python x07_representation_overlap.py [--refresh]
+    python x07_representation_overlap.py [--refresh] [--exploratory]
 
 Outputs
 -------
@@ -35,8 +38,8 @@ Outputs
     output/x07_representation_overlap/{png,pdf}/x07_partner_k{k}   nearest partner per model
     output/x07_representation_overlap/{png,pdf}/x07_overlap_vs_k   overlap against depth, per pair
     output/x07_representation_overlap/{png,pdf}/x07_representation_overlap   main 2 x 2 figure
-    output/x07_representation_overlap/x07_partners_{ref}_k{FIG_K}.csv  panel b: per-query shared counts
-    output/x07_representation_overlap/x07_tsne_k{FIG_K}.csv    panel c: t-SNE coordinates, output
+    output/x07_representation_overlap/x07_partners_{ref}_k{FIG_K}.csv  panel c: per-query shared counts
+    output/x07_representation_overlap/x07_tsne_k{FIG_K}.csv    panel d: t-SNE coordinates, output
                                                                dimensions (Airtable), signal, construction
     output/x07_representation_overlap/figure_cells.json
 """
@@ -55,7 +58,7 @@ import matplotlib.pyplot
 import numpy as np
 import pandas as pd
 import stylia
-from scipy.cluster.hierarchy import leaves_list, linkage
+from scipy.cluster.hierarchy import leaves_list, linkage, optimal_leaf_ordering, to_tree
 from scipy.spatial.distance import squareform
 from sklearn.manifold import TSNE
 
@@ -72,8 +75,13 @@ from plots_representation import (
     model_map,
     pair_matrix,
     partner_boxes,
+    row_distributions,
 )
-from plotting_colors import hue
+from plotting_colors import (
+    REPRESENTATION_SIGNAL_COLORS,
+    hue,
+    representation_signal_group,
+)
 from representation_knn import MISSING_INDEX, query_overlaps, unpack_indices
 
 NAME = "x07_representation_overlap"
@@ -83,19 +91,20 @@ output_dir = os.path.join(root, "..", "output", NAME)
 os.makedirs(output_dir, exist_ok=True)
 pairs_path = os.path.join(output_dir, "x07_pair_overlap.csv")
 
-# TEMPORARY (2026-12-10, user request): restrict x07 to the models x06 had finished, so the figures can
-# be iterated on a fixed set while the full x06 run continues. Set to None to use every finished model.
-MODELS_FOR_NOW = None
+# Only Representation > Featurization models enter the pair table and figures (user decision,
+# 2026-12-11): the 7 Projection models (2-8 dims, built on top of other representations) are left out.
+# Pairs already computed for them stay cached in the pair table file.
+SUBTASKS = ("Featurization",)
 
 # Main figure (x07_representation_overlap): 2 x 2 square panels at stylia's full print width (180 mm,
-# the "A4 width" of x05). a = clustered heatmap at FIG_K; b-d are grey placeholders for now.
-FIG_K = 10000
-# Panel b: shared fraction against k for this model paired with every other model (grey lines); the
-# highest, median and lowest partner at FIG_K are coloured as in panel a and labelled.
+# the "A4 width" of x05). a = clustered heatmap at FIG_K; b = row spread of a; c = partners of
+# FIG_B_REFERENCE; d = t-SNE map.
+FIG_K = 1000  # user decision 2026-12-11: top 1,000 neighbours in every panel (was 10,000)
+# Panel c: per-query shared neighbours between this model and its FIG_B_TOP closest partners.
 FIG_B_REFERENCE = "eos4wt0"  # morgan-binary-fps
-FIG_B_TOP = 25  # panel b: boxes for the reference's top partners at FIG_K
+FIG_GAP = 0.03  # width of the empty middle column, relative to a panel (was 0.15; narrowed 2026-12-11)
+FIG_B_TOP = None  # panel c: number of partners shown (None = every other model; was 25 until 2026-12-11)
 partners_path = os.path.join(output_dir, f"x07_partners_{FIG_B_REFERENCE}_k{FIG_K}.csv")
-FIG_GAP = 0.15  # width of the empty middle column, relative to a panel
 # Panel c: t-SNE of the models on the distance -log10(shared fraction) at FIG_K. Perplexity 10 kept
 # the groups seen in panel a apart; metric MDS gave one mixed cloud (stress 186 with 54 models).
 # Chosen by the user after comparing 12 layouts and 8 seeds (2026-12-11).
@@ -117,9 +126,9 @@ def load_models() -> pd.DataFrame:
                      "k_stored": qc["k"], "n_library": qc["n_library"],
                      "nn_path": path.replace("_qc.json", "_nn.npy")})
     models = pd.DataFrame(rows)
-    if MODELS_FOR_NOW is not None:
-        models = models[models["model_id"].isin(MODELS_FOR_NOW)].reset_index(drop=True)
-    return models
+    subtask = load_airtable_metadata(verbose=False).set_index("Identifier")["Subtask"]
+    keep = models["model_id"].map(subtask).isin(SUBTASKS)
+    return models[keep].reset_index(drop=True)
 
 
 def pending_pairs(models: pd.DataFrame, done: pd.DataFrame) -> list[tuple[int, int]]:
@@ -207,6 +216,32 @@ def cluster_order(matrix: pd.DataFrame) -> list[str]:
     return list(matrix.index[leaves_list(cluster_linkage(matrix))])
 
 
+def optimal_order(matrix: pd.DataFrame) -> list[str]:
+    """Average-linkage order of models on -log10(overlap), outliers first.
+
+    The distance is the one the t-SNE map uses, so a's blocks match d's groups. Optimal leaf
+    ordering (Bar-Joseph et al., Bioinformatics 2001) first flips the tree's branches so that
+    neighbouring rows are as similar as possible; the tree is then ladderised: at every split
+    the smaller branch goes first, so models that join the tree late (the outliers) sit at the
+    top rather than at both ends (user request, 2026-12-11). Equal-sized branches keep the
+    optimal order. The tree itself is never changed, only the order of its branches.
+    """
+    dist = -np.log10(matrix.to_numpy())
+    np.fill_diagonal(dist, 0.0)
+    condensed = squareform(dist, checks=False)
+    tree = to_tree(optimal_leaf_ordering(linkage(condensed, "average"), condensed))
+
+    def leaves(node) -> list[int]:
+        if node.is_leaf():
+            return [node.id]
+        first, second = node.get_left(), node.get_right()
+        if second.get_count() < first.get_count():
+            first, second = second, first
+        return leaves(first) + leaves(second)
+
+    return list(matrix.index[leaves(tree)])
+
+
 def save_figures(table: pd.DataFrame) -> None:
     """Exploratory panels from the pair table and the config's family column (to be refined).
 
@@ -240,7 +275,7 @@ def save_figures(table: pd.DataFrame) -> None:
 
 
 def write_partner_overlaps(table: pd.DataFrame) -> None:
-    """Per-query shared-neighbour counts (panel b), written to ``partners_path``.
+    """Per-query shared-neighbour counts (panel c), written to ``partners_path``.
 
     For FIG_B_REFERENCE and its FIG_B_TOP partners with the highest mean shared fraction at FIG_K,
     one column per partner and one row per query: how many of the query's top-FIG_K neighbours the
@@ -251,7 +286,8 @@ def write_partner_overlaps(table: pd.DataFrame) -> None:
     col = f"mean_k{FIG_K}"
     pairs = table[(table["model_a"] == FIG_B_REFERENCE) | (table["model_b"] == FIG_B_REFERENCE)]
     partner = np.where(pairs["model_a"] == FIG_B_REFERENCE, pairs["model_b"], pairs["model_a"])
-    top = list(pd.Series(pairs[col].to_numpy(), index=partner).nlargest(FIG_B_TOP).index)
+    ranked = pd.Series(pairs[col].to_numpy(), index=partner).sort_values(ascending=False)
+    top = list(ranked.index if FIG_B_TOP is None else ranked.index[:FIG_B_TOP])
     if os.path.exists(partners_path) and list(pd.read_csv(partners_path, nrows=0).columns[1:]) == top:
         return
     models = load_models().set_index("model_id")
@@ -272,7 +308,7 @@ def write_partner_overlaps(table: pd.DataFrame) -> None:
 
 
 def write_tsne(table: pd.DataFrame) -> None:
-    """t-SNE coordinates of the models (panel c), written to ``tsne_path``.
+    """t-SNE coordinates of the models (panel d), written to ``tsne_path``.
 
     t-SNE on the precomputed distance -log10(mean shared fraction) at FIG_K (0 on the diagonal),
     perplexity ``TSNE_PERPLEXITY``, random start seeded with RANDOM_SEED. Only nearby models are
@@ -303,53 +339,139 @@ def panel_letter(ax, letter, x=-0.12, y=1.04):
 
 
 def save_main_figure(table: pd.DataFrame) -> None:
-    """The 2 x 2 main figure: a = clustered heatmap at FIG_K; b = shared fraction against k for
-    FIG_B_REFERENCE vs every other model; c = t-SNE map of the models; d = grey placeholder."""
-    slugs = load_airtable_metadata(verbose=False).set_index("Identifier")["Slug"]
-    ids = sorted(set(table["model_a"]) | set(table["model_b"]))
-    names = {i: slugs.get(i, i) for i in ids}
-    tree = cluster_linkage(pair_matrix(table, FIG_K, ids).fillna(0.0))
-    order = [ids[i] for i in leaves_list(tree)]
-    m = pair_matrix(table, FIG_K, ids).loc[order, order]
-    m.index = m.columns = [names[i] for i in order]
+    """The 2 x 2 main figure: a = heatmap at FIG_K, rows clustered (optimal leaf order, outliers first); b = row spread of a; c = per-query
+    shared neighbours of FIG_B_REFERENCE's top partners; d = t-SNE map of the models."""
+    ids = sorted(set(table["model_a"]) | set(table["model_b"]))  # labelled by ID in every panel
+    # Rows of a and b follow average-linkage clustering with optimal leaf ordering, ladderised so
+    # the outliers come first (user choices, 2026-12-11; briefly sorted by median overlap).
+    full = pair_matrix(table, FIG_K, ids)
+    order = optimal_order(full)
+    m = full.loc[order, order]
+    # Panel a is labelled by Ersilia model ID (eos...), not slug: shorter and unambiguous.
+    m.index = m.columns = order
+    print(f"Panel a: {m.shape[0]} x {m.shape[1]} models")
 
-    # A narrow empty middle column keeps a's colour-bar label clear of b's and d's y labels (the
-    # bar is an inset outside a's frame, which tight_layout does not reserve room for).
-    fig, axs = stylia.create_figure(2, 3, width=1.0, height=1.0, width_ratios=[1, FIG_GAP, 1])
+    # A narrow empty middle column keeps a's and c's labels clear of b's and d's (as before).
+    fig, axs = stylia.create_figure(2, 3, width=1.0, height=0.8, width_ratios=[1, FIG_GAP, 1])
     ax = axs.next()
-    OverlapHeatmap(m, FIG_K, ax=ax, annotate=False)
+    # a labels the even rows on its left, b the odd rows on its right: one set of labels shared.
+    OverlapHeatmap(m, FIG_K, ax=ax, annotate=False, label_sides=("left",))
     panel_letter(ax, "a")
-    axs.next().axis("off")
-    ax = axs.next()
-    partner_boxes(ax, pd.read_csv(partners_path), names, FIG_K)
-    stylia.label(ax, xlabel="", ylabel=f"Shared neighbours with {names[FIG_B_REFERENCE]} (of top {FIG_K:,})")
+    ax_a = ax
+    # Panel b spans the gap column too (user request, 2026-12-11): it has no left labels, so it can
+    # fill row 1 up to a's frame. Its height is matched to a's below, so the rows still line up.
+    gs = ax.get_gridspec()
+    axs.next().remove()
+    axs.next().remove()
+    ax = stylia.figure.figure.stylize(fig.add_subplot(gs[0, 1:]))
+    row_distributions(ax, m, FIG_K, label_sides=("right",))
+    stylia.label(ax, xlabel=f"Average shared neighbours with the other models (of top {FIG_K:,})",
+                 ylabel="")
     panel_letter(ax, "b")
-    ax = axs.next()
-    coords = pd.read_csv(tsne_path)
-    model_map(ax, coords, names, label_color=hue("silver", lighten=None))
-    stylia.label(ax, xlabel="t-SNE 1", ylabel="t-SNE 2")
+    ax_b = ax
+    # Row 2 mirrors row 1 (user choice, 2026-12-11): c spans the first column and the gap, as wide
+    # as b; d takes the last column, as wide as a. Outer edges line up (a with c on the left, b with
+    # d on the right) and every frame in a row has the same height.
+    axs.next().remove()
+    axs.next().remove()
+    axs.next().remove()
+    ax = stylia.figure.figure.stylize(fig.add_subplot(gs[1, :2]))
+    partner_boxes(ax, pd.read_csv(partners_path), {}, FIG_K)
+    stylia.label(ax, xlabel="", ylabel=f"Shared neighbours with {FIG_B_REFERENCE} (of top {FIG_K:,})")
     panel_letter(ax, "c")
-    for letter in "d":
-        axs.next().axis("off")
-        ax = axs.next()
-        ax.set_facecolor(hue("silver", lighten=0.4))
-        ax.set_xticks([])
-        ax.set_yticks([])
-        ax.set_box_aspect(1)
-        stylia.label(ax, xlabel="", ylabel="")
-        panel_letter(ax, letter)
+    ax_c = ax
+    ax = stylia.figure.figure.stylize(fig.add_subplot(gs[1, 2]))
+    coords = pd.read_csv(tsne_path)
+    coords["signal"] = coords["signal"].map(representation_signal_group)  # one Biology group
+    # Shaded regions and ID call-outs on the map (user requests, 2026-12-11): the 3-D descriptors
+    # (shape and pharmacophore) and the Chemical Checker signatures; the two Morgan fingerprints.
+    config = pd.read_csv(os.path.join(config_dir, REPRESENTATION_METRICS_FILE)).drop_duplicates("model_id").set_index("model_id")
+    shape_ids = coords.loc[coords["signal"] == "Shape and pharmacophore", "model_id"]
+    cc_ids = config.index[config["family"] == "ChemicalChecker"]
+    # The three physicochemical models that sit together (user request, 2026-12-11); the fourth,
+    # eos4djh (22 descriptors), sits apart and is left out of the shaded area.
+    physchem_ids = ["eos8a4x", "eos6m4j", "eos9o72"]
+    highlights = [(shape_ids, REPRESENTATION_SIGNAL_COLORS["Shape and pharmacophore"], "3D", (6, 12)),
+                  (cc_ids, hue("silver"), "CC\nsignatures", (10, 8)),
+                  (physchem_ids, REPRESENTATION_SIGNAL_COLORS["Physicochemistry"], "Physicochemistry",
+                   (-4, 14))]
+    # Morgan counts, Morgan binary and MACAW (small, partly hidden next to the Morgan binary);
+    # MACAW's line curves the other way (user request, 2026-12-11).
+    # Plus the two models at the top of a and b, the strongest outliers (user request, 2026-12-11).
+    callouts = {"eos5axz": (22, 14), "eos4wt0": (24, -3), "eos4ywv": (8, -11, -0.3),
+                "eos80k1": (14, -5), "eos7jur": (2, 10)}
+    model_map(ax, coords, highlights=highlights, callouts=callouts)
+    stylia.label(ax, xlabel="t-SNE 1", ylabel="t-SNE 2")
+    panel_letter(ax, "d")
+    ax_d = ax
+    # Square panels (a, d) hug the outer edge of their cell; the wide ones (b, c) take the square
+    # panel's drawn height. Repeated because each tight_layout pass shifts the panels slightly.
+    ax_a.set_anchor("W")
+    ax_c.set_anchor("W")
+    ax_b.set_anchor("E")
+    ax_d.set_anchor("E")
+    for _ in range(3):
+        matplotlib.pyplot.tight_layout()
+        for wide in (ax_b, ax_c):
+            wide.set_box_aspect(None)
+        fig.canvas.draw()
+        ax_b.set_box_aspect(ax_a.get_window_extent().height / ax_b.get_window_extent().width)
+        ax_c.set_box_aspect(ax_d.get_window_extent().height / ax_c.get_window_extent().width)
+        fig.canvas.draw()
+    # Close the gaps (user request, 2026-12-11): the square panels cannot widen, so after the last
+    # layout pass b is moved to start just right of a's frame and c to end just left of d's y label,
+    # both keeping the square panels' height. No tight_layout after this (it would undo the move),
+    # so the figure is saved with plain savefig below.
+    renderer = fig.canvas.get_renderer()
+    pa, pb = ax_a.get_position(), ax_b.get_position()
+    pc, pdd = ax_c.get_position(), ax_d.get_position()
+    # One gap for both rows, wide enough for d's y label, so b and c come out the same width.
+    d_left = ax_d.get_tightbbox(renderer).transformed(fig.transFigure.inverted()).x0
+    gap = max(0.15 * pa.width, pdd.x0 - d_left + 0.05 * pa.width)
+    for wide in (ax_b, ax_c):
+        wide.set_box_aspect(None)
+    ax_b.set_position([pa.x1 + gap, pa.y0, pb.x1 - (pa.x1 + gap), pa.height])
+    ax_c.set_position([pc.x0, pdd.y0, pdd.x0 - gap - pc.x0, pdd.height])
+    fig.canvas.draw()
+    # b's x tick labels and x label sit at the same heights as those of a's colour bar (user
+    # request, 2026-12-11): b's tick pad is widened by the offset between the two rows of numbers.
+    cax = ax_a.child_axes[0]
+    offset_px = (ax_b.xaxis.get_ticklabels()[0].get_window_extent(renderer).y1
+                 - cax.xaxis.get_ticklabels()[0].get_window_extent(renderer).y1)
+    pad = ax_b.xaxis.get_major_ticks()[0].get_pad()
+    ax_b.tick_params(axis="x", pad=pad + offset_px * 72 / fig.dpi)
+    fig.canvas.draw()
+    cbar_label = cax.xaxis.label
+    y_fig = cbar_label.get_window_extent(renderer).y0
+    ax_b.xaxis.set_label_coords(0.5, ax_b.transAxes.inverted().transform((0, y_fig))[1])
+    ax_b.xaxis.label.set_va("bottom")
+    fig.canvas.draw()
+    # Letters sit the same absolute distance left of every frame: the default offset is a fraction
+    # of the panel width, which would push b's and c's letters further out than a's and d's.
+    square = ax_a.get_window_extent().width
+    for name, axis in zip("abcd", (ax_a, ax_b, ax_c, ax_d)):
+        for t in [t for t in axis.texts if t.get_text() == name]:
+            t.remove()
+        e = axis.get_window_extent()
+        panel_letter(axis, name, x=-0.12 * square / e.width)
+        print(f"panel {name}: x {e.x0:.0f}-{e.x1:.0f}, y {e.y0:.0f}-{e.y1:.0f} px")
     for d in ("png", "pdf"):
         os.makedirs(os.path.join(output_dir, d), exist_ok=True)
-        stylia.save_figure(os.path.join(output_dir, d, f"{NAME}.{d}"))
+        # stylia.save_figure's settings without its tight_layout (see above).
+        fig.savefig(os.path.join(output_dir, d, f"{NAME}.{d}"), dpi=600, transparent=False,
+                    bbox_inches="tight")
     matplotlib.pyplot.close(fig)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--refresh", action="store_true", help="Recompute every pair.")
+    parser.add_argument("--exploratory", action="store_true",
+                        help="Also redraw the exploratory per-k panels (~30 s; off by default).")
     args = parser.parse_args()
     table = update_pair_table(args.refresh)
-    save_figures(table)
+    if args.exploratory:
+        save_figures(table)
     write_partner_overlaps(table)
     write_tsne(table)
     save_main_figure(table)
