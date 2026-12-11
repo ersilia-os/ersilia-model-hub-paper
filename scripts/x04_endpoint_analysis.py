@@ -96,7 +96,9 @@ SO_BINS_X = 80  # panel i Spearman bins over [-1, 1]
 SO_SPLIT = 0.1  # panel i: overlap below this fills the lower half of the y axis (user choice)
 SO_AXIS_KNOTS = ([0, 0.1, 0.5, 1], [0, 0.5, 0.75, 1])  # panel i y axis: overlap -> position
 SO_BINS_LOW, SO_BINS_HIGH = 50, 45  # panel i overlap bins below and above SO_SPLIT
-OVERLAP_K = 10_000  # top-k of panel h's overlap (for the chance line)
+OVERLAP_K = 1_000  # top-k of the hit overlap in panels h and i (user choice; also the chance line)
+OVERLAP_COL = f"overlap_top_top_k{OVERLAP_K}"  # step 19 column of that overlap
+OVERLAP_LABEL = f"Top-{OVERLAP_K // 1000}k hit overlap"
 OVERLAP_HIST_BINS = 50  # hit overlap histogram bins over [0, 1]
 CORR_HIST_BINS = 100  # Pearson / Spearman histogram bins over [-1, 1]
 TYPE_LABELS = {"integer": "Integer", "float": "Float"}  # run_columns type -> axis label
@@ -788,15 +790,15 @@ def add_hex_map(fig, ax, plots: list, atlas, rows_top: float, rows_bottom: float
 
 
 def load_overlap_histogram() -> pd.DataFrame:
-    """Histogram of the top-10k hit overlap over every endpoint pair, cached.
+    """Histogram of the top-1k hit overlap over every endpoint pair, cached.
 
-    The overlap is step 19's share of one endpoint's top-10,000 compounds also in the other's top
-    10,000 (0 to 1). ``OVERLAP_HIST_BINS`` bins over [0, 1], for all pairs and split into pairs
+    The overlap is step 19's share of one endpoint's top-1,000 compounds also in the other's top
+    1,000 (0 to 1). ``OVERLAP_HIST_BINS`` bins over [0, 1], for all pairs and split into pairs
     within one model (``_same``) and across models (``_diff``); written to
     ``x04_overlap_histogram.csv`` and rebuilt if a column is missing. Pairs with no overlap value
     (a constant endpoint) are not counted.
     """
-    col = "overlap_top_top_k10000"
+    col = OVERLAP_COL
     if os.path.exists(overlap_hist_path):
         hist = pd.read_csv(overlap_hist_path)
         if col + "_same" in hist:
@@ -820,10 +822,10 @@ def draw_overlap_histogram(ax, hist: pd.DataFrame, col: str, xlabel: str) -> Non
     shares = [hist[col + sfx] / hist[col + sfx].sum() for sfx in ("_same", "_diff")]
     low = min(sh[sh > 0].min() for sh in shares)
     top = max(sh.max() for sh in shares)
-    # Expected overlap of two unrelated endpoints: k / N (top 10,000 of the library).
+    # Expected overlap of two unrelated endpoints: k / N (top 1,000 of the library).
     chance = OVERLAP_K / library_size()
     ax.axvline(chance, color=INK, linewidth=HIGHLIGHT_LW, linestyle=(0, (2, 1.5)))
-    ax.text(chance + 0.02, top * 2.2, f"Chance: {chance:.3f}", ha="left", va="center",
+    ax.text(chance + 0.02, top * 2.2, f"Chance: {chance:.4f}", ha="left", va="center",
             fontsize=FIG1_FONTSIZE)
     ax.set_xlim(0, 1)
     ax.set_ylim(low * 0.5, top * 8)
@@ -841,7 +843,7 @@ def overlap_edges() -> np.ndarray:
 
 
 def load_spearman_overlap_2d() -> pd.DataFrame:
-    """2D histogram of Spearman against top-10k hit overlap over every endpoint pair, cached.
+    """2D histogram of Spearman against top-1k hit overlap over every endpoint pair, cached.
 
     ``SO_BINS_X`` bins over Spearman [-1, 1] and :func:`overlap_edges` over overlap [0, 1], from
     step 19's 1.1 GB pairs file, written once (non-empty bins only) to
@@ -850,16 +852,16 @@ def load_spearman_overlap_2d() -> pd.DataFrame:
     the two measures over all pairs is printed when the cache is built.
     """
     sx, oy = np.linspace(-1, 1, SO_BINS_X + 1), overlap_edges()
-    signature = f"{SO_BINS_X}x{SO_BINS_LOW}+{SO_BINS_HIGH}@{SO_SPLIT}"
+    signature = f"{SO_BINS_X}x{SO_BINS_LOW}+{SO_BINS_HIGH}@{SO_SPLIT}/k{OVERLAP_K}"
     if os.path.exists(so_hist_path):
         cached = pd.read_csv(so_hist_path)
         if "rho" in cached and cached["bins"].iloc[0] == signature:
             return cached
-    pairs = pairs_table()[["spearman", "overlap_top_top_k10000"]].dropna()
-    rho = pairs["spearman"].corr(pairs["overlap_top_top_k10000"], method="spearman")
-    print(f"[x04] Spearman vs top-10k overlap over {len(pairs):,} pairs: rho = {rho:.3f}")
+    pairs = pairs_table()[["spearman", OVERLAP_COL]].dropna()
+    rho = pairs["spearman"].corr(pairs[OVERLAP_COL], method="spearman")
+    print(f"[x04] Spearman vs top-1k overlap over {len(pairs):,} pairs: rho = {rho:.3f}")
     counts, _, _ = np.histogram2d(pairs["spearman"].clip(-1, 1),
-                                  pairs["overlap_top_top_k10000"].clip(0, 1), bins=[sx, oy])
+                                  pairs[OVERLAP_COL].clip(0, 1), bins=[sx, oy])
     i, j = np.nonzero(counts)
     out = pd.DataFrame({"spearman_left": sx[i], "spearman_right": sx[i + 1],
                         "overlap_left": oy[j], "overlap_right": oy[j + 1],
@@ -885,7 +887,7 @@ def split_axis_inverse(v):
 
 
 def draw_spearman_vs_overlap(ax, hist2d: pd.DataFrame) -> None:
-    """Panel i: Spearman against top-10k hit overlap, pair density on a log colour scale.
+    """Panel i: Spearman against top-1k hit overlap, pair density on a log colour scale.
 
     The y axis is split (:func:`split_axis`): overlap up to ``SO_SPLIT`` takes the lower half, so
     the low-overlap mass where nearly all pairs sit is readable; a dashed line marks the split.
@@ -905,7 +907,7 @@ def draw_spearman_vs_overlap(ax, hist2d: pd.DataFrame) -> None:
     ax.set_yticks([0, 0.05, SO_SPLIT, 0.5, 1])
     ax.set_yticklabels(["0", "0.05", "0.1", "0.5", "1"])
     ax.set_xlabel("Spearman correlation", fontsize=FIG1_FONTSIZE)
-    ax.set_ylabel("Top-10k hit overlap", fontsize=FIG1_FONTSIZE)
+    ax.set_ylabel(OVERLAP_LABEL, fontsize=FIG1_FONTSIZE)
     ax.tick_params(labelsize=FIG1_FONTSIZE)
     light_grid(ax)
     ax.text(0.04, 0.95, f"ρ = {hist2d['rho'].iloc[0]:.2f}", transform=ax.transAxes, ha="left",
@@ -1039,7 +1041,7 @@ def pairs_table() -> pd.DataFrame:
 
     Pairs missing a value (a constant endpoint) keep NaN there and are dropped per summary.
     """
-    cols = ["pearson", "spearman", "overlap_top_top_k10000", "same_model"]
+    cols = ["pearson", "spearman", OVERLAP_COL, "same_model"]
     return pd.read_csv(pairs_all_path, usecols=cols)
 
 
@@ -1176,7 +1178,7 @@ def main() -> None:
     draw_correlation_histogram(small[4], hist, "spearman", "Spearman correlation")
     draw_spearman_vs_pearson(small[5], load_spearman_pearson_2d())
     overlap = load_overlap_histogram()
-    draw_overlap_histogram(small[6], overlap, "overlap_top_top_k10000", "Top-10k hit overlap")
+    draw_overlap_histogram(small[6], overlap, OVERLAP_COL, OVERLAP_LABEL)
     draw_spearman_vs_overlap(small[7], load_spearman_overlap_2d())
     # Every letter sits as far left of its panel's frame as "a" sits left of the waffle.
     letters = "abcdefghijklmnopqrstuvwxyz"
