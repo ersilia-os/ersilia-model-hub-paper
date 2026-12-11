@@ -36,7 +36,7 @@ eos9q2i,cosine,Embedding,Learned embedding (512 values),,Mixed,Learned with labe
 eos4rw4,cosine,Embedding,Learned embedding (512 values),yes: 6% missing values in the first stored chunk,Chemistry (latent),Self-supervised,
 eos4avb,cosine,Embedding,Learned image embedding (512 values; non-negative),,Chemistry (latent),Self-supervised,
 eos6aun,cosine,Embedding,Learned reaction-fingerprint embedding (256 values),,Chemistry (latent),Learned with labels,reaction BERT fine-tuned on reaction classes
-eos4ywv,cosine,Embedding,Learned embedding (100 values),,Topology,Rule-based,"fingerprint distances to landmarks, projected"
+eos4ywv,cosine,Embedding,Learned embedding (100 values),,Topology,Derived,"projection of Morgan (Tanimoto) similarity to landmarks, fitted on ChEMBL; no labels"
 eos4ex3,cosine,Embedding,MolE representation (1000 values; range -158 to 560; 68 constant columns),yes: wide value range; alternative euclidean_z,Chemistry (latent),Self-supervised,representation is label-free; used downstream for antimicrobial prediction
 eos5mnx,cosine,Embedding,Learned shape embedding (512 values),yes: named a descriptor but values look like an embedding,Shape and pharmacophore,Learned with labels,verify: trained to preserve computed 3D shape similarity
 eos6tg8,cosine,Embedding,Learned natural-product embedding (65 values),yes: alternative euclidean_z,Biosynthesis,Learned with labels,classifier: natural product vs synthetic

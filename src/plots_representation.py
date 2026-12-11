@@ -20,7 +20,7 @@ from plotting_colors import (
     REPRESENTATION_SIGNAL_ORDER,
     hue,
 )
-from plotting_utils import box_with_jitter, heatmap, sequential_cmap, swatch_legend
+from plotting_utils import heatmap, sequential_cmap, swatch_legend
 
 
 def white_fading_cmap(name: str = "cobalt") -> mcolors.Colormap:
@@ -226,11 +226,11 @@ def reference_curves(ax, table: pd.DataFrame, reference: str, color, names: dict
 
 
 # Panel c dot area (points^2) grows with log10 of the number of output dimensions, steepened so the
-# wide models stand out: 2 dims ~19 pt^2, 10 ~52, 100 ~125, 1,000 ~220, 8,192 ~320 (enlarged at both
-# ends on user request, 2026-12-10). Every dot keeps a thin outline.
+# wide models stand out: 2 dims ~6 pt^2, 10 ~18, 100 ~44, 1,000 ~77, 8,192 ~112 (35% of the
+# 2026-12-10 sizes, on user request, 2026-12-11). Every dot keeps a thin outline.
 def map_dot_area(dimensions):
     """Dot area in points^2 for a number of output dimensions (log scale, see above)."""
-    return 12 + 40 * np.log10(np.asarray(dimensions, dtype=float)) ** 1.5
+    return 0.35 * (12 + 40 * np.log10(np.asarray(dimensions, dtype=float)) ** 1.5)
 
 
 MAP_SIZE_KEY = (10, 100, 1_000)  # dimensions shown in the size legend
@@ -239,7 +239,7 @@ MAP_LABEL_SIZE = 4  # points; user request (2026-12-10): smaller than stylia's 5
 
 # Construction glyph drawn inside each model's circle (points^2); a star covers less of its box, so it
 # is drawn larger to look the same size.
-MAP_GLYPH_AREA = 6
+MAP_GLYPH_AREA = 3
 MAP_STAR_BOOST = 2.2
 
 
@@ -248,12 +248,12 @@ def _glyph_area(marker: str) -> float:
 
 
 def model_map(ax, coords: pd.DataFrame, names: dict, label_color) -> None:
-    """2-D map of the models (one circle each, labelled with its name), from MDS coordinates.
+    """2-D map of the models (one circle each, labelled with its name), from 2-D layout coordinates.
 
     ``coords`` has columns ``model_id``, ``x``, ``y``, ``dimensions``, ``signal`` and
     ``construction``. Each model is a circle filled with its signal colour and outlined in black,
     its area growing with log10(``dimensions``) (:func:`map_dot_area`); a small black glyph inside
-    marks the construction (``plotting_colors``). MDS axes carry no units, so ticks are hidden; the
+    marks the construction (``plotting_colors``). Layout axes carry no units, so ticks are hidden; the
     data aspect is equal so distances read the same in both directions.
     """
     # Largest circles first and each glyph right above its own circle, so a small model sitting on
@@ -293,21 +293,22 @@ def model_map(ax, coords: pd.DataFrame, names: dict, label_color) -> None:
 
 
 def partner_boxes(ax, counts: pd.DataFrame, names: dict, k: int) -> None:
-    """One box per partner model: per-query shared neighbours with the reference (of top k).
+    """One mark per partner model: per-query shared neighbours with the reference (of top k).
 
-    ``counts`` has a ``query`` column and one column per partner (NaN = query left out). Boxes are
-    sorted by mean, filled with the mean's colour on the panel-a scale (:func:`overlap_log_cmap`);
-    whiskers at 1.5 x IQR, outliers hidden (about 10,000 values per box); a black dot marks the mean,
-    which is the panel-a cell.
+    ``counts`` has a ``query`` column and one column per partner (NaN = query left out). For each
+    partner, a dot at the median and a vertical line from the 5th to the 95th percentile, both in
+    the colour of the partner's mean on the panel-a scale (:func:`overlap_log_cmap`). Partners are
+    sorted by median, the value of the dot.
     """
     cols = [c for c in counts.columns if c != "query"]
-    cols = sorted(cols, key=lambda c: counts[c].mean(), reverse=True)
+    cols = sorted(cols, key=lambda c: counts[c].median(), reverse=True)
     cmap, norm = overlap_log_cmap()
     for i, c in enumerate(cols):
         v = counts[c].dropna().to_numpy()
         color = cmap(norm(v.mean()))
-        box_with_jitter(ax, v, i, "black", face=color, jitter=False, width=0.6)
-        ax.scatter([i], [v.mean()], color="black", s=8, zorder=4)
+        p5, median, p95 = np.percentile(v, [5, 50, 95])
+        ax.plot([i, i], [p5, p95], color=color, linewidth=1.3, solid_capstyle="round", zorder=2)
+        ax.scatter([i], [median], color=color, s=40, zorder=3)
     ax.set_xticks(range(len(cols)))
     ax.set_xticklabels([names.get(c, c) for c in cols], rotation=90)
     ax.set_xlim(-0.6, len(cols) - 0.4)

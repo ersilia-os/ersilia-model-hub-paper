@@ -19,8 +19,8 @@ the order of average-linkage clustering at the first k in every panel.
 
 Main figure ``x07_representation_overlap``: 2 x 2 square panels at full print width (180 mm);
 a = clustered heatmap at ``FIG_K``; b = per-query shared neighbours (of top ``FIG_K``) between
-``FIG_B_REFERENCE`` (rdkit-descriptors) and its ``FIG_B_TOP`` closest models, one box each (the box
-mean is the panel-a value); c = MDS map of the models on
+``FIG_B_REFERENCE`` (morgan-binary-fps) and its ``FIG_B_TOP`` closest models: median dot and
+5th-95th percentile line each, coloured by the mean (the panel-a value); c = t-SNE map of the models on
 -log10(shared fraction) at ``FIG_K``; d = grey placeholder (in progress).
 
 Usage
@@ -36,7 +36,7 @@ Outputs
     output/x07_representation_overlap/{png,pdf}/x07_overlap_vs_k   overlap against depth, per pair
     output/x07_representation_overlap/{png,pdf}/x07_representation_overlap   main 2 x 2 figure
     output/x07_representation_overlap/x07_partners_{ref}_k{FIG_K}.csv  panel b: per-query shared counts
-    output/x07_representation_overlap/x07_mds_k{FIG_K}.csv     panel c: MDS coordinates, output
+    output/x07_representation_overlap/x07_tsne_k{FIG_K}.csv    panel c: t-SNE coordinates, output
                                                                dimensions (Airtable), signal, construction
     output/x07_representation_overlap/figure_cells.json
 """
@@ -57,7 +57,7 @@ import pandas as pd
 import stylia
 from scipy.cluster.hierarchy import leaves_list, linkage
 from scipy.spatial.distance import squareform
-from sklearn.manifold import MDS
+from sklearn.manifold import TSNE
 
 root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
@@ -85,25 +85,22 @@ pairs_path = os.path.join(output_dir, "x07_pair_overlap.csv")
 
 # TEMPORARY (2026-12-10, user request): restrict x07 to the models x06 had finished, so the figures can
 # be iterated on a fixed set while the full x06 run continues. Set to None to use every finished model.
-MODELS_FOR_NOW = [
-    "eos19dk", "eos1klk", "eos1ut3", "eos24ci", "eos26a4", "eos2db3", "eos3ae6", "eos3zur",
-    "eos45di", "eos4djh", "eos4wt0", "eos4x30", "eos4ywv", "eos5axz", "eos5f0j", "eos5guo",
-    "eos6tg8", "eos7jur", "eos80k1", "eos817d", "eos8a4x", "eos8h6g", "eos8ub5", "eos9gg2",
-    "eos9li5",
-]
+MODELS_FOR_NOW = None
 
 # Main figure (x07_representation_overlap): 2 x 2 square panels at stylia's full print width (180 mm,
 # the "A4 width" of x05). a = clustered heatmap at FIG_K; b-d are grey placeholders for now.
 FIG_K = 10000
 # Panel b: shared fraction against k for this model paired with every other model (grey lines); the
 # highest, median and lowest partner at FIG_K are coloured as in panel a and labelled.
-FIG_B_REFERENCE = "eos8a4x"  # rdkit-descriptors
+FIG_B_REFERENCE = "eos4wt0"  # morgan-binary-fps
 FIG_B_TOP = 25  # panel b: boxes for the reference's top partners at FIG_K
 partners_path = os.path.join(output_dir, f"x07_partners_{FIG_B_REFERENCE}_k{FIG_K}.csv")
-FIG_GAP = 0.15
-# Panel c: metric MDS of the models on the distance -log10(shared fraction) at FIG_K (all grey).
-MDS_INITS = 8  # random starts; the lowest-stress layout is kept
-mds_path = os.path.join(output_dir, f"x07_mds_k{FIG_K}.csv")  # width of the empty middle column, relative to a panel
+FIG_GAP = 0.15  # width of the empty middle column, relative to a panel
+# Panel c: t-SNE of the models on the distance -log10(shared fraction) at FIG_K. Perplexity 10 kept
+# the groups seen in panel a apart; metric MDS gave one mixed cloud (stress 186 with 54 models).
+# Chosen by the user after comparing 12 layouts and 8 seeds (2026-12-11).
+TSNE_PERPLEXITY = 10
+tsne_path = os.path.join(output_dir, f"x07_tsne_k{FIG_K}.csv")
 
 QUERY_BLOCK = 500  # queries unpacked at a time, for all loaded models together
 PAIR_KEY = ["model_a", "version_a", "model_b", "version_b", "k_stored"]
@@ -274,28 +271,29 @@ def write_partner_overlaps(table: pd.DataFrame) -> None:
     print(f"Per-query overlaps: {FIG_B_REFERENCE} vs its top {len(top)} partners at k = {FIG_K:,}")
 
 
-def write_mds(table: pd.DataFrame) -> None:
-    """MDS coordinates of the models (panel c), written to ``mds_path``.
+def write_tsne(table: pd.DataFrame) -> None:
+    """t-SNE coordinates of the models (panel c), written to ``tsne_path``.
 
-    Metric MDS on the precomputed distance -log10(mean shared fraction) at FIG_K (0 on the diagonal),
-    ``MDS_INITS`` random starts seeded with RANDOM_SEED. The final stress is printed.
+    t-SNE on the precomputed distance -log10(mean shared fraction) at FIG_K (0 on the diagonal),
+    perplexity ``TSNE_PERPLEXITY``, random start seeded with RANDOM_SEED. Only nearby models are
+    meaningful: distances between groups are not preserved. The final KL divergence is printed.
     """
     ids = sorted(set(table["model_a"]) | set(table["model_b"]))
     # -log10 of the shared fraction: matches panel a's log colour scale, so sharing 10x more
-    # neighbours is one unit closer. (1 - fraction squeezes every pair into 0.8-0.99 and MDS then
+    # neighbours is one unit closer. (1 - fraction squeezes every pair into 0.8-0.99 and a layout then
     # spreads the models almost evenly.) Diagonal: fraction 1, distance 0.
     dist = -np.log10(pair_matrix(table, FIG_K, ids).to_numpy())
     np.fill_diagonal(dist, 0.0)
-    mds = MDS(n_components=2, metric_mds=True, metric="precomputed", n_init=MDS_INITS, init="random",
-              random_state=RANDOM_SEED)
-    xy = mds.fit_transform(dist)
+    tsne = TSNE(n_components=2, metric="precomputed", init="random", perplexity=TSNE_PERPLEXITY,
+                random_state=RANDOM_SEED)
+    xy = tsne.fit_transform(dist)
     meta = load_airtable_metadata(verbose=False).set_index("Identifier")
     config = pd.read_csv(os.path.join(config_dir, REPRESENTATION_METRICS_FILE)).set_index("model_id")
     pd.DataFrame({"model_id": ids, "x": xy[:, 0], "y": xy[:, 1],
                   "dimensions": [int(meta.loc[i, "Output Dimension"]) for i in ids],
                   "signal": [config.loc[i, "signal"] for i in ids],
-                  "construction": [config.loc[i, "construction"] for i in ids]}).to_csv(mds_path, index=False)
-    print(f"MDS at k = {FIG_K:,}: {len(ids)} models, stress {mds.stress_:.4f}")
+                  "construction": [config.loc[i, "construction"] for i in ids]}).to_csv(tsne_path, index=False)
+    print(f"t-SNE at k = {FIG_K:,}: {len(ids)} models, KL divergence {tsne.kl_divergence_:.4f}")
 
 
 def panel_letter(ax, letter, x=-0.12, y=1.04):
@@ -306,7 +304,7 @@ def panel_letter(ax, letter, x=-0.12, y=1.04):
 
 def save_main_figure(table: pd.DataFrame) -> None:
     """The 2 x 2 main figure: a = clustered heatmap at FIG_K; b = shared fraction against k for
-    FIG_B_REFERENCE vs every other model; c = MDS map of the models; d = grey placeholder."""
+    FIG_B_REFERENCE vs every other model; c = t-SNE map of the models; d = grey placeholder."""
     slugs = load_airtable_metadata(verbose=False).set_index("Identifier")["Slug"]
     ids = sorted(set(table["model_a"]) | set(table["model_b"]))
     names = {i: slugs.get(i, i) for i in ids}
@@ -327,9 +325,9 @@ def save_main_figure(table: pd.DataFrame) -> None:
     stylia.label(ax, xlabel="", ylabel=f"Shared neighbours with {names[FIG_B_REFERENCE]} (of top {FIG_K:,})")
     panel_letter(ax, "b")
     ax = axs.next()
-    coords = pd.read_csv(mds_path)
+    coords = pd.read_csv(tsne_path)
     model_map(ax, coords, names, label_color=hue("silver", lighten=None))
-    stylia.label(ax, xlabel="MDS 1", ylabel="MDS 2")
+    stylia.label(ax, xlabel="t-SNE 1", ylabel="t-SNE 2")
     panel_letter(ax, "c")
     for letter in "d":
         axs.next().axis("off")
@@ -353,7 +351,7 @@ def main():
     table = update_pair_table(args.refresh)
     save_figures(table)
     write_partner_overlaps(table)
-    write_mds(table)
+    write_tsne(table)
     save_main_figure(table)
     print(f"Pair table: {pairs_path} ({len(table)} pairs)")
 
