@@ -531,3 +531,40 @@ ATLAS_INK = INK  # stylia black: borders, names, frame (the paper's text colour)
 ATLAS_CONTOUR = "#5A3A2E"  # thin and index contour lines
 ATLAS_CONTOUR_MID = "#3E2418"  # the 0.5 contour
 ATLAS_NO_VALUE = "#E9E9EE"  # molecule x tile matrix: no value
+
+
+# Representation families of steps x06-x07 (``family`` column of config/representation_metrics.csv).
+# Five well-separated hues; silver stays reserved for between-family pairs and chance lines.
+REPRESENTATION_FAMILY_ORDER = ["Fingerprint", "Descriptor", "Embedding", "ChemicalChecker", "Projection"]
+REPRESENTATION_FAMILY_COLORS = {
+    "Fingerprint": _AC.cobalt,
+    "Descriptor": _AC.tangerine,
+    "Embedding": _AC.turquoise,
+    "ChemicalChecker": _AC.crimson,
+    "Projection": _AC.lime,
+}
+
+
+# Representation strategy (x07 panel c): colour = signal (what information shaped the representation),
+# marker = construction (how it was built); columns of config/representation_metrics.csv. Chemistry
+# signals take distinct hues; the four biology levels are shades of one hue (cobalt), darkest for
+# targets and lightest for clinics, so they read as one family ordered like the ChemicalChecker.
+# The config keeps four biology levels (targets, networks, cells, clinics); figures show them as one
+# "Biology" group (user decision, 2026-12-11). Map config values with representation_signal_group().
+REPRESENTATION_SIGNAL_ORDER = [
+    "Topology", "Shape and pharmacophore", "Physicochemistry", "Biosynthesis", "Chemistry (latent)",
+    "Biology", "Mixed",
+]
+REPRESENTATION_SIGNAL_COLORS = dict(zip(
+    REPRESENTATION_SIGNAL_ORDER,
+    [_AC.turquoise, _AC.amber, _AC.tangerine, _AC.lime, _AC.orchid, _AC.cobalt, _AC.crimson],
+))
+
+
+def representation_signal_group(signal: str) -> str:
+    """Figure group of a config ``signal`` value: every "Biology: ..." level becomes "Biology"."""
+    return "Biology" if signal.startswith("Biology") else signal
+REPRESENTATION_CONSTRUCTION_ORDER = ["Rule-based", "Self-supervised", "Learned with labels", "Derived"]
+REPRESENTATION_CONSTRUCTION_MARKERS = {
+    "Rule-based": "o", "Self-supervised": "^", "Learned with labels": "*", "Derived": "s",
+}
