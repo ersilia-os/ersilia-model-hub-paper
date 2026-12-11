@@ -3781,7 +3781,11 @@ query itself is never its own neighbour.
 1,000 and 10,000 without rerunning x06.
 **Distance:** set per model in `config/representation_metrics.csv`: Tanimoto for fingerprints and counts, cosine for
 learned embeddings, and Euclidean distance on z-scored values (`euclidean_z`) for descriptors on mixed scales. The
-z-scaling is fitted on the query sample.
+z-scaling is fitted on the query sample. For count and float fingerprints (e.g. eos24ci, eos5guo, eos7jur) Tanimoto is
+the continuous form q·x / (|q|² + |x|² − q·x), equal to the usual Tanimoto on bits. Reviewed on 2026-12-11 (user
+decision): Tanimoto kept for these, cosine kept for the wide-range embeddings (eos4ex3, eos6tg8, eos80k1, eos817d),
+and z-scaling kept for eos8a4x, although one of its RDKit columns reaches 1.9e11: an extreme query value shrinks that
+column, and library compounds with extreme values end up far from every query.
 **Missing values:** a library compound with any non-finite output is never a neighbour; a query with one gets an empty
 list. Both are counted in the model's QC file, not dropped.
 **Known gap:** eos59rr fails because Isaura stores its columns with mixed types; left for later.

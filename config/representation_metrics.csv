@@ -8,9 +8,9 @@ eos5axz,tanimoto,Fingerprint,Morgan count fingerprint (integers 0-20; count Tani
 eos5f0j,tanimoto,Fingerprint,Functional-group counts (integers 0-20),,Topology,Rule-based,
 eos9li5,tanimoto,Fingerprint,Natural-product substructure counts (integers 0-106),,Biosynthesis,Rule-based,
 eos3zur,tanimoto,Fingerprint,E-state atom-type counts (integers 0-19),,Topology,Rule-based,
-eos24ci,tanimoto,Fingerprint,DrugTax taxonomy counts (integers 0-33),yes: counts of mixed features; alternative euclidean_z,Topology,Rule-based,chemical taxonomy + SMILES character counts
-eos5guo,tanimoto,Fingerprint,ErG fuzzy pharmacophore fingerprint (non-negative floats; 77% zeros),yes: continuous fingerprint; alternative euclidean_z,Shape and pharmacophore,Rule-based,
-eos7jur,tanimoto,Fingerprint,RetroMol fingerprint (non-negative floats 0-6; 99% zeros),yes: continuous fingerprint; alternative euclidean_z,Biosynthesis,Rule-based,
+eos24ci,tanimoto,Fingerprint,DrugTax taxonomy counts (integers 0-33),,Topology,Rule-based,chemical taxonomy + SMILES character counts
+eos5guo,tanimoto,Fingerprint,ErG fuzzy pharmacophore fingerprint (non-negative floats; 77% zeros),,Shape and pharmacophore,Rule-based,
+eos7jur,tanimoto,Fingerprint,RetroMol fingerprint (non-negative floats 0-6; 99% zeros),,Biosynthesis,Rule-based,
 eos4u6p,cosine,ChemicalChecker,ChemicalChecker signature (3200 values),,Mixed,Learned with labels,all 25 ChemicalChecker spaces (A-E)
 eos2sbn,cosine,ChemicalChecker,ChemicalChecker 3D signature A (640 values),,Chemistry (latent),Learned with labels,signaturizer trained on ChemicalChecker A spaces
 eos2mxh,cosine,ChemicalChecker,ChemicalChecker 3D signature B (640 values),,Biology: targets,Learned with labels,ChemicalChecker B spaces
@@ -19,31 +19,31 @@ eos77jk,cosine,ChemicalChecker,ChemicalChecker 3D signature D (640 values),,Biol
 eos4jcv,cosine,ChemicalChecker,ChemicalChecker 3D signature E (640 values),,Biology: clinics,Learned with labels,ChemicalChecker E spaces
 eos88ir,cosine,Embedding,Learned embedding (8192 values),,Mixed,Learned with labels,distilled from a six-view teacher incl. bioactivity
 eos7w6n,cosine,Embedding,Learned embedding (5000 values),,Chemistry (latent),Self-supervised,appends 200 RDKit descriptors
-eos8aa5,cosine,Embedding,Learned embedding (2304 values),,Chemistry (latent),Self-supervised,verify: knowledge-guided (descriptor) pretraining
+eos8aa5,cosine,Embedding,Learned embedding (2304 values),,Chemistry (latent),Self-supervised,knowledge-guided (descriptor) pretraining
 eos9o72,cosine,Embedding,Learned embedding (2048 values; non-negative),,Physicochemistry,Learned with labels,trained to reproduce Mordred descriptors
 eos9zw0,cosine,Embedding,Learned embedding (1200 values),,Chemistry (latent),Self-supervised,
 eos2gw4,cosine,Embedding,Learned embedding (1024 values),,Biology: targets,Learned with labels,FS-Mol few-shot bioactivity
 eos6pj2,cosine,Embedding,Learned embedding (1024 values),,Biosynthesis,Self-supervised,pretrained on COCONUT natural products
 eos2lm8,cosine,Embedding,Learned embedding (1024 values),,Chemistry (latent),Self-supervised,
-eos1tt2,cosine,Embedding,Learned embedding (768 values),,Biology: cells,Learned with labels,verify: Recursion MolE second pretraining step
-eos3wac,cosine,Embedding,Learned embedding (768 values),,Chemistry (latent),Self-supervised,verify: extra pretraining tasks
+eos1tt2,cosine,Embedding,Learned embedding (768 values),,Biology: targets,Learned with labels,Recursion MolE second pretraining step
+eos3wac,cosine,Embedding,Learned embedding (768 values),,Chemistry (latent),Self-supervised,extra pretraining tasks
 eos3l5f,cosine,Embedding,Learned embedding (768 values),,Biology: targets,Learned with labels,contrastive with PubChem bioassay text
 eos85mn,cosine,Embedding,Learned embedding (768 values),,Chemistry (latent),Self-supervised,
 eos82v1,cosine,Embedding,Learned embedding (768 values),,Chemistry (latent),Self-supervised,
 eos8gop,cosine,Embedding,Learned embedding (720 values),,Biology: targets,Learned with labels,"1,089 PubChem bioassays"
-eos5g6m,cosine,Embedding,Learned embedding (512 values),,Chemistry (latent),Self-supervised,verify: graph + SMILES + descriptor encoders
+eos5g6m,cosine,Embedding,Learned embedding (512 values),,Chemistry (latent),Self-supervised,graph + SMILES + descriptor encoders
 eos9q2i,cosine,Embedding,Learned embedding (512 values),,Mixed,Learned with labels,"biological, phenotypic and quantum context"
-eos4rw4,cosine,Embedding,Learned embedding (512 values),yes: 6% missing values in the first stored chunk,Chemistry (latent),Self-supervised,
+eos4rw4,cosine,Embedding,Learned embedding (512 values; 1.8% of queries and 1.9% of library compounds have missing values),,Chemistry (latent),Self-supervised,
 eos4avb,cosine,Embedding,Learned image embedding (512 values; non-negative),,Chemistry (latent),Self-supervised,
 eos6aun,cosine,Embedding,Learned reaction-fingerprint embedding (256 values),,Chemistry (latent),Learned with labels,reaction BERT fine-tuned on reaction classes
 eos4ywv,cosine,Embedding,Learned embedding (100 values),,Topology,Derived,"projection of Morgan (Tanimoto) similarity to landmarks, fitted on ChEMBL; no labels"
-eos4ex3,cosine,Embedding,MolE representation (1000 values; range -158 to 560; 68 constant columns),yes: wide value range; alternative euclidean_z,Chemistry (latent),Self-supervised,representation is label-free; used downstream for antimicrobial prediction
-eos5mnx,cosine,Embedding,Learned shape embedding (512 values),yes: named a descriptor but values look like an embedding,Shape and pharmacophore,Learned with labels,verify: trained to preserve computed 3D shape similarity
-eos6tg8,cosine,Embedding,Learned natural-product embedding (65 values),yes: alternative euclidean_z,Biosynthesis,Learned with labels,classifier: natural product vs synthetic
-eos80k1,cosine,Embedding,Bioactivity similarity index embedding (64 values; non-negative),yes: alternative euclidean_z,Biology: targets,Learned with labels,ChEMBL protein-family similarity
-eos817d,cosine,Embedding,Hyperdimensional fingerprint (32 values; range -47000 to 120000),yes: alternative euclidean_z,Topology,Rule-based,"random hypervectors over atoms/bonds, no training"
+eos4ex3,cosine,Embedding,MolE representation (1000 values; range -158 to 560; 68 constant columns),,Chemistry (latent),Self-supervised,representation is label-free; used downstream for antimicrobial prediction
+eos5mnx,cosine,Embedding,Learned shape embedding (512 values),,Shape and pharmacophore,Learned with labels,trained to preserve computed 3D shape similarity
+eos6tg8,cosine,Embedding,Learned natural-product embedding (65 values),,Biosynthesis,Learned with labels,classifier: natural product vs synthetic
+eos80k1,cosine,Embedding,Bioactivity similarity index embedding (64 values; non-negative),,Biology: targets,Learned with labels,ChEMBL protein-family similarity
+eos817d,cosine,Embedding,Hyperdimensional fingerprint (32 values; range -47000 to 120000),,Topology,Rule-based,"random hypervectors over atoms/bonds, no training"
 eos4djh,euclidean_z,Descriptor,Descriptors (22 values on mixed scales),,Physicochemistry,Rule-based,
-eos8a4x,euclidean_z,Descriptor,RDKit descriptors (200 values; one reaches 1.9e11),yes: extreme values dominate scaled distances,Physicochemistry,Rule-based,
+eos8a4x,euclidean_z,Descriptor,RDKit descriptors (200 values; one reaches 1.9e11),,Physicochemistry,Rule-based,
 eos6m4j,euclidean_z,Descriptor,MolMap descriptors (1369 values; already scaled 0-1),,Physicochemistry,Rule-based,
 eos1ut3,euclidean_z,Descriptor,USRCAT shape descriptors (60 values),,Shape and pharmacophore,Rule-based,
 eos3ae6,euclidean_z,Descriptor,WHALES descriptors (33 values),,Shape and pharmacophore,Rule-based,
