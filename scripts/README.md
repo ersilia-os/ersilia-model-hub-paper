@@ -3771,3 +3771,32 @@ the Polaris data (`data_source = polaris`), published on 2026-12-07; it replaced
 `v3.9.0-eosbench` run (same benchmarks, `data_source = eosbench`) is not used. The Polaris reference lines are unchanged:
 the pinned `defaults.py` best scores equal the rank-1 scores of v3.9.0's `leaderboard_reference.csv`.
 
+
+## x06_representation_neighbours.py
+For a fixed sample of reference-library compounds, finds each Representation model's nearest neighbours over the full
+library (1,355,109 compounds), streaming the precalculations from Isaura without writing them to disk. Feeds x07.
+**Sample:** 10,000 query compounds (`X06_N_QUERIES`), drawn once with `RANDOM_SEED` (42) and shared by every model; the
+query itself is never its own neighbour.
+**Depth:** the top 10,000 neighbours are stored per query (`X06_K_NEIGHBOURS`), so x07 can compare models at 10, 100,
+1,000 and 10,000 without rerunning x06.
+**Distance:** set per model in `config/representation_metrics.csv`: Tanimoto for fingerprints and counts, cosine for
+learned embeddings, and Euclidean distance on z-scored values (`euclidean_z`) for descriptors on mixed scales. The
+z-scaling is fitted on the query sample.
+**Missing values:** a library compound with any non-finite output is never a neighbour; a query with one gets an empty
+list. Both are counted in the model's QC file, not dropped.
+**Known gap:** eos59rr fails because Isaura stores its columns with mixed types; left for later.
+
+## x07_representation_overlap.py
+Compares Representation models by how many of each query's nearest neighbours (from x06) they share, and draws the
+supplementary figure. **a:** pairwise heatmap of the average shared neighbours; **b:** each model's spread of a's
+values; **c:** per-query shared neighbours between the binary Morgan fingerprint (eos4wt0) and every other model;
+**d:** t-SNE map of the models.
+**Models:** Representation > Featurization only (`SUBTASKS`; 47 models). The 7 Projection models stay in the cached
+pair table but are left out of the figure.
+**Depth:** the figure uses the top 1,000 neighbours (`FIG_K`; user decision 2026-12-11, was 10,000). The exploratory
+per-k panels (`X07_K_LEVELS`) are drawn only with `--exploratory`.
+**Row order of a and b:** average-linkage clustering on -log10(shared fraction) with optimal leaf ordering, then
+ladderised (smaller branch first) so the outliers sit at the top.
+**Map:** t-SNE on the same distance, perplexity 10 (`TSNE_PERPLEXITY`), seed 42; chosen on 2026-12-11 over MDS and
+other methods and seeds. The four Biology signal levels are merged into one colour in the figure only; the config keeps
+them. Shaded regions (3D, physicochemistry, Chemical Checker) and the ID call-outs were chosen by the user.
