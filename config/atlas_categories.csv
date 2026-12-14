@@ -229,3 +229,11 @@ eos9x3z,,Bacterial permeability and accumulation,Entry and efflux (Gram-negative
 eos9ym3,,ADMET,Solubility and lipophilicity,
 eos9yui,,Drug-likeness and synthesis,Natural-product likeness,
 eos9yy1,,ADMET,Metabolism and clearance,
+eos7ye0,,Drug-likeness and synthesis,Chemotypes and alerts,ChemFH frequent-hitter predictions and alert-rule counts (user decision 2026-12-08); reference library at v2 until v3 is precalculated
+eos7ye0,gst_fhs_rule,Excluded,Substructure flags,"4,444 flagged compounds, fewer than 10,000: no usable top tail; left out (rule of 2026-12-01)"
+eos4tcc,,ADMET,Cardiotoxicity,"BayeshERG, score and its uncertainty columns (user decision 2026-12-08)"
+eos8g50,,ADMET,Solubility and lipophilicity,"FASTSOLV, solubility in 15 organic solvents (user decision 2026-12-08)"
+eos4cxk,,Excluded,Antiviral,SARS-CoV-2: antivirals removed from the atlas (user decision 2026-12-01)
+eos3mk2,,Excluded,Not added,cached on 2026-12-08 but not added to the atlas (user decision 2026-12-08)
+eos3xhm,,Excluded,Not added,cached on 2026-12-08 but not added to the atlas (user decision 2026-12-08)
+eos48ue,,Excluded,Not added,cached on 2026-12-08 but not added to the atlas (user decision 2026-12-08)

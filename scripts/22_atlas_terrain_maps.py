@@ -39,7 +39,7 @@ import pandas as pd
 root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
 
-from atlas_geography import build_geography  # noqa: E402
+from atlas_geography import atlas_geography  # noqa: E402
 from atlas_terrain import (  # noqa: E402
     TERRAIN_CMAP,
     fit_stretch,
@@ -49,14 +49,7 @@ from atlas_terrain import (  # noqa: E402
     tile_kernels,
 )
 from default import (  # noqa: E402
-    ATLAS_CHEM_COUNTRY,
-    ATLAS_CHEM_LATTICE,
-    ATLAS_CHEM_PROVINCES,
     ATLAS_CHEM_SIGMA,
-    ATLAS_GEO_OPEN,
-    ATLAS_GEO_RES,
-    ATLAS_GEO_SEED,
-    ATLAS_GEO_SMOOTH,
     ATLAS_TERRAIN_ADAPT,
     ATLAS_TERRAIN_CAP,
     ATLAS_TERRAIN_SMOOTH,
@@ -151,6 +144,17 @@ if args.molecule_dir:
 
 
 NEUTRAL = {"percentile": 0.5, "relative": 0.0}  # value drawn as flat ground, per mode
+# Modes coloured on a fixed scale, with no fitted stretch: in percentile mode the palette runs from the 0th to
+# the 100th percentile of the reference library, so a colour means the same library percentile on every map
+# (user decision 2026-12-08; until then a logistic stretch fitted on the example molecules set the contrast).
+FIXED_SCALE = {"percentile"}
+
+
+def colour_scale(field, mode, centre, scale):
+    """Field value -> palette position in [0, 1]: fixed for FIXED_SCALE modes, else the fitted stretch."""
+    if mode in FIXED_SCALE:
+        return np.clip(field, 0.0, 1.0)
+    return stretch(field, centre, scale)
 
 
 def terrain_maps(geo, colors):
@@ -214,8 +218,10 @@ def terrain_maps(geo, colors):
     stretches = {}
     arrays = {}
     for mode, vals in modes.items():
-        # One stretch for all molecules of a mode, fitted on a coarse raster of every molecule.
-        if not args.raw:
+        # One stretch for all molecules of a mode, fitted on a coarse raster of every molecule
+        # (relative mode only; percentile mode is on the fixed library scale).
+        centre = scale = None
+        if not args.raw and mode not in FIXED_SCALE:
             pooled = np.concatenate(
                 [make_field(vals.loc[k], mode, fine=False).ravel() for k in vals.index]
             )
@@ -233,16 +239,17 @@ def terrain_maps(geo, colors):
                 lab = label[::step, ::step]
                 return np.where(lab >= 0, v[np.clip(lab, 0, None)], NEUTRAL[mode])
 
-            pooled = np.concatenate(
-                [raw_field(vals.loc[k], FIT_STRIDE).ravel() for k in vals.index]
-            )
-            centre, scale = fit_stretch(pooled)
-            print(
-                f"{mode} (unsmoothed): stretch centre {centre:.3f}, scale {scale:.3f}"
-            )
+            if mode not in FIXED_SCALE:
+                pooled = np.concatenate(
+                    [raw_field(vals.loc[k], FIT_STRIDE).ravel() for k in vals.index]
+                )
+                centre, scale = fit_stretch(pooled)
+                print(
+                    f"{mode} (unsmoothed): stretch centre {centre:.3f}, scale {scale:.3f}"
+                )
         for key, m in sel.iterrows():
             if args.raw:
-                t = stretch(raw_field(vals.loc[key]), centre, scale)
+                t = colour_scale(raw_field(vals.loc[key]), mode, centre, scale)
                 TerrainMapPlot(
                     geo,
                     t,
@@ -255,7 +262,7 @@ def terrain_maps(geo, colors):
                 ).save(output_dir, pdf=False)
                 continue
             field = make_field(vals.loc[key], mode)
-            t = stretch(field, centre, scale)
+            t = colour_scale(field, mode, centre, scale)
             rgb = relief_rgb(t, geo["res"])
             if args.export_arrays:
                 arrays[f"{m['chembl_id']}_t"] = t[::2, ::2].astype(np.float32)
@@ -274,7 +281,7 @@ def terrain_maps(geo, colors):
             )  # PNG only: hundreds of maps (user, 2026-11-30)
             footprints[plot.name] = list(plot.cells)
         low, high = (
-            ("low", "high")
+            ("0", "100")
             if mode == "percentile"
             else ("below average", "above average")
         )
@@ -298,6 +305,7 @@ def terrain_maps(geo, colors):
                 "smooth": ATLAS_TERRAIN_SMOOTH,
                 "neutral": NEUTRAL,
                 "stretch": stretches,
+                "fixed_scale": sorted(FIXED_SCALE),
             },
             f,
             indent=1,
@@ -308,28 +316,9 @@ def terrain_maps(geo, colors):
 def main():
     layout = pd.read_csv(os.path.join(atlas_dir, "20_atlas_layout.csv"))
     tiles = pd.read_csv(os.path.join(atlas_dir, "20_tiles.csv"))
-    weights = dict(zip(tiles["tile"], tiles["weight"]))
-    weights.update({t: 1.0 for t in layout["tile"] if t.startswith("chem:")})
-    lattices = {
-        (ATLAS_CHEM_COUNTRY, province): [
-            f"chem:{model}:{i}" for i in range(ATLAS_CHEM_LATTICE**2)
-        ]
-        for province, model in ATLAS_CHEM_PROVINCES
-    }
-    grid = int(layout[["row", "col"]].to_numpy().max()) + 1
-    shape = (grid, grid)
+    shape = (int(layout[["row", "col"]].to_numpy().max()) + 1,) * 2
     colors = category_colors(layout)
-    geo = build_geography(
-        layout,
-        shape,
-        weights=weights,
-        lattices=lattices,
-        res=ATLAS_GEO_RES,
-        seed=ATLAS_GEO_SEED,
-        smooth=ATLAS_GEO_SMOOTH,
-        open_radius=ATLAS_GEO_OPEN,
-        style="smooth",
-    )
+    geo = atlas_geography(layout, tiles)
     n_paths = sum(len(b["paths"]) for b in geo["borders"])
     print(
         f"{len(geo['countries'])} countries, {len(geo['provinces'])} provinces, "

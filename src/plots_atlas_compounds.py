@@ -95,12 +95,17 @@ class CompoundPanelPlot(BasePlot):
     def _colour_key(self, canvas, stretch):
         """Terrain palette with percentile marks, centred along the bottom of the panel.
 
-        The map colour is a logistic stretch of the percentile (``stretch`` = centre, scale of step 22), so
-        the marks sit where each percentile falls on the palette, not at even spacing.
+        With ``stretch`` None (step 22 since 2026-12-08) the palette is the reference-library percentile on a
+        fixed scale and the marks are evenly spaced. With (centre, scale) the map colour is a logistic stretch of
+        the percentile, so the marks sit where each percentile falls on the palette.
         """
         from atlas_terrain import TERRAIN_CMAP, stretch as logistic
 
-        centre, scale = stretch
+        def position(pct):
+            if stretch is None:
+                return pct / 100.0
+            return float(logistic(pct / 100.0, *stretch))
+
         x0 = (WIDTH_MM - BAR_W) / 2
         y0 = BOTTOM - BAR_BELOW - BAR_H
         y1 = y0 + BAR_H
@@ -123,7 +128,7 @@ class CompoundPanelPlot(BasePlot):
         )
         for ticks, length in ((MINOR_TICKS, 0.45), (TICKS, 0.8)):
             for pct in ticks:
-                x = x0 + BAR_W * float(logistic(pct / 100.0, centre, scale))
+                x = x0 + BAR_W * position(pct)
                 canvas.plot(
                     [x, x],
                     [y1, y1 + length],
@@ -133,7 +138,7 @@ class CompoundPanelPlot(BasePlot):
                     zorder=3,
                 )
         for pct in TICKS:
-            x = x0 + BAR_W * float(logistic(pct / 100.0, centre, scale))
+            x = x0 + BAR_W * position(pct)
             canvas.text(x, y1 + 1.0, str(pct), fontsize=FONT, ha="center", va="top")
         canvas.text(
             x0 - 1.0,

@@ -36,7 +36,8 @@ weight, drawn as an area-weighted Voronoi region inside its province (user sugge
 
 ## Open items
 - The five models that had no local prediction file (`eos2b6f`, `eos531m`, `eos7eos`, `eos7s53`, `eos8bpb`) were fetched from Isaura on 2026-12-01; no tile is flat.
-- Twelve Annotation models are not in the matrix (`eos2srx`, `eos3mk2`, `eos3wzy`, `eos3xhm`, `eos48ue`, `eos4cxk`,
-  `eos4tcc`, `eos6tpo`, `eos7ye0`, `eos8a5g`, `eos8g50`, `eos9bll`).
+- Twelve Annotation models were not in the matrix on 2026-12-01. Since 2026-12-08, seven of them are cached and paired:
+  `eos7ye0` (v3), `eos4tcc` and `eos8g50` are on the atlas; `eos3mk2`, `eos3xhm`, `eos48ue` and `eos4cxk`
+  are not (user decision). Still missing: `eos2srx`, `eos3wzy`, `eos9bll` (not in Isaura), `eos6tpo`, `eos8a5g` (text outputs).
 - `*_rank` columns are read from the matching score column of the local file (monotone-transform assumption, not checked).
 - The pair matrix is not yet in an eosvc bucket; step 00 documents it as a manual input.

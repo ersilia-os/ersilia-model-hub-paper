@@ -7,6 +7,7 @@ import pandas as pd
 from default import (
     AIRTABLE_METADATA_FILE,
     AIRTABLE_STATUS_REMAP,
+    REFLIB_VERSION_OVERRIDES,
 )
 
 root = os.path.dirname(os.path.abspath(__file__))
@@ -76,3 +77,20 @@ def prediction_version(model_id: str, meta: pd.DataFrame | None = None) -> str:
     if release.empty or not str(release.iloc[0]).strip():
         raise ValueError(f"{model_id} has no Release in {AIRTABLE_METADATA_FILE}.")
     return str(release.iloc[0]).strip().split(".")[0]
+
+
+def reflib_version(model_id: str, meta: pd.DataFrame | None = None) -> str:
+    """Major version of a model's reference-library prediction file.
+
+    The snapshot's version (``prediction_version``), unless ``REFLIB_VERSION_OVERRIDES`` names
+    another one because Isaura has no reference-library predictions at the snapshot version yet.
+
+    Raises
+    ------
+    ValueError
+        If the model is not overridden and has no release in the snapshot.
+
+    """
+    if model_id in REFLIB_VERSION_OVERRIDES:
+        return REFLIB_VERSION_OVERRIDES[model_id]
+    return prediction_version(model_id, meta)
