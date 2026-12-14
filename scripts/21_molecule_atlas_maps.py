@@ -6,8 +6,13 @@ endpoint column of the atlas (the columns of the tiles of step 20), then turns i
 against the whole 1.35M-compound background. The reference library is only read; molecules are matched
 by their library key. Raw percentile: no direction flip, no threshold.
 
-A tile's percentile for a molecule is the mean percentile of its member columns (columns without a value
-are ignored; a tile with no value at all is left empty and listed). The per-column table is written too.
+A tile's percentile for a molecule is a percentile of the reference library (user decision 2026-12-08): every
+library compound gets the tile score, the mean of its percentiles in the tile's member columns (columns without a
+value are ignored), and the molecule's tile percentile is the share of the library whose score is below its own
+(ties counted half). Until 2026-12-07 it was the plain mean of the molecule's column percentiles, which is not a
+library percentile (a mean of percentiles is pulled towards 0.5). The tile scores are computed from step 18's
+endpoint cache; the molecule's column percentiles read from the cache are checked against the per-column table.
+A tile with no value at all is left empty and listed. The per-column table is written too.
 
 Coverage: columns in step 07's matrix are read from it; the others are read from the model's own raw
 prediction file in ``data/processed/isaura_preds_ref_library`` (only the needed columns). A model
@@ -35,6 +40,7 @@ import sys
 
 import numpy as np
 import pandas as pd
+import pyarrow.csv as pacsv
 
 root = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(root, "..", "src"))
@@ -54,12 +60,14 @@ from default import (  # noqa: E402
     ATLAS_SOM_EPOCHS,
     ATLAS_SOM_SIGMA,
     ATLAS_SOM_TRAIN_N,
+    ISAURA_ENDPOINT_CACHE_SUBDIR,
     ISAURA_PREDS_SUBDIR,
     RANDOM_SEED,
 )
 from eval_atlas_molecules import (  # noqa: E402
     background_percentiles,
     background_percentiles_from_csv,
+    library_tile_percentiles,
     resolve_columns,
 )
 from eval_correlations import latest_version_files  # noqa: E402
@@ -68,6 +76,7 @@ from eval_projection import load_chem_blocks  # noqa: E402
 config_dir = os.path.join(root, "..", "config")
 atlas_dir = os.path.join(root, "..", "output", "20_endpoint_atlas_layout")
 pred_dir = os.path.join(root, "..", "data", "processed", ISAURA_PREDS_SUBDIR)
+cache_dir = os.path.join(root, "..", "data", "processed", ISAURA_ENDPOINT_CACHE_SUBDIR)
 matrix_path = os.path.join(
     root, "..", "output", "07_score_matrices", "07_score_matrix_full.parquet"
 )
@@ -161,6 +170,16 @@ def column_percentiles(keys, endpoints):
     return values, pct
 
 
+def library_rows(keys):
+    """Row of each key in the reference library (the order of every prediction file and of the cache)."""
+    path = latest_version_files(pred_dir)["eos11sm"][1]
+    order = pacsv.read_csv(
+        path, convert_options=pacsv.ConvertOptions(include_columns=["key"])
+    )["key"].to_pylist()
+    rows = pd.Series(range(len(order)), index=order)
+    return pd.Series(rows.loc[list(keys)].to_numpy(), index=list(keys))
+
+
 def main():
     # Only the header line is a comment: ``comment="#"`` would also cut every SMILES at a triple bond (C#C, C#N).
     mols = pd.read_csv(os.path.join(config_dir, ATLAS_MOLECULES_FILE), skiprows=1)
@@ -174,10 +193,26 @@ def main():
     values.to_csv(os.path.join(output_dir, "21_column_values.csv"))
     pct.round(4).to_csv(os.path.join(output_dir, "21_column_percentiles.csv"))
 
-    # Tile percentile: the mean over the member columns that have a value.
-    tile_of = members.set_index("endpoint")["tile"]
-    tile_pct = pct[endpoints].T.groupby(tile_of.loc[endpoints].to_numpy()).mean().T
+    # Tile percentile: the molecule's tile score ranked among the tile scores of the whole library.
+    tile_pct, cache_pct = library_tile_percentiles(
+        members,
+        cache_dir,
+        pd.read_csv(os.path.join(cache_dir, "endpoints_all.csv")),
+        library_rows(mols["key"]),
+    )
     tile_pct = tile_pct.reindex(columns=list(tiles["tile"]))
+    diff = (cache_pct[endpoints] - pct[endpoints]).abs()
+    print(
+        f"column percentiles, cache vs per-column table: max difference {np.nanmax(diff.to_numpy()):.4f}, "
+        f"{int((diff > 0.01).to_numpy().sum())} molecule-column values differ by more than 0.01"
+    )
+    tile_of = members.set_index("endpoint")["tile"]
+    mean_pct = pct[endpoints].T.groupby(tile_of.loc[endpoints].to_numpy()).mean().T
+    shift = (tile_pct - mean_pct.reindex(columns=tile_pct.columns)).abs()
+    print(
+        f"tile percentile vs the old mean of column percentiles: median change {np.nanmedian(shift.to_numpy()):.3f}, "
+        f"95th percentile {np.nanpercentile(shift.to_numpy(), 95):.3f}"
+    )
     empty = tile_pct.columns[tile_pct.isna().all()]
     print(f"{len(empty)} of {len(tiles)} tiles have no value for any molecule (flat on the map)")
     if len(empty):

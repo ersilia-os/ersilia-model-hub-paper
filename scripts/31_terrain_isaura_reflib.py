@@ -41,13 +41,9 @@ Usage
 
 import argparse
 import csv
-import json
 import os
-import re
 import sys
 import time
-import urllib.error
-import urllib.request
 from datetime import datetime
 
 root = os.path.dirname(os.path.abspath(__file__))
@@ -66,6 +62,8 @@ status_tsv = os.path.join(output_dir, "_status.tsv")
 os.makedirs(preds_dir, exist_ok=True)
 os.makedirs(partial_dir, exist_ok=True)
 
+from atlas_new_compounds import hub_release  # shared with step 32
+
 STATUS_FIELDS = [
     "date",
     "model_id",
@@ -77,75 +75,6 @@ STATUS_FIELDS = [
     "file",
     "note",
 ]
-
-
-def _get_json(url: str, max_wait: int = 600) -> dict:
-    """GET a JSON page, waiting out DockerHub's rate limit (HTTP 429) instead of failing.
-
-    DockerHub allows about 180 tag requests per window per IP. On a 429 this sleeps until the
-    reset time DockerHub gives (``x-ratelimit-reset``), up to ``max_wait`` seconds in total, and
-    says so on screen.
-
-    Raises
-    ------
-    OSError
-        On any other HTTP or network error, or when the rate limit outlasts ``max_wait``.
-    """
-    waited = 0
-    while True:
-        try:
-            with urllib.request.urlopen(url, timeout=30) as fh:
-                return json.load(fh)
-        except urllib.error.HTTPError as e:
-            if e.code != 429 or waited >= max_wait:
-                raise
-            reset = e.headers.get("x-ratelimit-reset")
-            pause = (
-                int(reset) - int(time.time()) + 2 if reset and reset.isdigit() else 30
-            )
-            pause = min(max(pause, 5), max_wait - waited)
-            print(f"    DockerHub rate limit reached; waiting {pause} s", flush=True)
-            time.sleep(pause)
-            waited += pause
-
-
-def hub_release(model_id: str) -> tuple[str, str]:
-    """Return the release DockerHub's ``latest`` tag points to.
-
-    Same logic as ``hub_release`` in the former step 04 and steps 27 and 30.
-
-    Parameters
-    ----------
-    model_id : str
-        Ersilia model identifier.
-
-    Returns
-    -------
-    tuple of str
-        ``(release, digest)``. ``release`` is empty when no vX.Y.Z tag shares ``latest``'s
-        digest.
-
-    Raises
-    ------
-    OSError
-        If DockerHub cannot be reached.
-    """
-    url = f"https://hub.docker.com/v2/repositories/ersiliaos/{model_id}/tags?page_size=100"
-    tags = []
-    while url:
-        page = _get_json(url)
-        tags += page.get("results", [])
-        url = page.get("next")
-    digest = next((t.get("digest") for t in tags if t["name"] == "latest"), None)
-    versions = [
-        t["name"]
-        for t in tags
-        if digest
-        and t.get("digest") == digest
-        and re.fullmatch(r"v\d+\.\d+\.\d+", t["name"])
-    ]
-    versions.sort(key=lambda v: tuple(int(x) for x in v[1:].split(".")))
-    return (versions[-1] if versions else ""), (digest or "")
 
 
 def count_rows(path: str) -> int:
