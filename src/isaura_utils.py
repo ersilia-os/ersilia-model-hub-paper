@@ -89,3 +89,63 @@ def download_from_isaura(
         return compressed_path
 
     return output_csv
+
+
+def stream_from_isaura(
+    model_id: str,
+    model_version: str,
+    inputs,
+    batch_size: int = 20000,
+    ordered: bool = False,
+    bucket: str = "isaura-public",
+):
+    """Yield precalculated outputs from cloud Isaura in batches, without writing them to disk.
+
+    Use this instead of :func:`download_from_isaura` when the full prediction table would not fit
+    on disk or in memory (wide Representation models over the whole reference library).
+
+    Parameters
+    ----------
+    model_id : str
+        Ersilia model identifier (e.g. 'eos8a4x').
+    model_version : str
+        Major version (e.g. 'v1').
+    inputs : pandas.DataFrame
+        Compounds to read, with an ``input`` column of SMILES.
+    batch_size : int
+        Rows per yielded DataFrame.
+    ordered : bool
+        If False (the default), rows arrive in storage order with bounded memory and only the rows
+        that were found; map them back through their ``input`` column. If True, rows follow
+        ``inputs`` — use only for small requests, as Isaura buffers the whole result.
+    bucket : str
+        Isaura bucket name.
+
+    Yields
+    ------
+    pandas.DataFrame
+        ``key``, ``input`` and the model's output columns.
+    """
+    reader = IsauraReader(
+        model_id=model_id,
+        model_version=model_version,
+        bucket=bucket,
+        input_csv=None,
+        approximate=False,
+        endpoint=MINIO_ENDPOINT_CLOUD,
+        access_key=MINIO_CLOUD_AK,
+        secrete=MINIO_CLOUD_SK,
+    )
+    yield from reader.read_batched(batch_size=batch_size, df=inputs, ordered=ordered)
+
+
+def stored_bytes(model_id: str, model_version: str, bucket: str = "isaura-public") -> int:
+    """Total size of a model version's stored prediction chunks (Parquet) in cloud Isaura.
+
+    This is what a full read of the model transfers, so dividing it by the read time gives the
+    download speed.
+    """
+    from isaura.manage import IsauraInspect
+
+    inspector = IsauraInspect(cloud=True, access="public")
+    return sum(size for _, size in inspector.find_chunk_keys(bucket, model_id, model_version))
