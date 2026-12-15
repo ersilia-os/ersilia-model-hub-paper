@@ -553,7 +553,7 @@ def draw_select(x: float) -> str:
            header(x + 16, ROW_Y0 + 36, "Select", color, 2)]
     out += bar_rows(x, DESCRIPTORS, [.70, .56, .86, .78, .48], [True, False, True, True, False],
                     color, x + TILE_W - 16)
-    out.append(note(x + 16, ROW_Y1 - 18, ["Keep up to 3 that add signal"], icon_check, color))
+    out.append(note(x + 16, ROW_Y1 - 18, ["Keep up to 3 that", "add signal"], icon_check, color))
     return "".join(out)
 
 
