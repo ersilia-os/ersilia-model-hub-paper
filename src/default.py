@@ -1079,17 +1079,17 @@ X08_METHODS = ("tsne",)
 # Panels of the x08 grid: subsets of the FULL library drawn over the silver sample: (panel slot,
 # model, Isaura version, column, rule, n, title, style). Titles: the model id, a line break, then
 # what is shown (user decision 2026-12-15). Style "density": coloured by relative density as step 13
-# draws its top compounds, with a small density key left of the first panel; "classes": one colour
-# per X08_CLASS_GROUPS group, labelled in the panel (X08_CLASS_LABEL_XY). Slots count row by row
-# from 0 (top left). Rule "top": the n highest-scoring library compounds; when the n-th score is
-# shared by more compounds than places are left, the remaining places are filled at random
-# (RANDOM_SEED) from the tie (eos7ye0: 2,705 compounds score promiscuous = 1.000; eos3b5e: 3 tie at
-# the 1,000th MW). Rule "classes": the X08_CLASS_GROUPS. A 2 x 4 grid. Top row: top 1,000 by MW
-# (eos3b5e, as in x05), LogP (eos7m30) and antibiotic-likeness (eos11sm abx_score), all highest
-# values, and three antibiotic class groups (eos19mt). Bottom row: top 1,000 by HepG2 cytotoxicity
-# (eos42ez), frequent-hitter promiscuity (eos7ye0) and QED (eos7m30), and a plain map with example
-# compounds (bottom right). Synthetic accessibility (eos7eos) and hERG (eos30f3) were dropped. User
-# decisions 2026-12-15 (panel order revised the same day).
+# draws its top compounds, with a small density key where the first two columns of both rows meet;
+# "classes": one colour per X08_CLASS_GROUPS group, labelled in the panel (X08_CLASS_LABEL_XY).
+# Slots count row by row from 0 (top left). Rule "top": the n highest-scoring library compounds;
+# when the n-th score is shared by more compounds than places are left, the remaining places are
+# filled at random (RANDOM_SEED) from the tie (eos7ye0: 2,705 compounds score promiscuous = 1.000;
+# eos3b5e: 3 tie at the 1,000th MW). Rule "classes": the X08_CLASS_GROUPS. A 2 x 4 grid. Top row:
+# top 1,000 by MW (eos3b5e, as in x05), LogP (eos7m30) and antibiotic-likeness (eos11sm abx_score),
+# all highest values, and three antibiotic class groups (eos19mt). Bottom row: top 1,000 by HepG2
+# cytotoxicity (eos42ez), frequent-hitter promiscuity (eos7ye0) and QED (eos7m30), and a plain map
+# with example compounds (bottom right). Synthetic accessibility (eos7eos) and hERG (eos30f3) were
+# dropped. User decisions 2026-12-15 (panel order revised the same day).
 X08_HIGHLIGHTS = (
     (0, "eos3b5e", "v1", "mol_weight", "top", 1000, "eos3b5e\nMolecular Weight", "density"),
     (1, "eos7m30", "v1", "logp", "top", 1000, "eos7m30\nLipophilicity, LogP", "density"),

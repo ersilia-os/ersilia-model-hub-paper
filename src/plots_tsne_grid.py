@@ -47,10 +47,12 @@ BOTTOM_MM = 0.3
 # Gap between the title and the top of the panel.
 TITLE_PAD_MM = 0.5
 TITLE_BAND_MM = 6.5
-# Density key: small, in a KEY_COLUMN_MM column left of the first panel, centred on the first row
-# (user decision 2026-12-15). Bar KEY_BAR_MM x KEY_BAR_WIDTH_MM, "High" / "Low" to its left and
-# "Relative density" above it, at KEY_FONT_SCALE of the house font size.
-KEY_COLUMN_MM = 10.0
+# Density key: small, in the empty corners where the first two columns of both rows meet (user
+# decision 2026-12-15; until then in a column left of the first panel). Bar KEY_BAR_MM x
+# KEY_BAR_WIDTH_MM, "High" / "Low" to its left and "Relative density" above it, at KEY_FONT_SCALE of
+# the house font size. KEY_SHIFT_MM (x, y) moves the bar from the meeting point so the whole key,
+# labels included, sits centred there.
+KEY_SHIFT_MM = (2.0, -1.5)
 KEY_BAR_MM = 9.0
 KEY_BAR_WIDTH_MM = 1.2
 KEY_FONT_SCALE = 0.85
@@ -363,9 +365,8 @@ class ProjectionGridPlot(MultiPanelPlot):
         self.fixed_page = True
         self.fig.set_layout_engine("none")
         border = matplotlib.rcParams["savefig.pad_inches"] * 25.4
-        key_mm = KEY_COLUMN_MM if self.with_key else 0.0
         side = (
-            PAGE_WIDTH_MM - 2 * border - key_mm - (self.ncols - 1) * PANEL_GAP_MM
+            PAGE_WIDTH_MM - 2 * border - (self.ncols - 1) * PANEL_GAP_MM
         ) / self.ncols
         band = TITLE_BAND_MM
         height = self.nrows * (band + side) + BOTTOM_MM + 2 * border
@@ -378,7 +379,7 @@ class ProjectionGridPlot(MultiPanelPlot):
 
         for i, (ax, title) in enumerate(zip(panels, titles)):
             r, c = divmod(i, self.ncols)
-            x0 = border + key_mm + c * (side + PANEL_GAP_MM)
+            x0 = border + c * (side + PANEL_GAP_MM)
             top = height - border - band - r * (side + band)
             ax.set_position(box(x0, top - side, side, side))
             if title:
@@ -388,14 +389,15 @@ class ProjectionGridPlot(MultiPanelPlot):
                 holder.axis("off")
                 holder.set_title(title, loc="center", fontsize=st.FONTSIZE, pad=0)
         if self.with_key:
-            # Small vertical key in the left column, centred on the first row.
-            top = height - border - band
+            # Small vertical key where the corners of the first two columns of both rows meet.
+            mid_x = border + side + PANEL_GAP_MM / 2 + KEY_SHIFT_MM[0]
+            mid_y = height - border - band - side - band / 2 + KEY_SHIFT_MM[1]
             small_density_key(
                 self.fig,
                 self.fig.add_axes(
                     box(
-                        border + KEY_COLUMN_MM - KEY_BAR_WIDTH_MM - 1.0,
-                        top - side / 2 - KEY_BAR_MM / 2,
+                        mid_x - KEY_BAR_WIDTH_MM / 2,
+                        mid_y - KEY_BAR_MM / 2,
                         KEY_BAR_WIDTH_MM,
                         KEY_BAR_MM,
                     )

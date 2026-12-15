@@ -10,7 +10,7 @@ cytotoxicity (eos42ez), frequent-hitter promiscuity (eos7ye0) and QED (eos7m30),
 with example compounds marked and named (X08_EXAMPLES: Linezolid, Sulfamethoxazole, Imipenem,
 Brefeldin A, Bosutinib and Thiram) and faintly filled outlines of the densest cytotoxic, QED, sulfonamide,
 β-lactam and macrolactone regions (X08_OUTLINES). The top-1,000 panels are coloured by relative density as in step
-13, with a small density key left of the first panel.
+13, with a small density key where the first two columns of both rows meet.
 
 Requires data/processed/isaura_preds_ref_library/eos1klk_v3.csv and the model files named in
 X08_HIGHLIGHTS (staged by 00_download_data.py, Isaura stage). The sample and the
