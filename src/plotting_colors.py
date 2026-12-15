@@ -568,3 +568,44 @@ REPRESENTATION_CONSTRUCTION_ORDER = ["Rule-based", "Self-supervised", "Learned w
 REPRESENTATION_CONSTRUCTION_MARKERS = {
     "Rule-based": "o", "Self-supervised": "^", "Learned with labels": "*", "Derived": "s",
 }
+
+# x08 t-SNE grid: every compound in neutral silver (user decision, 2026-12-15), except in the panels
+# coloured by a property, which use step 13's DENSITY_CMAP (plots_projection).
+X08_POINT_COLOR = _AC.silver
+# x08 subsets drawn in the plain "crimson" style (no panel uses it now): the repo's "selected"
+# highlight.
+X08_HIGHLIGHT_COLOR = _AC.crimson
+# Dot, line and label of the x08 example compounds: pure black, as ECOLI_MAP_RING_COLOR (the house
+# black is a dark navy; user decision 2026-12-15).
+X08_EXAMPLE_COLOR = "black"
+# Outlines on the x08 example map that are not eos19mt class groups (those use their class shade):
+# cytotoxicity in crimson, the density map's dense end; QED in turquoise, a hue no other x08 panel
+# uses, darkened by X08_OUTLINE_DARKEN so its label reads on the grey map (user decisions
+# 2026-12-15).
+X08_OUTLINE_DARKEN = 0.4
+X08_OUTLINE_COLORS = {
+    "Cyt.": _AC.crimson,
+    "QED": tuple(np.array(hue("turquoise")[:3]) * (1 - X08_OUTLINE_DARKEN)),
+}
+# x08 eos19mt class groups (X08_CLASS_GROUPS order): green, orange and gold (user decision
+# 2026-12-15), hues kept apart from the density colour map (cobalt / periwinkle / crimson). Each
+# group is shaded by its own relative density, light tint to a darkened hue: darker = denser.
+X08_CLASS_HUES = ("lime", "tangerine", "amber")
+# Ends of each class ramp: the lightest tint (stylia lighten) and the share of black mixed into the
+# hue at the dense end.
+X08_CLASS_LIGHTEN = 0.45
+X08_CLASS_DARKEN = 0.45
+
+
+def density_ramp(name, lighten=X08_CLASS_LIGHTEN, darken=X08_CLASS_DARKEN):
+    """A light-to-dark colour map of one house hue: tint, base hue, then the hue mixed with black."""
+    import matplotlib.colors as mcolors
+
+    base = np.array(mcolors.to_rgb(hue(name)))
+    return mcolors.LinearSegmentedColormap.from_list(
+        f"{name}_density",
+        [hue(name, lighten=lighten), hue(name), tuple(base * (1 - darken))],
+    )
+
+
+X08_CLASS_CMAPS = tuple(density_ramp(name) for name in X08_CLASS_HUES)
