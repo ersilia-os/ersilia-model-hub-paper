@@ -89,7 +89,7 @@ corr_path = os.path.join(output_dir, "x05_model_correlations.csv")
 CHEMBL_MODELS = sorted(ERSILIA_MODEL_IDS.values())
 FEATURES = {  # property -> (model, column, y label in a/b)
     "MW": ("eos3b5e", "mol_weight", "MW / Da"),
-    "logP": ("eos7m30", "logp", "logP"),
+    "logP": ("eos7m30", "logp", "LogP"),
 }
 EDGES = np.array([0, 0.25, 0.5, 0.65, 0.75, 1.0])  # LazyQSAR rank markers
 BIN_LABELS = ["<0.25", "0.25-0.5", "0.5-0.65", "0.65-0.75", ">=0.75"]
@@ -97,8 +97,9 @@ TICK_LABELS = ["<0.25", "0.25-0.5", "0.5-0.65", "0.65-0.75", "≥0.75"]
 LIBRARY_HIST_BINS = 60
 BAR_PANELS = {  # panel -> (reference property, y label, the other panel's reference property)
     "c": ("MW", "ρ with MW", "logP"),
-    "d": ("logP", "ρ with logP", "MW"),
+    "d": ("logP", "ρ with LogP", "MW"),
 }
+MIRROR_TOL = 1e-3  # |max| and |min| closer than this = a column and its reversed copy (see model_correlations)
 RHO_SPLIT = (
     0.5  # c and d: dashed vertical lines separate the bars with |strongest rho| >= this
 )
@@ -137,12 +138,13 @@ LONG_LABEL = 20  # characters: longer bar labels are split over two lines
 HIGHLIGHTS = {
     "c": {
         "eos96f4": ("Molecular complexity", (2, -0.85), True),
-        "eos5bsw": ("Gram-negative retention", (25, -0.5), True),
         "eos7a45": ("Price", (43, -0.2), True),
-        "eos7m30": ("logP", (6, 0.66)),
+        "eos7m30": ("LogP", (6, 0.66)),
+        "eos22io": ("Plasma protein binding", (-4, 0.84)),
         "eos11sm": ("Antibiotic resemblance", (4, 0.36)),
+        "eos4n4d": ("Gram-negative accumulation", (-3, 0.76)),
         "eos8451": ("Water solubility", (-44, -0.62)),
-        "eos8bpb": ("E. coli permeability", (-4, 0.8), True),
+        "eos3ev6": ("CYP3A4 metabolism", (10, -0.45), True),
     },
     "d": {
         "eos22io": ("Plasma protein binding", (1, -0.72), True),
@@ -151,7 +153,8 @@ HIGHLIGHTS = {
         "eos4n4d": ("Gram-negative accumulation", (0.5, 0.76)),
         "eos1amr": ("Blood–brain barrier", (2, -0.5)),
         "eos3lyd": ("Gram-negative efflux avoidance", (-8, 0.3), True),
-        "eos8bpb": ("E. coli permeability", (-4, 0.8), True),
+        "eos8bpb": ("E. coli efflux", (4, 0.9)),
+        "eos3ev6": ("CYP3A4 metabolism", (16, 0.8)),
     },
 }
 
@@ -282,10 +285,12 @@ def model_correlations(
     out = pd.DataFrame(
         {"mean": g.mean(), "max": g.max(), "min": g.min(), "n_endpoints": g.size()}
     )
-    # the bar and the sort key; the signed maximum would hide strong negative correlations
-    out["strongest"] = np.where(
-        out["max"].abs() >= out["min"].abs(), out["max"], out["min"]
-    )
+    # the bar and the sort key; the signed maximum would hide strong negative correlations. A model that also
+    # publishes a reversed copy of a column (eos8bpb: efflux_score and efflux_percentile, "higher = less efflux")
+    # has |max| and |min| equal up to rounding; the sign is then an accident of the 6th decimal, so the column
+    # in its native direction (the positive one) is kept.
+    native = out["max"].abs() >= out["min"].abs() - MIRROR_TOL
+    out["strongest"] = np.where(native, out["max"], out["min"])
     return out.sort_values("strongest", ascending=False).reset_index()
 
 
