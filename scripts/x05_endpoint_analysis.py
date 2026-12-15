@@ -5,7 +5,8 @@ Four panels, one PDF/PNG (A4 width):
     a   MW against LazyQSAR score, one panel per ChEMBL pathogen model (15, 2 x 8 grid). For each score bin a
         circle at the median MW (area by the bin's number of compounds, log scale) and a line from the 5th to
         the 95th percentile; rho (upper left) is the Spearman of score and MW over the whole library. The
-        16th slot shows the MW distribution of the reference library, with the dot-size legend.
+        16th slot shows the MW distribution of the reference library. The dot-size legend (10^3 to 10^6
+        compounds) sits to the right of the shared 'LazyQSAR scores' label under b.
     b   the same for Crippen logP.
     c   every Model Hub annotation model's strongest Spearman with MW (largest |rho| over its columns, sign
         kept), coloured by subtask, sorted; a dark grey line marks the mean over the columns of models with
@@ -56,8 +57,8 @@ import numpy as np
 import pandas as pd
 import stylia
 from matplotlib.colors import to_rgb
-from matplotlib.lines import Line2D
-from matplotlib.patches import Rectangle
+from matplotlib.offsetbox import AnnotationBbox, DrawingArea, HPacker, TextArea
+from matplotlib.patches import Circle, Rectangle
 from matplotlib.transforms import Bbox, offset_copy
 
 root = os.path.dirname(os.path.abspath(__file__))
@@ -126,6 +127,7 @@ N_RANGE = (
     1e6,
 )  # compounds per dot mapped to the smallest and largest marker, log scale
 SIZE_RANGE = (4, 40)  # marker area, points^2
+SIZE_LEGEND_GAP = 18  # points between the 'LazyQSAR scores' label and the dot-size legend
 BAR_WIDTH = 0.8
 MARK_CIRCLE_SIZE = 9  # points^2, circles above c and d marking the ChEMBL models
 LONG_LABEL = 20  # characters: longer bar labels are split over two lines
@@ -365,30 +367,31 @@ def plot_library(ax, hist):
     )
 
 
-def size_legend(ax):
-    """Grey dots for 10^6 and 10^3 compounds, on the scale of dot_size."""
+def size_legend(anchor):
+    """Grey dots for 10^3 to 10^6 compounds on the scale of dot_size, in one row to the right of `anchor` (the
+    'LazyQSAR scores' label), out of the layout."""
     grey = stylia.NamedColors().silver
-    handles = [
-        Line2D(
-            [],
-            [],
-            linestyle="",
-            marker="o",
-            color=grey,
-            markersize=float(np.sqrt(dot_size(10**e))),
-            label=f"$10^{e}$",
+    size = stylia.FONTSIZE_SMALL
+    items = [TextArea("N. compounds", textprops={"fontsize": size})]
+    for e in (3, 4, 5, 6):
+        diameter = float(np.sqrt(dot_size(10**e)))  # scatter marker area s is diameter^2, in points
+        dot = DrawingArea(diameter, diameter)
+        dot.add_artist(Circle((diameter / 2, diameter / 2), diameter / 2, color=grey, linewidth=0))
+        items.append(
+            HPacker(children=[dot, TextArea(f"$10^{e}$", textprops={"fontsize": size})], pad=0, sep=1.5,
+                    align="center")
         )
-        for e in (6, 3)
-    ]
-    ax.legend(
-        handles=handles,
-        loc="upper right",
-        ncol=2,
-        handletextpad=0.1,
-        columnspacing=0.6,
-        borderpad=0.3,
-        fontsize=stylia.FONTSIZE_SMALL,
+    box = AnnotationBbox(
+        HPacker(children=items, pad=0, sep=6, align="center"),
+        xy=(1, 0.5),
+        xycoords=anchor,
+        xybox=(SIZE_LEGEND_GAP, 0),
+        boxcoords="offset points",
+        box_alignment=(0, 0.5),
+        frameon=False,
     )
+    anchor.axes.add_artist(box)
+    box.set_in_layout(False)
 
 
 def manual_xaxis(ax):
@@ -429,7 +432,7 @@ def row_xlabel(row_axes, xlabel):
     def extent(renderer):
         return Bbox.union([a.get_window_extent(renderer) for a in row_axes])
 
-    row_axes[0].annotate(
+    label = row_axes[0].annotate(
         xlabel,
         xy=(0.5, 0),
         xycoords=extent,
@@ -438,7 +441,9 @@ def row_xlabel(row_axes, xlabel):
         ha="center",
         va="top",
         fontsize=XLABEL_SIZE,
-    ).set_in_layout(False)
+    )
+    label.set_in_layout(False)
+    return label
 
 
 def panel_letter(ax, letter, x=-0.3, y=1.2):
@@ -602,8 +607,6 @@ def make_figure(meta: pd.DataFrame) -> None:
             ylim = (hist["bin_lo"].min(), hist["bin_hi"].max())
             if (row, col) == EMPTY_SLOT:
                 plot_library(ax, hist)
-                if block == 0:
-                    size_legend(ax)
                 continue
             slot = row * N_COLS + col
             m = order[
@@ -626,7 +629,7 @@ def make_figure(meta: pd.DataFrame) -> None:
                 last_row_axes.append(ax)
             if row == 0 and col == 0:
                 panel_letter(ax, "a" if block == 0 else "b")
-    row_xlabel(last_row_axes, "LazyQSAR scores")
+    size_legend(row_xlabel(last_row_axes, "LazyQSAR scores"))
 
     # c and d: the bottom row's cells are replaced by two full-width rows, below the space for b's labels.
     gs = bottom[0].get_subplotspec().get_gridspec()
