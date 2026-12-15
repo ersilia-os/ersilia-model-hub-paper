@@ -325,6 +325,9 @@ class BaseMapPlot(BasePlot):
 #: Contour hierarchy on the stretched field: thin every 2.5%, index every 10%, bold at 50%.
 CONTOUR_STEP = 0.025
 INDEX_STEP = 0.10
+#: Extra thin lines on the summits (user, 2026-12-15): every 0.005 above 0.92, so the pale top keeps its relief.
+SUMMIT_FROM = 0.92
+SUMMIT_STEP = 0.005
 
 
 def draw_terrain(ax, t, rgb, shape, flat=False, line_scale=1.0):
@@ -356,6 +359,12 @@ def draw_terrain(ax, t, rgb, shape, flat=False, line_scale=1.0):
     xs = (np.arange(nx) + 0.5) / nx * nc
     ys = (np.arange(ny) + 0.5) / ny * nr
     thin = np.arange(CONTOUR_STEP, 1.0, CONTOUR_STEP)
+    summit = [
+        v
+        for v in np.arange(SUMMIT_FROM + SUMMIT_STEP, 1.0, SUMMIT_STEP)
+        if not np.isclose(v / CONTOUR_STEP, round(v / CONTOUR_STEP))
+    ]
+    thin = np.sort(np.concatenate([thin, summit]))
     index = np.arange(INDEX_STEP, 1.0, INDEX_STEP)
     ax.contour(
         xs, ys, t, levels=thin, colors=ATLAS_CONTOUR, linewidths=0.12 * line_scale, alpha=0.30, zorder=2

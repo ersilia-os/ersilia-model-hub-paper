@@ -508,10 +508,11 @@ ECOLI_MAP_FILL_STOPS = (_AC.cobalt, _AC.amber, _AC.crimson)
 # src/plots_atlas_terrain.py and src/plots_atlas_molecules.py.
 # ---------------------------------------------------------------------------
 #: Terrain ramp, as (position, colour) stops on the stretched 0-1 scale: violet -> blue -> teal -> lime ->
-#: yellow -> orange -> red -> magenta -> white. White is reached at 0.95, just below where the highest values
-#: peak (a 100th-percentile endpoint sits at about 0.96-0.97), so only the true summits glow pale while
-#: high ground stays vivid magenta (user decision, 2026-11-30: a magenta-only top lost the summit landmark
-#: that the white gave).
+#: yellow -> orange -> red -> magenta -> very light pink. The pale top starts at 0.95, just below where the highest
+#: values peak (a 100th-percentile endpoint sits at about 0.96-0.97), so only the true summits glow pale while
+#: high ground stays vivid magenta (user decision, 2026-11-30: a magenta-only top lost the summit landmark).
+#: The summit was flat white until 2026-12-15, when readers took the white areas for empty ones; it now fades
+#: from a light to a very light pink, with extra level lines above 0.92 (``SUMMIT_*`` in plots_atlas_terrain).
 ATLAS_TERRAIN_STOPS = [
     (0.00, "#4B2C99"),
     (0.14, "#2F55D4"),
@@ -522,8 +523,8 @@ ATLAS_TERRAIN_STOPS = [
     (0.78, "#F59E2E"),
     (0.88, "#E8472E"),
     (0.92, "#D6249F"),
-    (0.95, "#FFFFFF"),
-    (1.00, "#FFFFFF"),
+    (0.95, "#F3C6E3"),
+    (1.00, "#FCEEF7"),
 ]
 ATLAS_PAPER = "#F7F4EE"  # sheet background
 ATLAS_HATCH = "#D8CFBE"  # hatched out-of-bounds cells

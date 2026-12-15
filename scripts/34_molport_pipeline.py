@@ -6,15 +6,17 @@ joined by bands. A band's width follows the compounds its step keeps (log scale,
 ``src/plots_molport_pipeline.py``); its colour is the atlas country of the step's models. No counts are printed.
 
 On each map, one dot per atlas tile holding a column that step 26 filters on (84 tiles, 107 columns): the
-dataset's mean MolPort percentile (the 38 eos19mt antibiotic classes share one dot at the centre of their tiles), turned so that high is favourable (directions signed off 2026-12-08, recorded
-by step 26). Small and white at 0.5; larger and greener towards 1, larger and redder towards 0.
+dataset's log2 enrichment over MolPort, cut back to the end of its 95% confidence interval nearest 1x and capped at 8x (share in MolPort's top 10%, or flagged share for binary
+filters; the 38 eos19mt antibiotic classes share one dot at the centre of their tiles). No direction is
+applied (user decision 2026-12-15): small and white at MolPort's level, larger and greener towards 8x higher,
+larger and redder towards 8x lower.
 
 The model lists per step are a constant in ``src/plots_molport_pipeline.py`` that mirrors step 26.
 
 Inputs
 ------
 output/26_molport_recipes/26_tree_counts.csv        (compounds per dataset)
-output/26_molport_recipes/26_tree_percentiles.csv   (mean MolPort percentile per dataset and column)
+output/26_molport_recipes/26_tree_percentiles.csv   (tail and flagged shares per dataset and column)
 output/20_endpoint_atlas_layout/20_atlas_layout.csv, 20_tiles.csv, 20_tile_members.csv   (step 20: the
     geography, shared with steps 22 and 33, and the tile of each column)
 
@@ -24,8 +26,11 @@ output/34_molport_pipeline/png/34_molport_pipeline.png
 output/34_molport_pipeline/pdf/34_molport_pipeline.pdf
 output/34_molport_pipeline/figure_cells.json
 output/34_molport_pipeline/cache/   (atlas geometry, rebuilt when step 20 changes)
+output/34_molport_pipeline/metrics/34_molport_pipeline_<metric>.png   (with --metrics: one version per metric in
+    METRICS, for comparison only; 2026-12-15)
 """
 
+import argparse
 import hashlib
 import json
 import os
@@ -41,11 +46,14 @@ sys.path.append(os.path.join(root, "..", "src"))
 from atlas_geography import atlas_geography
 from plots_atlas_circles import tile_anchors
 from plots_molport_pipeline import (
+    METRICS,
     STEPS,
     MolportPipelinePlot,
     band_width,
     merged_anchors,
+    split_anchors,
     tile_values,
+    used_keys,
 )
 from plotting_utils import merge_figure_cells
 
@@ -53,6 +61,9 @@ recipes_dir = os.path.join(root, "..", "output", "26_molport_recipes")
 atlas_dir = os.path.join(root, "..", "output", "20_endpoint_atlas_layout")
 output_dir = os.path.join(root, "..", "output", "34_molport_pipeline")
 cache_dir = os.path.join(output_dir, "cache")
+#: Dot value of the figure: the top-10% fold, cut back to the end of its 95% confidence interval nearest 1x (user
+#: decision 2026-12-15, after comparing the METRICS versions).
+FIGURE_METRIC = "tail_fold_ci"
 os.makedirs(output_dir, exist_ok=True)
 os.makedirs(cache_dir, exist_ok=True)
 
@@ -70,13 +81,21 @@ def load_geometry():
     for path in inputs:
         with open(path, "rb") as f:
             digest.update(f.read())
+    digest.update(
+        b"provinces-res"
+    )  # cache v2: also stores the province keys and the raster resolution
     key = digest.hexdigest()[:16]
     meta_path = os.path.join(cache_dir, f"geometry_{key}.json")
     raster_path = os.path.join(cache_dir, f"geometry_{key}_provinces.npy")
     if os.path.exists(meta_path) and os.path.exists(raster_path):
         with open(meta_path) as f:
             meta = json.load(f)
-        geo = {"shape": meta["shape"], "borders": meta["borders"]}
+        geo = {
+            "shape": meta["shape"],
+            "borders": meta["borders"],
+            "provinces": [tuple(p) for p in meta["provinces"]],
+            "res": meta["res"],
+        }
         geo["label_province"] = np.load(raster_path)
         return geo, {k: tuple(v) for k, v in meta["anchors"].items()}
     geo = atlas_geography(*(pd.read_csv(f) for f in inputs))
@@ -88,6 +107,8 @@ def load_geometry():
             for b in geo["borders"]
         ],
         "anchors": {k: [float(x) for x in v] for k, v in anchors.items()},
+        "provinces": [list(p) for p in geo["provinces"]],
+        "res": int(geo["res"]),
     }
     with open(meta_path, "w") as f:
         json.dump(meta, f)
@@ -105,18 +126,57 @@ def _save_keeping_layout(plot, folder):
     plt.close(plot.fig)
 
 
+def render_metrics(geo, counts, anchors, percentiles, members, tiles):
+    """One PNG per metric of ``METRICS``, for choosing a metric (not a publication figure)."""
+    folder = os.path.join(output_dir, "metrics")
+    os.makedirs(folder, exist_ok=True)
+    for metric, (title, _) in METRICS.items():
+        values = tile_values(percentiles, members, tiles, metric)
+        plot = MolportPipelinePlot(
+            geo,
+            counts,
+            anchors,
+            values,
+            metric=metric,
+            file_name=f"34_molport_pipeline_{metric}",
+        )
+        plot.fig.set_layout_engine("none")
+        plot.fig.savefig(os.path.join(folder, plot.name + ".png"), dpi=600)
+        plt.close(plot.fig)
+        print(f"  {metric:<10} {title}")
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument(
+        "--metrics",
+        action="store_true",
+        help="also render one PNG per metric, for comparison",
+    )
+    args = parser.parse_args()
     geo, anchors = load_geometry()
     members = pd.read_csv(os.path.join(atlas_dir, "20_tile_members.csv"))
     percentiles = pd.read_csv(os.path.join(recipes_dir, "26_tree_percentiles.csv"))
-    values = tile_values(percentiles, members)
+    tiles = pd.read_csv(os.path.join(atlas_dir, "20_tiles.csv"))
+    values = tile_values(percentiles, members, tiles, FIGURE_METRIC)
     counts = (
         pd.read_csv(os.path.join(recipes_dir, "26_tree_counts.csv"))
         .set_index("dataset")["compounds"]
         .to_dict()
     )
     anchors.update(merged_anchors(percentiles, members, anchors))
-    plot = MolportPipelinePlot(geo, counts, anchors, values)
+    keys = {k for v in values.values() for k in v}
+    anchors.update(
+        split_anchors(
+            keys, anchors, geo["label_province"], geo["provinces"], geo["res"]
+        )
+    )
+    for k in sorted(k for k in keys if "@" in k):
+        print(f"  {k}: in its own province, not the tile's")
+    used = used_keys(percentiles, members, tiles)
+    plot = MolportPipelinePlot(
+        geo, counts, anchors, values, used=used, metric=FIGURE_METRIC
+    )
     if not plot.is_available:
         sys.exit("missing geography or step 26 counts")
     plot.fig.set_layout_engine("none")
@@ -125,6 +185,8 @@ def main():
     print(
         f"saved {plot.name} ({plot.cells[0]} x {plot.cells[1]} cells) -> {output_dir}"
     )
+    if args.metrics:
+        render_metrics(geo, counts, anchors, percentiles, members, tiles)
     for step, (dataset, _, _) in STEPS.items():
         v = pd.Series(values[dataset])
         print(

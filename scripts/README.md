@@ -3010,6 +3010,10 @@ and edge points move together, so tile outlines and borders still coincide; bord
 
 
 ## 24_atlas_compound_panel.py
+**Light pink summits (user, 2026-12-15):** readers took the flat white summits for empty areas. The top of the terrain
+ramp (`ATLAS_TERRAIN_STOPS`, 0.95 to 1) now fades from a light to a very light pink, and thin level lines are drawn every
+0.005 above 0.92 (`SUMMIT_*` in `src/plots_atlas_terrain.py`). This applies to every terrain map; steps 22 (the sixteen
+molecules, both modes, with `--export-arrays`), 32 (`literature_panel`, map stage) and 24 were re-run.
 Panel B of the atlas figure: fifteen compound terrain maps (percentile mode) in a 5 x 3 grid, 120 x 90 mm (4 x 3 cells), each captioned with the compound name and its class. Run step 22 first with the same fifteen names:
 `22_atlas_terrain_maps.py --names <the fifteen> --mode percentile --export-arrays`.
 **Compounds** (`COMPOUNDS` in the script, user selection 2026-12-05): Fluconazole, Linezolid, Pretomanid,
@@ -3129,7 +3133,10 @@ for toxicity, alerts, ChemFH, antibiotic classes and similarity, abx_score, logP
 every malaria and Gram-negative activity column; `range` for molecular weight (kept between two bounds, never
 turned); `grampos` for the Gram-positive columns, favourable low on the narrow leaf and high on the broad one.
 Binary filters also carry `flag_share` (share of compounds with a value > 0), and an extra row,
-`eos19mt_v3__any_class`, gives the share where any antibiotic class fires.
+`eos19mt_v3__any_class`, gives the share where any antibiotic class fires. Every column also carries `tail_share`, the
+share of the dataset's compounds at or above MolPort's 90th percentile (mid-rank percentile ≥ 0.90; user decision
+2026-12-08). Tied columns put less than 10% of MolPort itself in that tail (mean 6.2%), so the step 34 enrichment is
+taken against MolPort's own tail share, not against 0.10.
 
 ### The older recipes
 Applies **fourteen** selection recipes to the condensed table and writes ~100 scaffold-diverse
@@ -3889,18 +3896,36 @@ cobalt, drug-likeness and alerts then toxicity; F2 antiparasitic; F3, F5, F6 ant
 model lists are a constant in `src/plots_molport_pipeline.py` that mirrors step 26.
 **Dots (user decision 2026-12-08):** on each map, one dot per atlas tile holding a column the tree filters on (84
 tiles), at the step 33 tile anchor. The 38 eos19mt antibiotic classes, one small tile each, share one dot at the mean
-anchor of their tiles (user decision 2026-12-08), so 47 dots per map. Value: the dataset's mean MolPort percentile from `26_tree_percentiles.csv`,
-turned so that high is favourable, averaged over the tile's pipeline columns. All columns are on the atlas at the
-version step 26 reads, so no name matching across versions is needed. **Size:** 0.3 mm across at 0.5, growing with
-the square of the distance from 0.5 to 2.5 mm at 0 or 1 (user, 2026-12-08: a concave key; values near MolPort's
-level stay small). **Colour:** crimson (0), white (0.5), lime (1), on a
-fixed 0–1 scale. **Binary filters (user decision 2026-12-08)** (PAINS, Brenk, similar to known antibiotics,
-β-lactam motif, any AntibioticDB neighbour, eos19mt classes) are almost all ties in percentile terms, so their value
-comes from the flagged share instead: 0.5 at MolPort's share, 1 with no flagged compound, 0 with all flagged (linear
-on each side). The class dot uses the share where any class fires (the step d rule), not a mean over classes.
-Dots may cross a map's frame. Provinces are filled with four very light greys (stylia silver), neighbours never
+anchor of their tiles (user decision 2026-12-08), so 47 dots per map. Value: **enrichment over MolPort (user decision 2026-12-08)**, which replaced the mean percentile: a mean percentile
+hid rare, strongly enriched features (after F3, β-lactam motifs are 132× and similarity to known antibiotics 108× more
+common than in MolPort, but both stay under 1% of compounds). Per column, the share of the dataset in MolPort's top 10%
+(`tail_share`) or, for binary filters (PAINS, Brenk, similar to known antibiotics, β-lactam motif, any AntibioticDB
+neighbour, eos19mt classes), the flagged share (`flag_share`); its fold change over the same share in MolPort, as log2,
+capped at 8× either way (±3; user decision 2026-12-08), maps to 0–1 with 0.5 at MolPort's level, and is averaged over the tile's pipeline
+columns. **Only what the data supports (user decision 2026-12-15):** before the fold is taken, each share is moved
+to the end of its 95% exact binomial (Clopper-Pearson) interval nearest MolPort's share, or to MolPort's share if
+the interval includes it, so a fold the set is too small to support shrinks towards 1x; enrichment and depletion
+are treated alike, and the large sets barely change (for the 217 narrow-spectrum compounds: CO-ADD PAO397
+inhibition 0.60x -> 1x, EU-OS *A. baumannii* 0.14x -> 0.40x, GNEProp tolC 5.2x -> 4.5x). Chosen over six other
+measures rendered side by side with `--metrics` (`METRICS` in `src/plots_molport_pipeline.py`: plain top-10% fold,
+odds ratio, mean percentile with and without binary folds, share above the median, net tail shift); step 26 records
+`median_share` and `bottom_share` for those. **No direction is applied (user decision 2026-12-15):** green means higher than MolPort, red lower,
+whatever the step favours; turning values by each step's direction made the filters themselves read as findings. The class dot uses the share where any class fires
+(the step d rule), not a mean over classes. All columns are on the atlas at the version step 26 reads, so no name
+matching across versions is needed. **Size:** 0.3 mm across at 0.5, growing linearly with the log2 fold change
+to 2.5 mm at 8× (user, 2026-12-15; it grew with the square from 2026-12-08, which shrank 2× to 5× enrichments,
+such as the Gram-negative tiles after F5, to under 1 mm). The colour key is a straight wedge. **Colour:** crimson
+(8× lower), white (MolPort), lime (8× higher).
+**Mixed tiles (user, 2026-12-15):** six pipeline tiles also hold columns of another province (eos18ie, eos8lcw
+and CO-ADD *S. aureus* in Gram-negative tiles; nsps, molecular weight and logP in Protozoa, Mycobacteria and
+Entry and efflux tiles). A column whose province is not its tile's gets its own dot in its own province, at the
+point of that province nearest to the tile, 2.3 cells inside the border and 4.4 cells clear of the other moved
+dots (layout constants `SPLIT_INSET`, `SPLIT_GAP`), so 49 dots per map. The geometry cache now also stores the
+province keys and raster resolution. **Drawing order (user, 2026-12-15):** on each map, the dots of the step that leads to it and of the steps that
+leave it (columns those steps filter on; step 26's `steps` column, such as `e;f`; `NEXT_STEPS`) are drawn in front;
+all other dots sit behind. Every dot has the same solid outline (a dashed one was tried and dropped the same day). Within each group the biggest dots go furthest back. Dots may cross a map's frame. Provinces are filled with four very light greys (stylia silver), neighbours never
 the same. The colour key (80 mm, centred under the pipeline; the main row was raised to 28 mm
-to make room) has a flat bottom and a height at each value equal to the dot diameter, true to scale; ticks labelled every 25 (50 is MolPort) with minor ticks every 10, as on the fifteen-map colour key, and Worse and Better at its ends. Top left: one
+to make room) has a flat bottom and a height at each value equal to the dot diameter (now a straight wedge), true to scale; ticks at each doubling, labelled 8×, 4×, 2×, 1× (MolPort), 2×, 4×, 8×, and Lower and Higher at its ends. Top left: one
 line per step (F1 to F6, text only) and a band-width key under it, left-aligned (stubs for 10², 10⁴, 10⁶, "compounds" beside them at mid-height). Under each band, its first three model IDs, then "+n" for the rest. All text is stylia's `FONTSIZE_SMALL` (5 pt in the print format). The atlas geometry is cached in `output/34_molport_pipeline/cache/`, keyed on step 20's layout and
 tiles files, so a re-render takes seconds instead of a minute.
 

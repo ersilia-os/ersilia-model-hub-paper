@@ -1825,6 +1825,38 @@ def tree_columns(parts):
     return list(seen.items())
 
 
+def tree_column_steps(columns):
+    """The steps (a to f) that filter on each tree column, as ``"e;f"``; mirrors :func:`tree_columns`.
+
+    Step 34 draws the dots of a map's own step in front (user, 2026-12-15).
+    """
+    groups = {
+        "a": ["eos7m30_v1__molecular_weight", "eos7m30_v1__qed", "eos7m30_v1__logp",
+              "eos12x7_v1__nsps_score", "eos2xeq_v2__has_pains", "eos2xeq_v2__has_brenk",
+              "eos42ez_v1__cytotoxicity_hepg2", "eos42ez_v1__cytotoxicity_hskmc",
+              "eos42ez_v1__cytotoxicity_imr90"]
+             + [f"eos7ye0_v3__{c}" for c in STEP1_CHEMFH]
+             + [f"eos7m30_v1__{c}" for c in STEP1_TOX21] + COADD_TOX,
+        "b": MALARIA_MMV + [MALARIA_MAIP, MALARIA_CHEMBL],
+        "c": list(TRACK21_GNEPROP) + list(TRACK21_COLLINS) + TRACK21_CHEMBL + TRACK21_CONFIRM,
+        "d": [c for c in columns if c.startswith("eos19mt_v3__")]
+             + ["eos2xeq_v2__is_sim_known_ab", "eos6ojg_v1__num_sim_0_3_all",
+                "eos11sm_v1__abx_score", NOVEL_BETALACTAM, TREE_ANY_CLASS],
+        "e": TRACK21B_GRAMPOS + TRACK22_CONFIRM,
+        "f": BROAD_CHEMBL + list(TRACK22_COLLINS) + TRACK22_CONFIRM,
+    }
+    out = {}
+    for step, cols in groups.items():
+        for c in cols:
+            out.setdefault(c, [])
+            if step not in out[c]:
+                out[c].append(step)
+    missing = [c for c in columns if c not in out]
+    if missing:
+        raise ValueError(f"tree columns without a step: {missing}")
+    return {c: ";".join(v) for c, v in out.items()}
+
+
 # Binary filters of the tree: a compound is flagged when the value is > 0 (0/1 alerts, motifs and
 # classes; any AntibioticDB neighbour). Their percentiles are almost all ties, so step 34 shows the
 # flagged share instead (user decision 2026-12-08).
@@ -1833,6 +1865,9 @@ TREE_FLAG_COLUMNS = {"eos2xeq_v2__has_pains", "eos2xeq_v2__has_brenk",
                      "eos6ojg_v1__num_sim_0_3_all"}
 TREE_FLAG_PREFIXES = ("eos19mt_v3__",)
 TREE_ANY_CLASS = "eos19mt_v3__any_class"  # pseudo-column: any of the classes fires (the step d rule)
+# Tail for the step 34 enrichment of continuous columns: the top 10% of MolPort (mid-rank percentile >= 0.90),
+# user decision 2026-12-08.
+TREE_TAIL_PERCENTILE = 0.90
 
 
 def tree_percentiles(parts, datasets, group_size=16):
@@ -1856,11 +1891,15 @@ def tree_percentiles(parts, datasets, group_size=16):
     Returns
     -------
     list of dict
-        One row per dataset and column: dataset, column, direction, mean_percentile, n,
-        flag_share (missing for non-binary columns).
+        One row per dataset and column: dataset, column, direction, steps (the steps that filter on it,
+        such as ``e;f``), mean_percentile, n,
+        flag_share (missing for non-binary columns), tail_share (share in MolPort's top 10%), median_share
+        (share at or above MolPort's median) and bottom_share (share in MolPort's bottom 10%); the last two feed
+        the metric comparison of step 34 (2026-12-15).
     """
     columns = tree_columns(parts)
     require_columns(parts, [c for c, _ in columns], "Tree percentiles")
+    steps = tree_column_steps([c for c, _ in columns])
     rows = []
     for i in range(0, len(columns), group_size):
         group = columns[i:i + group_size]
@@ -1870,21 +1909,30 @@ def tree_percentiles(parts, datasets, group_size=16):
             pct = (values.rank(method="average") - 0.5) / values.notna().sum()
             is_flag = col in TREE_FLAG_COLUMNS or col.startswith(TREE_FLAG_PREFIXES)
             flag = (values > 0).where(values.notna())
+            tail = (pct >= TREE_TAIL_PERCENTILE).where(values.notna())
+            above = (pct >= 0.5).where(values.notna())
+            bottom = (pct <= 1 - TREE_TAIL_PERCENTILE).where(values.notna())
             for name, mask in datasets.items():
                 keep = slice(None) if mask is None else mask.to_numpy()
                 sel = pct[keep]
                 rows.append({"dataset": name, "column": col, "direction": direction,
+                             "steps": steps[col],
                              "mean_percentile": float(sel.mean()),
                              "n": int(sel.notna().sum()),
-                             "flag_share": float(flag[keep].mean()) if is_flag else float("nan")})
+                             "flag_share": float(flag[keep].mean()) if is_flag else float("nan"),
+                             "tail_share": float(tail[keep].mean()),
+                             "median_share": float(above[keep].mean()),
+                             "bottom_share": float(bottom[keep].mean())})
     classes = [c for c, _ in columns if c.startswith("eos19mt_v3__")]
     df = read_columns(parts, classes)
     fires = (df[classes] > 0).any(axis=1)
     for name, mask in datasets.items():
         keep = slice(None) if mask is None else mask.to_numpy()
         rows.append({"dataset": name, "column": TREE_ANY_CLASS, "direction": "lower",
+                     "steps": steps[TREE_ANY_CLASS],
                      "mean_percentile": float("nan"), "n": len(fires[keep]),
-                     "flag_share": float(fires[keep].mean())})
+                     "flag_share": float(fires[keep].mean()), "tail_share": float("nan"),
+                     "median_share": float("nan"), "bottom_share": float("nan")})
     return rows
 
 
