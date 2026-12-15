@@ -2404,9 +2404,11 @@ line, 62 pairs; more than 500 (`ECOLI_MAP_EDGE_STRONG_MIN`) a darker, slightly h
 That is 73 of the 300 endpoint pairs. A faint third tier above 150 (48 more pairs) was drawn until the same
 day and removed. Two random sets of 1,000 share about 0.7 by chance. The lines are gentle arcs, as if drawn by
 hand: each is a quadratic curve bowed to a random side by a random amount (`ECOLI_MAP_EDGE_BOW`, drawn with
-`RANDOM_SEED`, so the figure is the same on every run). A line never passes over a dot it does not join: if
-the first arc would, wider arcs on either side are tried (up to 0.8 of the line's length) and a line with no
-clear arc is left out (see the layout note below for the current count). The layout still uses every pair.
+`RANDOM_SEED`, so the figure is the same on every run). A line avoids every dot it does not join: if the
+first arc would pass over one, wider arcs on either side are tried (up to 0.8 of the line's length). A line
+with no clear arc is still drawn (user-directed, 2026-12-15; it was left out before), as the arc that runs
+under the other dots the least, so it can look as if it ends at a dot it only crosses; the script prints
+how many (7 at the last run). The layout uses every pair.
 **Ties:** a top-1000 set is not unique when compounds tie with its last member; the script prints
 those endpoints (six `eos5eya` endpoints, 1 to 5 compounds each at the last run) and does not
 resolve them.
@@ -2415,8 +2417,12 @@ the PCoA start is `12_ecoli_endpoint_map_metric`.** Earlier the same day the met
 to PCoA. Metric MDS (SMACOF) refines the PCoA solution by minimising the stress directly (deterministic, no random
 start). It fits better: stress 0.34 against 0.38 for PCoA (after the best uniform scale), Spearman rho -0.57
 against -0.52. The Figure 3 PCoA map is turned by 45 degrees (user-directed, 2026-12-06; a layout is only defined up to rotation, distances do not change). The script asks for `view_pad` 0.672, `view_shift` (0.07, 0.148); if a dot would then come within 1.5 pt of a legend or leave the axes, the plot fits the least zoom-out, and at that zoom the nearest shift, that keeps every dot clear, and logs "view refitted ..." (last run: `view_pad` 0.762, `view_shift` (0.26, 0.14)). The metric map asks for (0.92, (0.30, 0.10), no rotation) and was refitted to 0.960, (0.38, 0.04). Both layouts are in
-`12_ecoli_endpoint_summary.csv`. PCoA packs most dots into a tight cluster, so at the last run 6 of the 73 grey
-lines had no arc that clears the other dots and were left out; the script prints the count for the PCoA map.
+`12_ecoli_endpoint_summary.csv`. PCoA packs most dots into a tight cluster, so at the last run 7 of the 73 grey
+lines had no arc that clears the other dots; the script prints the count for the PCoA map.
+**Orientation (user-directed, 2026-12-15):** the sign of a PCoA axis is arbitrary, and it flipped when step 07 was
+regenerated on 2026-12-09 (8 pairs changed by 1 shared compound, a tie effect, and both axes mirrored).
+`classical_mds` now turns each axis so its largest-magnitude coordinate is negative, which is the orientation of
+the 2026-12-07 figure, so the map keeps its orientation between runs.
 **Models legend (user-directed, 2026-12-02):** the model labels on the map were removed and the models legend is
 back, at the top left: one marker per model (the same shape as inside its dots) with its number of endpoints in brackets (every dot of the model, so 13 for `eos5eya`, which includes the consensus), sorted from most to fewest, ties alphabetical. Every ring is black (user-directed, 2026-12-02; the purple model tones were removed). The fitted view
 keeps the dots clear of the legend text. The label placement code
