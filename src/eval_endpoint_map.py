@@ -82,14 +82,19 @@ def classical_mds(distance, dims=2):
     """Classical multidimensional scaling (PCoA) of a distance matrix.
 
     Eigen-decomposition of the double-centred squared distances, keeping the ``dims`` largest
-    eigenvalues. Deterministic: there is no random start.
+    eigenvalues. Deterministic: there is no random start. The sign of an eigenvector is arbitrary and
+    can flip when a distance changes by a rounding error, so each axis is turned to make its
+    largest-magnitude coordinate negative (the orientation of the 2026-12-07 figure); the map then keeps
+    its orientation between runs.
     """
     d2 = np.asarray(distance, dtype=float) ** 2
     n = d2.shape[0]
     centring = np.eye(n) - 1.0 / n
     w, v = np.linalg.eigh(-0.5 * centring @ d2 @ centring)
     order = np.argsort(w)[::-1][:dims]
-    return v[:, order] * np.sqrt(np.clip(w[order], 0, None))
+    xy = v[:, order] * np.sqrt(np.clip(w[order], 0, None))
+    anchor = np.abs(xy).argmax(axis=0)
+    return xy * -np.sign(xy[anchor, np.arange(xy.shape[1])])
 
 
 def smacof_layout(distance, seed, dims=2, init="random"):
