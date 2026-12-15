@@ -29,7 +29,8 @@ The summaries are computed once from step 18's endpoint cache (MW, logP and the 
 compounds) and step 19's ``endpoint_pairs_slim.csv.gz``, and written to the output folder; the figure is
 drawn from these CSVs only. ``--refresh`` recomputes them.
 
-Requires steps 18 and 19, and the Airtable snapshot in ``config/``. Arial is read from the system fonts.
+Requires steps 18 and 19, and the Airtable snapshot in ``config/``. Pathogen colours are the Figure 2 hues,
+rebuilt from step 03's ``dataset_sizes.csv``, so step 03 must have run. Arial is read from the system fonts.
 
 Usage
 -----
@@ -64,12 +65,15 @@ sys.path.append(os.path.join(root, "..", "src"))
 
 from airtable_utils import load_airtable_metadata
 from default import ERSILIA_MODEL_IDS, SUBTASK_DISPLAY
-from plotting_colors import SUBTASK_COLORS
+from plotting_colors import SUBTASK_COLORS, pathogen_activity_colors
 
 NAME = "x05_endpoint_analysis"
 cache_dir = os.path.join(root, "..", "data", "processed", "isaura_endpoint_cache")
 pairs_path = os.path.join(
     root, "..", "output", "19_endpoint_pairs", "endpoint_pairs_slim.csv.gz"
+)
+dataset_sizes_path = os.path.join(
+    root, "..", "output", "03_chembl_models_performance", "dataset_sizes.csv"
 )
 output_dir = os.path.join(root, "..", "output", NAME)
 png_dir = os.path.join(output_dir, "png")
@@ -570,15 +574,13 @@ def make_figure(meta: pd.DataFrame) -> None:
     corr = pd.read_csv(corr_path)
 
     order = sorted(CHEMBL_MODELS, key=lambda m: meta.loc[m, "Target Organism"])
-    # One npg colour per pathogen in panel order; the interpolated palette ends on npg grey, so take one more and
-    # drop it. A. baumannii gets npg red, the Activity prediction colour in c and d: darkened.
-    names = [meta.loc[m, "Target Organism"] for m in order]
-    pathogen_color = dict(
-        zip(names, stylia.CategoricalPalette("npg").get(len(order) + 1)[:-1])
-    )
-    pathogen_color["Acinetobacter baumannii"] = tuple(
-        0.6 * np.array(to_rgb(pathogen_color["Acinetobacter baumannii"]))
-    )
+    # One pathogen reads as one colour across the manuscript: the Figure 2 hues (step 03), reproduced from its
+    # per-pathogen dataset counts, as steps 05 and 17 do.
+    sizes = pd.read_csv(dataset_sizes_path)
+    code_color = pathogen_activity_colors(sizes.groupby("pathogen").size().to_dict())
+    pathogen_color = {
+        meta.loc[model, "Target Organism"]: code_color[code] for code, model in ERSILIA_MODEL_IDS.items()
+    }
 
     fig, axs = stylia.create_figure(
         2 * N_ROWS + 1,
