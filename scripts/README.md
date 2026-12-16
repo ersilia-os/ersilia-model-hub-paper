@@ -2240,14 +2240,24 @@ activity figure. It was also the only ChEMBL pathogen model not fully selected (
 | `eos43d6` antimicrobial-activity-mtuberculosis | 35 | **35/35** | Now consistent with every other pathogen model, which are all 100% selected. |
 | `eos9ivc` anti-mtb-seattle | 3 | **3/3** | Whole-cell MIC50/MIC90/WCS endpoints. |
 | `eos46ev` chemtb | 1 | **1/1** | Whole-cell activity probability. |
-| `eos7kpb` h3d-virtual-screening-cascade-light | 2 | **1/2** — `mtb_norm` only | The normalised column is kept, the raw `mtb` dropped. |
+| `eos7kpb` h3d-virtual-screening-cascade-light | 2 | **1/2** — `mtb` only | The raw column is kept, the normalised `mtb_norm` dropped (switched 2026-12-14, see below). |
 | `eos24jm` qcrb-tb | 1 | **0/1** | **Target-based** (QcrB inhibition), not whole-cell activity — a different claim from every other endpoint in the block. |
 
-**`eos7kpb` now uses opposite conventions across organisms, and this is unresolved.** For MTB the
-normalised column is selected and the raw one is not; for *P. falciparum* the raw `pf_k1` and `pf_nf54`
-are selected and their `_norm` twins are not. Same model, same config, two rules. Either the MTB rows or
-the *P. falciparum* rows should change so the model is read one way — flagged, not silently fixed, since
-which convention is right is a scientific call.
+The same rule excludes `eos9n1s` (hemozoin-inhibition-physchem, *P. falciparum*, `tmm_proba`, 0/1): hemozoin
+inhibition is a single mechanism of action, not whole-cell activity against the parasite (user-confirmed
+2026-12-14).
+
+**`eos7kpb` reads the raw columns for every organism (resolved 2026-12-14, user-directed).** Until then MTB
+used the normalised column (`mtb_norm`) while *P. falciparum* used the raw `pf_k1` and `pf_nf54`. MTB was
+switched to the raw `mtb`, so the model is read one way. The choice has no effect on the results in
+practice: on the 1,355,109-compound reference library each raw column and its `_norm` twin have Spearman
+1.0 and the same top 1,000 compounds (checked for `mtb`, `pf_k1` and `pf_nf54`); they differ only in how
+many values are tied (e.g. 67,434 tied values for `mtb` against 77,066 for `mtb_norm`), which does not reach
+the top 1,000. MTB was the one switched because it is a single row (against two for *P. falciparum*) and
+because `config/atlas_tiers.csv` already treats the raw columns as the endpoint (tier 1) and the `_norm`
+columns as duplicates (tier 3). The atlas (steps 18–22) does not read the selection, so it is unaffected;
+`config/atlas_endpoint_factors.csv` still labels `mtb_norm` "curated" from when it was built, and was left as is so
+the atlas does not change.
 
 **Permeability endpoints stay `No`, and that is not an MTB-specific decision.** MTB's 9 permeability
 endpoints (`eos1lb5` x6, `eos3ujl`, `eos5jv3`, `eos8d8a`) are excluded under the config-wide rule that

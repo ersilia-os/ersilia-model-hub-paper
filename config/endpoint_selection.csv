@@ -310,8 +310,8 @@ eos7kpb,h3d-virtual-screening-cascade-light,clint_m,higher,Mus musculus,,,ADME,N
 eos7kpb,h3d-virtual-screening-cascade-light,clint_m_norm,higher,Mus musculus,,,ADME,No
 eos7kpb,h3d-virtual-screening-cascade-light,clint_r,higher,Rattus norvegicus,,,ADME,No
 eos7kpb,h3d-virtual-screening-cascade-light,clint_r_norm,higher,Rattus norvegicus,,,ADME,No
-eos7kpb,h3d-virtual-screening-cascade-light,mtb,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,bioactivity,No
-eos7kpb,h3d-virtual-screening-cascade-light,mtb_norm,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,bioactivity,Yes
+eos7kpb,h3d-virtual-screening-cascade-light,mtb,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,bioactivity,Yes
+eos7kpb,h3d-virtual-screening-cascade-light,mtb_norm,higher,Mycobacterium tuberculosis,Mycobacteria (acid-fast),wild-type,bioactivity,No
 eos7kpb,h3d-virtual-screening-cascade-light,pf_k1,higher,Plasmodium falciparum,Protozoa,resistant,bioactivity,Yes
 eos7kpb,h3d-virtual-screening-cascade-light,pf_k1_norm,higher,Plasmodium falciparum,Protozoa,resistant,bioactivity,No
 eos7kpb,h3d-virtual-screening-cascade-light,pf_nf54,higher,Plasmodium falciparum,Protozoa,wild-type,bioactivity,Yes
