@@ -89,15 +89,18 @@ print(
 # --- One row under step 14's bubble grid (2026-12-07, user-directed): the 10 classes with the most
 # filled red bubbles in step 14 (odds ratio > 1 and p < 0.05, counted over the 15 pathogens). The top 8
 # are clear; four classes tie for the last two places with 4 each (aminoglycosides, ansamycins /
-# macrolides, penicillins, polyketides type 1) and the user picked aminoglycosides and penicillins. Shown in step 14's column order, at most 100 x 15 mm.
+# macrolides, penicillins, polyketides type 1) and the user picked aminoglycosides and penicillins.
+# 2026-12-16 (user-directed): aminoglycosides out; quaternary ammonium and pyridinium in, the classes
+# behind the C. albicans and S. mansoni bubbles that the manuscript names. 11 motifs. Shown in step 14's
+# column order, at most 100 x 15 mm.
 ROW_CLASSES = [
     "b_lactams_all", "b_lactams_cephalosporins_cephems", "fluoroquinolones", "quinolines",
     "quinolones", "polyketides_type_2", "b_lactams_carbapenems", "depsipeptides",
-    "aminoglycosides_aminocyclitols", "b_lactams_penicillins",
+    "b_lactams_penicillins", "quat_ammonium_cpds", "pyridinium",
 ]
 if os.path.exists(odds_ratio_csv):
     row = [c for c in odds_ratio.index if c in ROW_CLASSES]
-    plot, angles = save_motif_row(output_dir, scaffolds, row, name="15_motif_row_top10")
+    plot, angles = save_motif_row(output_dir, scaffolds, row, name="15_motif_row")
     print(f"[15] {plot.name}: {plot.page_mm[0]:.1f} x {plot.page_mm[1]:.1f} mm, motifs at "
           f"{plot.scale:.0%} of the single files' size, {plot.gap_mm:.1f} mm between them")
     print("     " + ", ".join(f"{c} {a} deg" for c, a in angles.items()))
