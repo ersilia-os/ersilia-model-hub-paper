@@ -638,6 +638,10 @@ def isaura_models(meta: pd.DataFrame) -> list[tuple[str, str | None]]:
     return models
 
 
+# NOTE: eos7ye0_v3.csv (ChemFH) was not fetched from Isaura: it was staged by hand on 2026-12-15 from
+# a zip of 136 per-chunk prediction files (eos7ye0_v3_000.csv ... _135.csv) joined in chunk order
+# (1,355,109 rows, same key and input order as the other Isaura files, no empty values). Because the
+# file is on disk, this stage skips it; delete it to re-fetch once Isaura serves eos7ye0 v3.
 def stage_isaura(models: list[tuple[str, str | None]]) -> None:
     """Stage 5: fetch reference-library predictions for each model not already on disk."""
     if download_from_isaura is None:

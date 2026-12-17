@@ -1064,3 +1064,137 @@ X06_K_NEIGHBOURS = 10000
 REPRESENTATION_METRICS_FILE = "representation_metrics.csv"
 # Neighbour-list depths at which x07 compares models.
 X07_K_LEVELS = (10, 100, 1000, 10000)
+
+# --- Step x08: t-SNE grid of the reference library -----------------------------------------------
+# x08 draws X08_N_COMPOUNDS compounds from the reference library (RANDOM_SEED) and shows their
+# precalculated t-SNE coordinates (X08_MODEL, Isaura version X08_VERSION) in an X08_GRID of
+# identical panels (user decision, 2026-12-15).
+X08_MODEL = "eos1klk"
+X08_VERSION = "v3"
+X08_N_COMPOUNDS = 25000
+X08_GRID = (2, 4)
+# Projection methods drawn by x08: t-SNE only (user decision 2026-12-15, to match Extended Data Fig.
+# 3).
+X08_METHODS = ("tsne",)
+# Panels of the x08 grid: subsets of the FULL library drawn over the silver sample: (panel slot,
+# model, Isaura version, column, rule, n, title, style). Titles: the model id, a line break, then
+# what is shown (user decision 2026-12-15). Style "density": coloured by relative density as step 13
+# draws its top compounds, with a small density key where the first two columns of both rows meet;
+# "classes": one colour per X08_CLASS_GROUPS group, labelled in the panel (X08_CLASS_LABEL_XY).
+# Slots count row by row from 0 (top left). Rule "top": the n highest-scoring library compounds;
+# when the n-th score is shared by more compounds than places are left, the remaining places are
+# filled at random (RANDOM_SEED) from the tie (eos7ye0: 2,705 compounds score promiscuous = 1.000;
+# eos3b5e: 3 tie at the 1,000th MW). Rule "classes": the X08_CLASS_GROUPS. A 2 x 4 grid. Top row:
+# top 1,000 by MW (eos3b5e, as in x05), LogP (eos7m30) and antibiotic-likeness (eos11sm abx_score),
+# all highest values, and three antibiotic class groups (eos19mt). Bottom row: top 1,000 by HepG2
+# cytotoxicity (eos42ez), frequent-hitter promiscuity (eos7ye0) and QED (eos7m30), and a plain map
+# with example compounds (bottom right). Synthetic accessibility (eos7eos) and hERG (eos30f3) were
+# dropped. User decisions 2026-12-15 (panel order revised the same day).
+X08_HIGHLIGHTS = (
+    (0, "eos3b5e", "v1", "mol_weight", "top", 1000, "eos3b5e\nMolecular Weight", "density"),
+    (1, "eos7m30", "v1", "logp", "top", 1000, "eos7m30\nLipophilicity, LogP", "density"),
+    (
+        2,
+        "eos11sm",
+        "v1",
+        "abx_score",
+        "top",
+        1000,
+        "eos11sm\nAntibiotic-likeness",
+        "density",
+    ),
+    (
+        3,
+        "eos19mt",
+        "v3",
+        None,
+        "classes",
+        None,
+        "eos19mt\nAntibiotic Classes",
+        "classes",
+    ),
+    (
+        4,
+        "eos42ez",
+        "v1",
+        "cytotoxicity_hepg2",
+        "top",
+        1000,
+        "eos42ez\nHepG2 Cytotoxicity",
+        "density",
+    ),
+    (
+        5,
+        "eos7ye0",
+        "v3",
+        "promiscuous",
+        "top",
+        1000,
+        "eos7ye0\nFrequent Hitter",
+        "density",
+    ),
+    (6, "eos7m30", "v1", "qed", "top", 1000, "eos7m30\nDrug-likeness, QED", "density"),
+)
+# Class groups of the x08 "classes" panel (eos19mt): (label, eos19mt column, n). Three of the groups
+# that make up the dense areas of the eos11sm top 1,000 (user decisions 2026-12-15; quinolones were
+# dropped the same day). Every library compound with the flag is drawn, except sulfonamides (76,518
+# in the library), of which n are drawn at random (RANDOM_SEED). ansamycins_rifamycins_macrolides
+# tags the same 582 compounds as polyketides_type_1. No compound is in two groups. Drawn in this
+# order, so later groups sit on top. The ansamycins_rifamycins_macrolides group is labelled
+# "Macrolactones" (user decision 2026-12-15): the library stops at 700 Da, so it holds no clinical
+# macrolide antibiotic (erythromycin, azithromycin, clarithromycin, the rifamycins); 571 of its 582
+# compounds have a macrocyclic lactone (ring of 12 or more atoms), 5 more a lactone and a lactam,
+# and 74 carry a desosamine-like sugar.
+X08_CLASS_GROUPS = (
+    ("Sulfonamides", "sulfonamides", 1000),
+    ("\u03b2-Lactams", "b_lactams_all", None),
+    ("Macrolactones", "ansamycins_rifamycins_macrolides", None),
+)
+# Where each class label sits in the eos19mt panel: (x, y, horizontal alignment) in t-SNE
+# coordinates, in the empty corners around the map; a curved line joins it to the group's densest
+# point (user decision 2026-12-15).
+X08_CLASS_LABEL_XY = {
+    "Sulfonamides": (-1.08, 1.02, "left"),
+    "\u03b2-Lactams": (1.08, 1.02, "right"),
+    "Macrolactones": (1.08, -0.95, "right"),
+}
+# Example compounds marked on the bottom-right map of x08 (slot X08_EXAMPLE_SLOT): (name, library
+# key, label x, label y, horizontal alignment), with the label in t-SNE coordinates. The key is the
+# MD5 of the library SMILES; matched to DrugBank by InChIKey connectivity (Linezolid DB00601,
+# Sulfamethoxazole DB01015). Linezolid: QED 0.89 (95.7th percentile), inside the dense QED top 1,000
+# area. Sulfamethoxazole: in the eos11sm top 1,000, inside the sulfonamide area. Bosutinib
+# (DB06616): HepG2 cytotoxicity 0.770 (99.96th percentile), in the eos42ez top 1,000, at the densest
+# point of that panel (a kinase inhibitor cluster). Thiram (DB13245): eos7ye0 promiscuous 1.000, in
+# the drawn top 1,000, a textbook reactive nuisance compound (also 1.000 for reactive, aggregator
+# and FLuc inhibitor), though outside the densest frequent-hitter area (user choice over
+# Sotrastaurin, 2026-12-15). Imipenem (DB01598): eos19mt b_lactams_all, at 92% of the group's
+# highest density, 0.04 from its densest point (a penicillin and carbapenem cluster). Brefeldin A
+# (DB07348): eos19mt macrolactone (ansamycins_rifamycins_macrolides), at 65% of the group's highest
+# density, 0.05 from its densest point (user choice over 6-deoxyerythronolide B and Latrunculin B).
+# Names from PubChem. A label may sit above the map, in the empty title band of this untitled panel.
+# User decision 2026-12-15.
+X08_EXAMPLE_SLOT = 7
+# Outlines on the x08 example map: the region where a highlighted subset is densest, drawn as the
+# contour at X08_OUTLINE_LEVEL of that subset's peak Gaussian KDE density (Scott's bandwidth) (user
+# decision 2026-12-15, after previews at 10, 25 and 50%). Each entry: (source slot, class group or
+# None for the whole subset, label, label x, label y, horizontal alignment, bandwidth factor:
+# Scott's bandwidth times this; 1.5 for the beta-lactams joins their two dense spots into one
+# region, user request 2026-12-15), label in t-SNE coordinates. Class groups are drawn in their
+# eos19mt label shade, the rest in X08_OUTLINE_COLORS. Each region is also filled faintly in its
+# colour.
+X08_OUTLINE_LEVEL = 0.35
+X08_OUTLINES = (
+    (4, None, "Cyt.", -0.86, -0.07, "right", 1.0),
+    (3, "Sulfonamides", "Sulf.", -0.7, 0.6, "right", 1.0),
+    (3, "\u03b2-Lactams", "\u03b2-Lact.", 0.05, 0.97, "center", 1.5),
+    (3, "Macrolactones", "Macrol.", 1.08, 0.62, "right", 1.0),
+    (6, None, "QED", 0.56, -0.47, "center", 1.0),
+)
+X08_EXAMPLES = (
+    ("Linezolid", "851c97d558de659a22e727e6c55a0512", 0.0, -0.62, "center"),
+    ("Sulfamethoxazole", "22a67555d169fe0f4e8ab79ba3440be4", -1.08, 1.25, "left"),
+    ("Imipenem", "0cd8ee7c5353cabf224dd45c0a9f4a98", 1.08, 1.25, "right"),
+    ("Bosutinib", "066fde43b97ff2dff568f0fe5dd7ebb1", -1.08, -0.95, "left"),
+    ("Thiram", "a0f3eef0d8958c98858f68642bed1aed", 1.08, -0.95, "right"),
+    ("Brefeldin A", "530d481eaa1b056a635eadfff12c822d", 1.08, 0.12, "right"),
+)
