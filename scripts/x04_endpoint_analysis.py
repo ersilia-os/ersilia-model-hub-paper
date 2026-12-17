@@ -648,8 +648,18 @@ def draw_atlas(fig, rect: list[float]):
     tint = category_colors(pd.read_csv(atlas_layout_path))
     n_r, n_c = geo["label_raster_shape"]
     lab = np.array([int(ch, 36) for ch in geo["label_raster"]]).reshape(n_r, n_c)
-    table = np.array([pale(tint[tuple(prov)]) for prov in geo["provinces"]])
-    aax.imshow(table[lab], extent=(0, n, n, 0), interpolation="nearest", zorder=0)
+    # Provinces filled as vector shapes, so they stay editable in the PDF (user request 2026-12-17;
+    # was an image): each is the 0.5 contour of its cells in the label raster, the rule step 22
+    # uses for the border lines drawn on top. The raster is padded by one pixel (edge values) so
+    # the fills reach the map's edge; hairline edges in the fill's own colour hide seams.
+    padded = np.pad(lab, 1, mode="edge")
+    px = (np.arange(n_c + 2) - 0.5) * n / n_c
+    py = (np.arange(n_r + 2) - 0.5) * n / n_r
+    for k, prov in enumerate(geo["provinces"]):
+        fill = aax.contourf(px, py, (padded == k).astype(float), levels=[0.5, 1.5],
+                            colors=[pale(tint[tuple(prov)])], zorder=0)
+        fill.set_edgecolor("face")
+        fill.set_linewidth(0.1)
     style = {"country": {"color": INK, "linewidth": ATLAS_COUNTRY_LW},
              "province": {"color": ATLAS_PROVINCE_COLOR, "linewidth": ATLAS_PROVINCE_LW}}
     for border in sorted(geo["borders"], key=lambda b: b["kind"] == "country"):  # countries on top
@@ -899,8 +909,10 @@ def draw_spearman_vs_overlap(ax, hist2d: pd.DataFrame) -> None:
     grid[iy, ix] = hist2d["pairs"]
     cmap = LinearSegmentedColormap.from_list("so", [pale(CORR_COLOR, 0.85), CORR_COLOR, INK])
     ax.set_yscale("function", functions=(split_axis, split_axis_inverse))
+    # Vector cells, so they stay editable in the PDF; hairline edges in each cell's own colour keep
+    # seams from showing between them (user request 2026-12-17; was rasterised at 100 dpi).
     ax.pcolormesh(sx, oy, grid, cmap=cmap, norm=LogNorm(vmin=1, vmax=np.nanmax(grid)),
-                  rasterized=True)
+                  edgecolors="face", linewidth=0.1)
     ax.axhline(SO_SPLIT, color="#9a9a9a", linewidth=0.4, linestyle=(0, (2, 1.5)))
     ax.set_xlim(-1, 1)
     ax.set_ylim(0, 1)
@@ -948,8 +960,9 @@ def draw_spearman_vs_pearson(ax, hist2d: pd.DataFrame) -> None:
     iy = np.round((hist2d["pearson_left"] + 1) / 2 * SP_BINS).astype(int)
     grid[iy, ix] = hist2d["pairs"]
     cmap = LinearSegmentedColormap.from_list("sp", [pale(CORR_COLOR, 0.85), CORR_COLOR, INK])
+    # Vector cells with hairline edges, as in panel i.
     ax.pcolormesh(edges, edges, grid, cmap=cmap, norm=LogNorm(vmin=1, vmax=np.nanmax(grid)),
-                  rasterized=True)
+                  edgecolors="face", linewidth=0.1)
     ax.set_xlim(-1, 1)
     ax.set_ylim(-1, 1)
     ax.set_xlabel("Spearman correlation", fontsize=FIG1_FONTSIZE)
