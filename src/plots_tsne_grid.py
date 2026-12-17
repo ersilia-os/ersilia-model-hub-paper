@@ -74,6 +74,10 @@ OUTLINE_FILL_ALPHA = 0.12
 # Region labels carry a white halo OUTLINE_HALO_WIDTH pt wide so they read on the grey map (user
 # request 2026-12-15).
 OUTLINE_HALO_WIDTH = 1.5
+# In the PDF, the background and highlight dots (zorder 1 and 3) are stored as one 600 dpi raster
+# layer per panel, which keeps the file light; outlines (4), labels (5) and example compounds (6)
+# stay vector and editable (user request 2026-12-17). The PNG is unaffected.
+DOT_RASTER_ZORDER = 3.5
 
 
 def density_sizes(x, y):
@@ -230,6 +234,7 @@ def background_panel(ax, x, y, sizes):
     ax.set_ylim(*PANEL_LIM)
     ax.set_aspect("equal")
     ax.axis("off")
+    ax.set_rasterization_zorder(DOT_RASTER_ZORDER)
 
 
 class ProjectionGridPlot(MultiPanelPlot):

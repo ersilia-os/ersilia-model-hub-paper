@@ -40,6 +40,7 @@ import re
 import shutil
 import subprocess
 
+import matplotlib
 import numpy as np
 import pandas as pd
 import stylia
@@ -812,8 +813,11 @@ def build_bars(height_mm: float) -> tuple[str, float, float, float, tuple[float,
     label_b.set_position((label_x, 1.0))
     label_c.set_position((label_x, panel_axes[1].get_position().y1 + 0.03))
 
+    # Keep text as <text> elements (matplotlib's default turns glyphs into paths), so the PDF
+    # made by rsvg-convert has live, editable text in b and c, as in the scheme.
     buf = io.StringIO()
-    fig.savefig(buf, format="svg", transparent=False, metadata={"Date": None})
+    with matplotlib.rc_context({"svg.fonttype": "none"}):
+        fig.savefig(buf, format="svg", transparent=False, metadata={"Date": None})
     width_mm, height_mm = (float(v) * 25.4 for v in fig.get_size_inches())
     frame = panel_axes[0].get_position()
     return buf.getvalue(), width_mm, height_mm, label_x * width_mm, (frame.x0 * width_mm, frame.x1 * width_mm)
