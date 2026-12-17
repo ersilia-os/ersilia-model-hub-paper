@@ -7,12 +7,15 @@ earlier step's output apart from the matrix itself (step 07's parquet).
 import numpy as np
 import pandas as pd
 
+from eval_correlations import topn_indices
+
 
 def topn_masks(matrix, n):
     """Boolean membership of each column's ``n`` highest-scoring compounds.
 
-    The selection rule is the one in ``eval_correlations.topn_overlap_matrix`` (``argpartition`` on
-    the negated scores, NaN-aware), so an overlap computed from these masks equals that function's.
+    The selection rule is :func:`eval_correlations.topn_indices` (NaN-aware, ties at the cutoff
+    broken by a seeded random order), the one ``eval_correlations.topn_overlap_matrix`` uses, so an
+    overlap computed from these masks equals that function's.
 
     Parameters
     ----------
@@ -35,13 +38,7 @@ def topn_masks(matrix, n):
     ties = {}
     for j, name in enumerate(matrix.columns):
         col = values[:, j]
-        finite = np.isfinite(col)
-        if finite.all():
-            idx = np.argpartition(-col, n - 1)[:n]
-        else:
-            where = np.flatnonzero(finite)
-            k = min(n, where.shape[0])
-            idx = where[np.argpartition(-col[where], k - 1)[:k]] if k else where[:0]
+        idx = topn_indices(col, n, name)
         masks[idx, j] = True
         if idx.size:
             threshold = col[idx].min()
