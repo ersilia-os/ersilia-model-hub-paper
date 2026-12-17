@@ -61,7 +61,9 @@ if os.path.exists(odds_ratio_csv):
         print(f"      drawn in step 14, no motif: {sorted(drawn - motifs) or 'none'}")
         print(f"      motif, not drawn in step 14: {sorted(motifs - drawn) or 'none'}")
 else:
-    print("[15] step 14 output not found: motif list not checked against the drawn classes")
+    print(
+        "[15] step 14 output not found: motif list not checked against the drawn classes"
+    )
 
 # File names carry step 14's row number (15_01_<class>, 15_02_<class>, ...; 2026-12-07, user-directed)
 # so the structures keep the bubble grid's order when placed by hand. A row without a motif keeps its
@@ -70,7 +72,9 @@ numbers = None
 if os.path.exists(odds_ratio_csv):
     rows = [c for c in odds_ratio.index if c in drawn]
     numbers = {c: k for k, c in enumerate(rows, start=1)}
-    unused = [f"{k:02d} ({c})" for c, k in numbers.items() if c not in set(scaffolds["class"])]
+    unused = [
+        f"{k:02d} ({c})" for c, k in numbers.items() if c not in set(scaffolds["class"])
+    ]
     if unused:
         print(f"[15] numbers with no motif file: {', '.join(unused)}")
     missing = [c for c in scaffolds["class"] if c not in numbers]
@@ -94,34 +98,60 @@ print(
 # behind the C. albicans and S. mansoni bubbles that the manuscript names. 11 motifs. Shown in step 14's
 # column order, at most 100 x 15 mm.
 ROW_CLASSES = [
-    "b_lactams_all", "b_lactams_cephalosporins_cephems", "fluoroquinolones", "quinolines",
-    "quinolones", "polyketides_type_2", "b_lactams_carbapenems", "depsipeptides",
-    "b_lactams_penicillins", "quat_ammonium_cpds", "pyridinium",
+    "b_lactams_all",
+    "b_lactams_cephalosporins_cephems",
+    "fluoroquinolones",
+    "quinolines",
+    "quinolones",
+    "polyketides_type_2",
+    "b_lactams_carbapenems",
+    "depsipeptides",
+    "b_lactams_penicillins",
+    "quat_ammonium_cpds",
+    "pyridinium",
 ]
 if os.path.exists(odds_ratio_csv):
     row = [c for c in odds_ratio.index if c in ROW_CLASSES]
     plot, angles = save_motif_row(output_dir, scaffolds, row, name="15_motif_row")
-    print(f"[15] {plot.name}: {plot.page_mm[0]:.1f} x {plot.page_mm[1]:.1f} mm, motifs at "
-          f"{plot.scale:.0%} of the single files' size, {plot.gap_mm:.1f} mm between them")
+    print(
+        f"[15] {plot.name}: {plot.page_mm[0]:.1f} x {plot.page_mm[1]:.1f} mm, motifs at "
+        f"{plot.scale:.0%} of the single files' size, {plot.gap_mm:.1f} mm between them"
+    )
     print("     " + ", ".join(f"{c} {a} deg" for c, a in angles.items()))
 else:
-    print("[15] step 14 output not found: motif row not drawn (it follows step 14's column order)")
+    print(
+        "[15] step 14 output not found: motif row not drawn (it follows step 14's column order)"
+    )
 
 # --- Step 14's bubble figure with this row above it (2026-12-07, user-directed): the row centred over
 # the grid, overhanging both ends, each motif joined to its class column by figure 19's leader line.
 # Built from step 14's saved odds-ratio and p-value tables, with step 14's "drawn" rule.
-p_value_csv = os.path.join(root, "..", "output", "14_abx_projection", "14_abx_enrichment_pvalue.csv")
+p_value_csv = os.path.join(
+    root, "..", "output", "14_abx_projection", "14_abx_enrichment_pvalue.csv"
+)
 if os.path.exists(odds_ratio_csv) and os.path.exists(p_value_csv):
     p_value = pd.read_csv(p_value_csv, index_col=0)
     shown = odds_ratio.index[~(odds_ratio.fillna(0) == 0).all(axis=1)]
-    names = pd.read_csv(os.path.join(config_dir, "pathogens_of_interest.csv")).set_index("code")
+    names = pd.read_csv(
+        os.path.join(config_dir, "pathogens_of_interest.csv")
+    ).set_index("code")
     selection = pd.read_csv(os.path.join(config_dir, "endpoint_selection.csv"))
-    class_of = selection.drop_duplicates("organism").set_index("organism")["organism_class"]
-    pathogens = pd.DataFrame({"pathogen": names.loc[odds_ratio.columns, "pathogen"].to_numpy()})
+    class_of = selection.drop_duplicates("organism").set_index("organism")[
+        "organism_class"
+    ]
+    pathogens = pd.DataFrame(
+        {"pathogen": names.loc[odds_ratio.columns, "pathogen"].to_numpy()}
+    )
     pathogens["organism_class"] = pathogens["pathogen"].map(class_of)
     combo = save_bubbles_with_motifs(
-        output_dir, odds_ratio.loc[shown], p_value.loc[shown, odds_ratio.columns], pathogens,
-        scaffolds, ROW_CLASSES, name="15_abx_enrichment_bubbles_motifs")
+        output_dir,
+        odds_ratio.loc[shown],
+        p_value.loc[shown, odds_ratio.columns],
+        pathogens,
+        scaffolds,
+        ROW_CLASSES,
+        name="15_abx_enrichment_bubbles_motifs",
+    )
     print(f"[15] {combo.name}: {combo.page_mm[0]:.1f} x {combo.page_mm[1]:.1f} mm")
 else:
     print("[15] step 14 tables not found: bubble figure with motifs not drawn")
