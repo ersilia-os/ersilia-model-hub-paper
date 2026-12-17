@@ -1345,6 +1345,19 @@ name against its own step number. Fixed to `f"12_{method}_top{top_n}_physchem"` 
 
 ## 09_bioactivity_endpoints.py
 
+**Ties at the top-1,000 cutoff (2026-12-17, user-directed).** Steps 09–12 take each endpoint's top
+1,000 compounds with one rule, `eval_correlations.topn_indices`: every compound above the 1,000th value
+enters, and the places left are filled from the compounds tied at that value in a random order seeded by
+`RANDOM_SEED` and the endpoint name (as step 19 does). Before, the choice among ties was whatever
+`np.argpartition` returned, and it differed between machines (step 12's E. coli overlaps moved by 1–5
+compounds between two computers). Of the 315 selected endpoints, 124 need a choice among ties, but only 6
+take 10 or more of their 1,000 from ties: `eos7s53:ds_prob_active` takes all 1,000 (3,703 compounds share
+its top value), `eos60mw:leishmania_mlp` 223 and `eos60mw:leishmania_rf` 120, then `eos4an7`
+(`chembl_dose_response_chembl3137666`, 29), `eos9eyo` (`chembl_dose_response_0`, 13) and `eos5eya`
+(`consensus_score`, 10). The switch moved step 09's overlaps by up to 17 compounds and BEDROC by up
+to 0.04, step 11's predictor metrics by up to 0.023 and step 10's AUROC cells by up to 0.0014. Steps
+13–16 use pandas `nlargest`, which keeps the first tied compound in library order and was already the same on every machine.
+
 ### Part 1 — per-pathogen top-1000 Jaccard
 
 Asks whether endpoints of the SAME pathogen pick out the same compounds more than endpoints of
@@ -2402,7 +2415,7 @@ It reads **only step 07's parquet**, so it needs neither step 08 (antibiotic mat
 (Jaccard cache).
 
 **Cutoff:** `N` = `ACTIVITY_BINARIZE_TOP_N` = 1,000 of 1,355,109 compounds, the same as step 09.
-The shared counts are checked against `eval_correlations.topn_overlap_matrix` (identical).
+The shared counts are checked against `eval_correlations.topn_overlap_matrix` (identical; both use `topn_indices`, seeded ties since 2026-12-17, see step 09).
 **Dot colour:** (colour bar "Abx-like fraction", fixed 0 to 1 in 0.1 bins, ticks at 0, 0.5 and 1) share of the endpoint's top 1,000 flagged by `eos2xeq` `is_sim_known_ab` (the flag
 is `selected = No` in the endpoint selection but is kept in the step 07 parquet), in 0.1 bins.
 **Markers (user-directed, 2026-12-02):** every dot carries a small black filled marker at its centre, one shape per model, handed out in the legend order (most endpoints first; `_MODEL_MARKERS`). The first five are the user's list, the last three my choice: star `eos5eya`, triangle `eos3dys`, circle `eos5nqn`, filled plus `eos6m2k`, filled X `eos1soi`, diamond `eos3f8h`, square `eos4e40`, 4-point star `eos8bpb`. All are 2.0 pt (`_MARKER_PT`; the smallest dot is about 2.6 pt across), so shapes differ in visual weight; the legend markers are larger. The cross on the `eos5eya` consensus dot was removed.
