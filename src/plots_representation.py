@@ -118,6 +118,16 @@ class OverlapHeatmap(BasePlot):
         heatmap(self.ax, off, cmap=cmap, norm=norm, annotate=annotate, value_fmt="{:,.0f}",
                 text_light_when=lambda v: v < 100, aspect="auto", nan_color="white",
                 x_rotation=90)
+        # Redraw the cells as vector squares (pcolormesh), so each cell stays editable in the PDF:
+        # imshow is always stored as an image (user request 2026-12-17). Same colours and limits.
+        image = self.ax.images[0]
+        xlim, ylim = self.ax.get_xlim(), self.ax.get_ylim()
+        edges = np.arange(len(off) + 1) - 0.5
+        cells = self.ax.pcolormesh(edges, edges, image.get_array(), cmap=image.get_cmap(),
+                                   norm=image.norm, edgecolors="face", linewidth=0.1)
+        image.remove()
+        self.ax.set_xlim(xlim)
+        self.ax.set_ylim(ylim)
         self.ax.set_box_aspect(1)
         # Symmetric matrix in the same order on both axes: the row labels name the columns too.
         self.ax.set_xticks([])
@@ -127,8 +137,13 @@ class OverlapHeatmap(BasePlot):
         # Horizontal colour bar below the matrix (user request, 2026-12-11; briefly on top).
         cax = self.ax.inset_axes([0.0, -0.06, 1.0, 0.022])  # thinner bar (user request, 2026-12-11)
         cax.set_in_layout(True)  # so tight_layout leaves room for the bar and its label
-        cbar = self.fig.colorbar(self.ax.images[0], cax=cax, orientation="horizontal",
+        cbar = self.fig.colorbar(cells, cax=cax, orientation="horizontal",
                                  ticks=overlap_decades(k), format="{x:,.0f}")
+        # matplotlib rasterises long colour bars; keep it vector, with edges in each step's own
+        # colour so no hairline seams show between the steps.
+        cbar.solids.set_rasterized(False)
+        cbar.solids.set_edgecolor("face")
+        cbar.solids.set_linewidth(0.1)
         cbar.minorticks_off()
         cax.tick_params(axis="x", length=1)  # short ticks on the bar (user request, 2026-12-11)
         cbar.set_label(f"Average shared neighbours (of top {k:,})")
