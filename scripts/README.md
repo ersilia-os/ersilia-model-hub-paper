@@ -2688,18 +2688,21 @@ so Penams is 10).
 **Transparent background (2026-12-07, user-directed):** every step 15 file (single motifs and the row) is
 saved with a transparent background: PNGs carry an alpha channel, PDFs have no page fill and hold each
 structure as an image with an alpha mask (`BasePlot.transparent`, read on the fixed-page save path).
-**Top-10 row (2026-12-07, user-directed):** `15_motif_row_top10`, one horizontal row of 100 x 15 mm (at most
+**Motif row (2026-12-07, user-directed; changed 2026-12-16):** `15_motif_row` (was `15_motif_row_top10`), one horizontal row of 100 x 15 mm (at most
 100 mm long and 15 mm tall) under step 14's bubble grid, in step 14's column order. **Selection:** the
 10 classes with the most filled red bubbles in step 14 (odds ratio > 1 and p < 0.05, over the 15
 pathogens): β-lactams (all) 10, Cephalosporins 9, Fluoroquinolones 8, Quinolines 11, Quinolones 8,
 Polyketides II 6, Carbapenems 5, Depsipeptides 5; four classes tie for the last two places at 4
 (Aminoglycosides, Ansamycins/macrolides, Penicillins, Polyketides I) and the user chose Aminoglycosides and
-Penicillins. Each motif is turned (0-165° in 15° steps; atom labels stay upright) to the angle that
-lets the whole row be drawn largest (`plan_row`): all at one shared scale (73% of the single files),
+Penicillins. **Changed 2026-12-16 (user-directed):** Aminoglycosides out; Quaternary ammonium and Pyridinium in,
+the classes behind the *C. albicans* and *S. mansoni* bubbles, which the manuscript names (quaternary ammonium:
+75 and 12 compounds in the top 1,000, p = 6e-120 and 6e-11; pyridinium: 4 and 1, p = 1e-9 and 0.015). 11 motifs, so
+the row is no longer the top 10 by count. Each motif is turned (0-165° in 15° steps; atom labels stay upright) to the angle that
+lets the whole row be drawn largest (`plan_row`): all at one shared scale (72% of the single files; 73% with the earlier 10),
 at least 1 mm apart, centred on one line, the first and last at the page edges.
-**Bubble figure with the motifs (2026-12-07, user-directed):** `15_abx_enrichment_bubbles_motifs` (100.0 x 75.7
+**Bubble figure with the motifs (2026-12-07, user-directed):** `15_abx_enrichment_bubbles_motifs` (100.0 x 75.6
 mm) is step 14's bubble figure, unchanged (rebuilt from step 14's saved odds-ratio and p-value tables), with
-the top-10 row centred on the whole bubble page (pathogen names to colour-bar label), so it overhangs both ends equally, and a 4 mm band between them
+the motif row centred on the whole bubble page (pathogen names to colour-bar label), so it overhangs both ends equally, and a 4 mm band between them
 (`LINK_BAND_MM`; 8 mm before, shortened for shorter lines); the motifs sit on the band's top edge (bottom-aligned). Each motif is joined from its bottom centre to the top of its class column by figure 19's
 leader line (thin silver cubic S-curve, `LEADER_WIDTH` 0.4 pt); motifs and columns share one order, so no
 two lines cross.
