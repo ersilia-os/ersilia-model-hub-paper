@@ -45,7 +45,8 @@ than the new v1.0.0:
   values. The atlas uses only `n_hits` and `catechol_ether`, whose names did not change. The local run_columns
   keeps the v1.0.2 names to match the data file.
 - `eos8fth`: data from v1.1.0. v1.0.0 only corrects descriptions; its run_columns here is the v1.0.0 file.
-  Isaura no longer holds eos8fth, so only the eosvc copy of `eos8fth_v1.csv` can restore it.
+  Isaura no longer holds eos8fth, so a fresh step 00 cannot fetch `eos8fth_v1.csv` (eosvc does not hold
+  the isaura CSVs).
 The `_versions.tsv` logs of steps 27 and 30, and older dated notes in this README, keep the versions that
 were actually run.
 **Pathogen models' reports.csv (stage 4, since 2026-12-05):** `model/checkpoints/reports.csv` of each model in
