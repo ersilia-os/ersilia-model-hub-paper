@@ -30,6 +30,25 @@ date to today and re-run.
 `eos1klk` among them; all Representation models). All go to one folder, `data/processed/isaura_preds_ref_library/`, as
 `{model_id}_{vMajor}.csv`. The major version always comes from the snapshot
 (`airtable_utils.prediction_version`), never pinned by hand (2026-11-30).
+**Model version reset (2026-12-19):** the Model Hub reset 87 models to `v1.0.0` by relabelling their stored
+outputs, not by recomputing them (list: `config/model_version_reset_20261217.csv`). `tools/relabel_reset_v1.py`
+did the same here. It set the snapshot's `Release` (and Apptainer URL) of those 87 rows to v1 without
+taking a new snapshot, and renamed their isaura CSVs, endpoint-cache folders, run_columns and MolPort files.
+It also relabelled the version cells in the endpoint cache, two MolPort configs and the outputs of steps 17, 21
+and x07. The eosquality zips were fetched again as v1. No number changed. Exceptions, where the paper's data comes from older v1 code
+than the new v1.0.0:
+- `eos39dp`: data from v1.0.2. v1.0.0 gives the same values but no longer outputs `ob_05`, and its
+  rc_01/rc_05/rc_1 descriptions now read "at or above" instead of "below". `ob_05` stays in the atlas (user
+  decision). The local run_columns keeps the v1.0.2 list (18 columns), because step 18 needs it to match the
+  data file.
+- `eos2egp`: data from v1.0.2. v1.0.0 renamed 26 chelator columns, with the same SMARTS patterns and so the same
+  values. The atlas uses only `n_hits` and `catechol_ether`, whose names did not change. The local run_columns
+  keeps the v1.0.2 names to match the data file.
+- `eos8fth`: data from v1.1.0. v1.0.0 only corrects descriptions; its run_columns here is the v1.0.0 file.
+  Isaura no longer holds eos8fth, so a fresh step 00 cannot fetch `eos8fth_v1.csv` (eosvc does not hold
+  the isaura CSVs).
+The `_versions.tsv` logs of steps 27 and 30, and older dated notes in this README, keep the versions that
+were actually run.
 **Pathogen models' reports.csv (stage 4, since 2026-12-05):** `model/checkpoints/reports.csv` of each model in
 `config/pathogens_of_interest.csv`, at the snapshot release, as
 `data/raw/chembl_model_reports/hub_reports/{model_id}_{release}_reports.csv`. It is the only link between a
