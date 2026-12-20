@@ -49,6 +49,11 @@ than the new v1.0.0:
   the isaura CSVs).
 The `_versions.tsv` logs of steps 27 and 30, and older dated notes in this README, keep the versions that
 were actually run.
+Step 18 trusts a local CSV only if it is newer than the model's last change in Isaura. The reset's copies
+(2026-12-17 to 12-19) are newer than every local CSV, so step 18 ignores Isaura changes inside
+`VERSION_RESET_WINDOW` for these models and keeps eos8fth, which the reset removed from Isaura (user
+decision 2026-12-19). The status is `ok (version reset)`. Any later change in Isaura still marks the CSV as
+stale.
 **Pathogen models' reports.csv (stage 4, since 2026-12-05):** `model/checkpoints/reports.csv` of each model in
 `config/pathogens_of_interest.csv`, at the snapshot release, as
 `data/raw/chembl_model_reports/hub_reports/{model_id}_{release}_reports.csv`. It is the only link between a
