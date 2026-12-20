@@ -348,6 +348,14 @@ ISAURA_PREDS_SUBDIR = "isaura_preds_ref_library"
 ISAURA_ENDPOINT_CACHE_SUBDIR = "isaura_endpoint_cache"
 ENDPOINT_NUMERIC_TYPES = ("float", "integer")
 
+# Model version reset (user decision 2026-12-19): the Model Hub relabelled the models listed in this
+# config file to v1.0.0 by copying their stored Isaura outputs, not by recomputing them. The copies are
+# newer than the local CSVs, so step 18 ignores Isaura changes made inside the window (UTC; start
+# inclusive, end exclusive) for these models, and keeps a local CSV the reset removed from Isaura
+# (eos8fth). A later change in Isaura still marks the CSV as stale.
+VERSION_RESET_FILE = "model_version_reset_20261217.csv"
+VERSION_RESET_WINDOW = ("2026-12-17", "2026-12-20")
+
 # Rows read per chunk when filtering the large prediction files (one is 15.9 GB / 619 columns).
 CORR_CHUNK_SIZE = 200_000
 

@@ -12,7 +12,10 @@ An endpoint is used when both hold:
 - the model's prediction CSV is on disk at the major version of the snapshot's release
   (00_download_data.py), lists exactly the run_columns endpoints in the same order, and was
   written after the last change to that model's predictions in Isaura (read from Isaura's object
-  listing; nothing is downloaded). A CSV older than Isaura may be out of date.
+  listing; nothing is downloaded). A CSV older than Isaura may be out of date. Exception: for the
+  models of the 2026-12-19 version reset (VERSION_RESET_FILE), Isaura changes inside
+  VERSION_RESET_WINDOW are the reset's copies to v1, not new predictions, so they are ignored, and a
+  CSV the reset removed from Isaura is kept. Its status is "ok (version reset)", and it is used.
 
 Models are those with Status "Ready" and Task "Annotation" or Subtask "Projection". The other
 models that 00_download_data.py fetches (e.g. the physicochemical descriptors) are not part of the
@@ -66,6 +69,8 @@ from default import (
     ISAURA_PREDS_SUBDIR,
     RANDOM_SEED,
     RUN_COLUMNS_HEADER,
+    VERSION_RESET_FILE,
+    VERSION_RESET_WINDOW,
 )
 from isaura_utils import download_from_isaura
 
@@ -79,6 +84,10 @@ scratch_dir = os.path.join(root, "..", "tmp", "endpoint_cache_scratch")
 spot_dir = os.path.join(root, "..", "tmp", "endpoint_spot_check")
 os.makedirs(cache_dir, exist_ok=True)
 table_path = os.path.join(cache_dir, "endpoints_all.csv")
+reset_models = set(
+    pd.read_csv(os.path.join(root, "..", "config", VERSION_RESET_FILE))["model_id"]
+)
+reset_start, reset_end = (pd.Timestamp(d, tz="UTC") for d in VERSION_RESET_WINDOW)
 
 JOIN_COLUMNS = ("key", "input")
 ISAURA_BUCKET = "isaura-public"
@@ -164,7 +173,9 @@ def csv_status(
     """Whether a model's prediction CSV is usable.
 
     It must be on disk, list exactly the run_columns endpoints in the same order, and be newer
-    than the last change to the model's predictions in Isaura (``written`` and ``stored``).
+    than the last change to the model's predictions in Isaura (``written`` and ``stored``). For a
+    model of the version reset, written before the reset, an Isaura change inside the reset window
+    or no Isaura data at all gives "ok (version reset)" instead (see the module docstring).
     """
     path = os.path.join(pred_dir, f"{model_id}_{version}.csv")
     if not os.path.exists(path):
@@ -174,9 +185,12 @@ def csv_status(
         if sorted(header) == sorted(endpoints):
             return "columns in a different order"
         return "columns differ from run_columns"
+    relabelled = model_id in reset_models and written < reset_start
     if pd.isna(stored):
-        return "csv not in Isaura"
+        return "ok (version reset)" if relabelled else "csv not in Isaura"
     if written < stored:
+        if relabelled and reset_start <= stored < reset_end:
+            return "ok (version reset)"
         return "csv older than Isaura"
     return "ok"
 
@@ -215,7 +229,7 @@ def build_table() -> pd.DataFrame:
     table["isaura_last_modified"] = [stored[k] for k in keys]
     table["csv_status"] = [status[k] for k in keys]
     table["repeated_name"] = table.duplicated(["model_id", "name"], keep=False)
-    table["use"] = table["numeric"] & (table["csv_status"] == "ok")
+    table["use"] = table["numeric"] & table["csv_status"].str.startswith("ok")
     return table.rename(columns={"name": "endpoint"})
 
 
@@ -238,7 +252,8 @@ def print_table_summary(table: pd.DataFrame) -> None:
     print(f"Endpoints to use: {int(table['use'].sum()):,} of {len(table):,}")
     for label, mask in {
         "not numeric": ~table["numeric"],
-        "numeric but CSV not usable": table["numeric"] & (table["csv_status"] != "ok"),
+        "numeric but CSV not usable": table["numeric"]
+        & ~table["csv_status"].str.startswith("ok"),
     }.items():
         models = sorted(table.loc[mask, "model_id"].unique())
         print(
