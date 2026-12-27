@@ -1,31 +1,31 @@
-"""Step 35 - Supplementary Information Table 2: the MolPort compounds selected at the end of a branch, with every pipeline endpoint.
+"""Step 30 - Supplementary Information Table 2: the MolPort compounds selected at the end of a branch, with every pipeline endpoint.
 
-One row per compound in a leaf of the step 26 selection tree: malaria (molport_ab), broad spectrum (molport_acdf)
-and narrow spectrum (molport_acde), in that order and in step 26 rank order. Columns: MolPort ID, standardized
+One row per compound in a leaf of the step 25 selection tree: malaria (molport_ab), broad spectrum (molport_acdf)
+and narrow spectrum (molport_acde), in that order and in step 25 rank order. Columns: MolPort ID, standardized
 SMILES (as scored by the models), the raw value of every model output that a step of the tree filters on
 (``{model}_{vMajor}__{output}``, in step order), and one 0/1 column per branch.
 
-Version labels: the Model Hub reset 87 models to v1 in December 2026 without changing their outputs. Steps 25 and 26
+Version labels: the Model Hub reset 87 models to v1 in December 2026 without changing their outputs. Steps 24 and 25
 may still carry the earlier labels (such as eos4rta_v3), so the reset models are written here as v1.
 
-MolPort IDs: step 26 leaves the ID empty in chunks where standardization dropped molecules, because the rows after
+MolPort IDs: step 25 leaves the ID empty in chunks where standardization dropped molecules, because the rows after
 a drop shift. Here such an ID is recovered by structure among the few catalogue rows the compound can come from.
 Then every ID, recovered or not, is looked up in the catalogue and its structure compared with the table's.
 The script stops if any ID is missing, ambiguous, repeated or belongs to another structure.
 
 Inputs
 ------
-output/26_molport_recipes/26_molport_{ab,acdf,acde}_selection.csv   (branch members)
-output/26_molport_recipes/26_tree_percentiles.csv                   (the columns the tree filters on)
-output/26_molport_recipes/26_tree_counts.csv                        (expected compounds per branch)
-tmp/molport_condensed/part_NNN.parquet                              (step 25: endpoint values)
+output/25_molport_selection_tree/25_molport_{ab,acdf,acde}_selection.csv   (branch members)
+output/25_molport_selection_tree/25_tree_percentiles.csv                   (the columns the tree filters on)
+output/25_molport_selection_tree/25_tree_counts.csv                        (expected compounds per branch)
+tmp/molport_condensed/part_NNN.parquet                              (step 24: endpoint values)
 data/raw/molport/Molport_Screening_Compounds_5.3M_smiles_ids.csv    (MolPort catalogue)
 config/molport_chunk_sizes.csv                                      (rows per standardized chunk)
 config/model_version_reset_20261217.csv                             (models reset to v1, and their earlier release)
 
 Outputs
 -------
-output/35_molport_selection_table/supplementary_information_table_2.csv
+output/30_molport_selection_table/supplementary_information_table_2.csv
 """
 
 import os
@@ -49,7 +49,7 @@ from default import (
     MOLPORT_SMILES_IDS_FILE,
 )
 
-recipes_dir = os.path.join(root, "..", "output", "26_molport_recipes")
+recipes_dir = os.path.join(root, "..", "output", "25_molport_selection_tree")
 condensed_dir = os.path.join(root, "..", "tmp", MOLPORT_CONDENSED_SUBDIR)
 catalogue_path = os.path.join(
     root, "..", "data", "raw", "molport", MOLPORT_SMILES_IDS_FILE
@@ -58,17 +58,17 @@ chunk_sizes_path = os.path.join(root, "..", "config", MOLPORT_CHUNK_SIZES_FILE)
 version_reset_path = os.path.join(
     root, "..", "config", "model_version_reset_20261217.csv"
 )
-output_dir = os.path.join(root, "..", "output", "35_molport_selection_table")
+output_dir = os.path.join(root, "..", "output", "30_molport_selection_table")
 os.makedirs(output_dir, exist_ok=True)
 
-BRANCHES = {  # table column -> step 26 dataset, in row order
+BRANCHES = {  # table column -> step 25 dataset, in row order
     "malaria": "molport_ab",
     "broad_spectrum": "molport_acdf",
     "narrow_spectrum": "molport_acde",
 }
 DERIVED_COLUMNS = {
     "eos19mt_v3__any_class"
-}  # step 26 summary of the classes, not a model output
+}  # step 25 summary of the classes, not a model output
 
 
 def structure_key(smiles):
@@ -83,20 +83,20 @@ def structure_key(smiles):
 
 
 def load_members():
-    """Members of the three branches, with their chunk, row, SMILES and step 26 MolPort ID."""
+    """Members of the three branches, with their chunk, row, SMILES and step 25 MolPort ID."""
     counts = pd.read_csv(
-        require(os.path.join(recipes_dir, "26_tree_counts.csv"), "Run step 26.")
+        require(os.path.join(recipes_dir, "25_tree_counts.csv"), "Run step 25.")
     )
     expected = counts.set_index("dataset")["compounds"]
     tables = []
     for branch, dataset in BRANCHES.items():
         path = require(
-            os.path.join(recipes_dir, f"26_{dataset}_selection.csv"), "Run step 26."
+            os.path.join(recipes_dir, f"25_{dataset}_selection.csv"), "Run step 25."
         )
         table = pd.read_csv(path).sort_values("rank")
         if len(table) != expected[dataset]:
             sys.exit(
-                f"{dataset}: {len(table)} compounds, 26_tree_counts.csv says {expected[dataset]}."
+                f"{dataset}: {len(table)} compounds, 25_tree_counts.csv says {expected[dataset]}."
             )
         tables.append(
             table[["molport_id", "input", "chunk", "row"]].assign(branch=branch)
@@ -112,7 +112,7 @@ def read_endpoints(members, columns):
     pieces = []
     for chunk, group in members.groupby("chunk"):
         path = require(
-            os.path.join(condensed_dir, f"part_{chunk:03d}.parquet"), "Run step 25."
+            os.path.join(condensed_dir, f"part_{chunk:03d}.parquet"), "Run step 24."
         )
         part = pd.read_parquet(path, columns=["row", "input", *columns]).set_index(
             "row"
@@ -120,7 +120,7 @@ def read_endpoints(members, columns):
         piece = part.loc[group["row"]].set_index(group.index)
         if not (piece["input"] == group["input"]).all():
             sys.exit(
-                f"Chunk {chunk}: SMILES differ between steps 25 and 26; rerun step 26."
+                f"Chunk {chunk}: SMILES differ between steps 24 and 25; rerun step 25."
             )
         pieces.append(piece[columns])
     return pd.concat(pieces).loc[members.index]
@@ -148,7 +148,7 @@ def current_labels(columns):
 
 
 def assign_molport_ids(members):
-    """MolPort ID of every member: recovered where step 26 has none, and all checked by structure."""
+    """MolPort ID of every member: recovered where step 25 has none, and all checked by structure."""
     catalogue = pd.read_csv(
         require(catalogue_path, "eosvc download --path data/raw/molport"),
         usecols=["smiles", "collection_id"],
@@ -180,7 +180,7 @@ def assign_molport_ids(members):
             sys.exit(f"{m['input']}: {len(hits)} catalogue matches, expected one.")
         ids[i] = hits["collection_id"].iloc[0]
     print(
-        f"  MolPort IDs: {(~missing).sum()} from step 26, {missing.sum()} recovered by structure"
+        f"  MolPort IDs: {(~missing).sum()} from step 25, {missing.sum()} recovered by structure"
     )
 
     if ids.duplicated().any():
@@ -206,7 +206,7 @@ def main():
     RDLogger.DisableLog("rdApp.*")
     members = load_members()
     tree = pd.read_csv(
-        require(os.path.join(recipes_dir, "26_tree_percentiles.csv"), "Run step 26.")
+        require(os.path.join(recipes_dir, "25_tree_percentiles.csv"), "Run step 25.")
     )
     columns = [c for c in tree["column"].drop_duplicates() if c not in DERIVED_COLUMNS]
 

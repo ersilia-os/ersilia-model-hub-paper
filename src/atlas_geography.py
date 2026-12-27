@@ -1261,9 +1261,9 @@ def _geography_cache_key(layout, weights, lattices, params):
 
 
 def atlas_geography(layout, tiles, use_cache=True):
-    """The atlas geography of steps 22 and 33: :func:`build_geography` with the settings of ``src/default.py``.
+    """The atlas geography of steps 22, 26 and 28: :func:`build_geography` with the settings of ``src/default.py``.
 
-    One place for the call, so the terrain maps (step 22) and the circle maps (step 33) always draw the same
+    One place for the call, so the terrain maps (step 22) and the pipeline maps (step 28) always draw the same
     territories. The result is cached in ``GEOGRAPHY_CACHE_DIR`` under a hash of the layout, the tile weights,
     the settings and this module's source, so a change to any of them builds it again.
 

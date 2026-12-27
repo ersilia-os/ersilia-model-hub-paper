@@ -30,7 +30,7 @@ Usage
     python 00_download_data.py                 # all stages
     python 00_download_data.py --skip-isaura   # skip stages 5-6 (much faster)
     python 00_download_data.py --only eos2b6f eos8bpb   # stages 5-6 for just these models, then exit
-    python 00_download_data.py --isaura-models config/28_literature_models.csv   # all stages, Isaura
+    python 00_download_data.py --isaura-models my_models.csv   # all stages, Isaura
                                                 # restricted to the model_id column of this CSV
     python 00_download_data.py --eosquality-only        # stage 7 only
 
@@ -158,8 +158,8 @@ chembl_curation_dir = os.path.join(raw_dir, "chembl_curation")
 # slim file step 20 reads) into output/19_endpoint_pairs/, stored in this repo's eosvc
 # (`eosvc download --path output/19_endpoint_pairs`).
 
-# NOTE: config/28_literature_compounds.csv (the literature-derived new-class compounds, 46 candidates + 6
-# rejected = 52 rows) has no automated source and never will have a single one: each row is hand-curated from a
+# NOTE: config/literature_compounds.csv (the literature-derived new-class compounds, 46 candidates + 6
+# rejected = 52 rows; step 23 runs three of them for Fig. 4b) has no automated source and never will have a single one: each row is hand-curated from a
 # specific paper, and the structures come one at a time from PubChem CIDs, PDB ligands or SIs. It therefore
 # lives in config/ and is committed to git. 27 of the 52 rows have an empty `smiles` and
 # structure_status=pending: those structures sit in paywalled SIs and must be transcribed by hand; NEVER fill
@@ -168,7 +168,7 @@ chembl_curation_dir = os.path.join(raw_dir, "chembl_curation")
 # data/raw/training_data_annotation/ plus eosquality's trn_match/trn_scaffold, as used by step 17.
 
 # NOTE: the MolPort SMILES -> catalogue-ID map (data/raw/molport/Molport_Screening_Compounds_5.3M_smiles_ids.csv),
-# read by step 26, is NOT downloaded here: it lives only in this repo's eosvc
+# read by step 25, is NOT downloaded here: it lives only in this repo's eosvc
 # (`eosvc download --path data/raw/molport`).
 
 # NOTE: the predictions of the 15 ChEMBL antimicrobial models (v1) on the EU-OPENSCREEN, CO-ADD and MolPort
@@ -765,7 +765,7 @@ def main() -> None:
         metavar="CSV",
         default=None,
         help="Run every stage, but restrict the Isaura stages to the model IDs in this CSV's `model_id` "
-        "column (e.g. config/28_literature_models.csv). Default: every model of the snapshot.",
+        "column. Default: every model of the snapshot.",
     )
     parser.add_argument(
         "--eosquality-only",
@@ -799,7 +799,7 @@ def main() -> None:
     stage_run_columns(models, meta)
     stage_hub_reports(meta)
     if args.isaura_models:
-        # Added for step 28, which needs reference-library backgrounds for the literature models only.
+        # Added for the literature runs (removed 2026-12-27), which needed backgrounds for a few models only.
         wanted = set(pd.read_csv(args.isaura_models)["model_id"].astype(str).str.strip())
         missing = sorted(wanted - {m for m, _ in models})
         models = [(m, v) for m, v in models if m in wanted]  # Isaura stages only

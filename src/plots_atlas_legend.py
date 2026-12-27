@@ -62,7 +62,7 @@ class AtlasLegendPlot(BasePlot):
 
     def __init__(self, geo, colors, ax=None, cells=(3, 2)):
         BasePlot.__init__(self, ax=ax, cells=cells)
-        self.name = "23_atlas_legend"
+        self.name = "26_atlas_legend"
         self.is_available = bool(geo)
         # One drawing canvas in millimetres over the whole figure.
         canvas = self.ax

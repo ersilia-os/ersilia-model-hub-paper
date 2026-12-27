@@ -3,15 +3,25 @@
 Numbered scripts run in order. Figure and plotting conventions (sizing, formats, per-figure
 layouts) live in [`docs/figure_conventions.md`](../docs/figure_conventions.md).
 
-**Order and figures (renumbered 2026-12-05 by figure; on 2026-12-06 step 14, the pathogen endpoint matrix, was retired and steps 15–25 became 14–24; on 2026-12-07 steps 05–06, the cluster predictions, were removed, their outputs moved to `data/raw/chembl_predictions/`, and steps 07–24 became 05–22):** 00 inputs · **Figure 1:** 01, 02 · **Figure 2:** 03–06
-· **Figure 3:** 07–17 · **Figure 4:** 18–22 · **Supplementary:**
-x01 (ChEMBL curation, Sup. Fig. 1), x02 (summary table), x03 (LazyQSAR benchmark), 36 (eosquality training similarity, Extended Data Fig. 5).
+**Order and figures:**
 
-**Old → new numbers (2026-12-05):** 01b→02 · 02→x01 · 03b→04 · 04→05 · 04b→06 · 05→07 · 06→08 · 07→09 · 08→10 ·
-09→11 · 10→12 · 14→13 · 15→14 · 15b→15 · 11→16 · 12→17 · 12b→18 · 13→19 · 16→20 · 16b→21 · 16c→22 · 17→23 ·
-18→24 · 19→25 (00, 01, 03 unchanged; `xx_pathogen_model_summary_table` → x02, `xx_lazyqsar_benchmark` → x03).
-Step mentions in this file were mapped to the new numbers. Dated history notes, and sentences about "former" or
-"old" steps, may still use the numbering of their time (the pipeline was renumbered before, in 2026-08 and 2026-09).
+| | Steps |
+|---|---|
+| Inputs | 00 |
+| Figure 1 | 01, 02 |
+| Figure 2 | 03 to 06 |
+| Figure 3 | 07 to 17 |
+| Figure 4 | 18 to 25 compute (endpoint pairs, atlas layout, maps, new compounds, MolPort selection tree); 26, 27 and 28 draw panels a, b and c; 29 puts the page together |
+| Supplementary Information Table 2 | 30 |
+| Extended Data Fig. 5 | 31 (made in eosquality) |
+| Other supplementary | x01 to x09 |
+
+**Renumbering history.** 2026-12-05: by figure. 2026-12-06 and 2026-12-07: steps retired and the rest moved up.
+2026-12-27, before submission: from step 23 on, old → new is 32 → 23 (with 30 → 23 fetch .sh), 25 → 24,
+26 → 25 (`molport_recipes` renamed `molport_selection_tree`), 23 → 26, 24 → 27, 34 → 28, 37 → 29, 35 → 30, 36 → 31;
+27 to 29 (literature runs), 31 (Isaura download, done by step 00) and 33 (circle maps) were removed, as they fed no
+figure. Step mentions in this file use the current numbers; dated history notes, and sentences about "former" or
+"old" steps, may still use the numbering of their time.
 
 ## 00_download_data.py
 Stages all input data: companion repos (published data in the public eosvc bucket), GitHub compound
@@ -47,7 +57,7 @@ than the new v1.0.0:
 - `eos8fth`: data from v1.1.0. v1.0.0 only corrects descriptions; its run_columns here is the v1.0.0 file.
   Isaura no longer holds eos8fth, so a fresh step 00 cannot fetch `eos8fth_v1.csv` (eosvc does not hold
   the isaura CSVs).
-The `_versions.tsv` logs of steps 27 and 30, and older dated notes in this README, keep the versions that
+The `_versions.tsv` logs of steps 27 and 23, and older dated notes in this README, keep the versions that
 were actually run.
 Step 18 trusts a local CSV only if it is newer than the model's last change in Isaura. The reset's copies
 (2026-12-17 to 12-19) are newer than every local CSV, so step 18 ignores Isaura changes inside
@@ -1047,7 +1057,6 @@ next to the AUROC record it unpacks.
 `metrics.compute_metrics` stores `round(auroc, 4)`, so the comparison is against a value already
 quantised to 1e-4 and the measured worst deviation is 4.98e-05, which is the rounding rather than
 a defect.
-
 
 ## 06_coadd_validation.py
 The mirror of step 05 on **CoAdd**: the public ChEMBL pathogen models scored against CoAdd
@@ -2923,7 +2932,7 @@ per-column tables are written too.
 **Molecules:** ChEMBL 37 (2026-05-01) approved small molecules found in the library by exact flat-SMILES match
 (the library is only read): all 154 anti-infectives (WHO ATC J01, J04, P01, J02/D01, P02), plus 30 random
 withdrawn-or-black-box and 30 random other approved drugs (seed 42). Built by `tools/select_atlas_molecules.py`.
-Three more were added by hand on 2026-12-07 for step 24's panel: Terfenadine (CHEMBL17157, withdrawn), Fexofenadine
+Three more were added by hand on 2026-12-07 for step 27's panel: Terfenadine (CHEMBL17157, withdrawn), Fexofenadine
 (CHEMBL914) and Nilotinib (CHEMBL255863, black box). All three are in the library, matched by exact flat SMILES as
 the tool does; no new predictions were needed. Re-running the tool would drop them (they are not random picks). Pentamidine (CHEMBL55, ATC P01CX01) was added by hand on
 2026-12-27 for the panel, replacing Miltefosine; it is in the library (exact flat-SMILES match), so no new predictions
@@ -2940,7 +2949,7 @@ with the soft maximum alone); the maps follow single columns less closely (corre
 0.68 with averaging), which is the price of clearer regions. Library and molecule percentiles share one mid-rank rule,
 so a molecule tied with a block of library compounds takes the block's mid-rank (fixed 2026-12-16; tied flags had been
 drawn at 0 or 100).
-**Layout check:** `21_layout_fingerprint.json` records the step 20 tiles these tables were built from; steps 22 and 24
+**Layout check:** `21_layout_fingerprint.json` records the step 20 tiles these tables were built from; steps 22 and 27
 stop if it does not match the current layout (tile names are reused by every step 20 run).
 **Percentile:** raw (no direction flip, no threshold). Columns in step 07's matrix are read from it, the others from
 the model's own prediction file; every column read from a file is listed in `21_column_map.csv`. **Versions:** on
@@ -3039,75 +3048,59 @@ separate landmass; a fixed library density with a dot (the same for every molecu
 **Output:** molecule maps are PNG only (hundreds of files); the base map and colour keys also get a PDF.
 Names: a small country with several provinces (Chemical space) gets a shorter name so its provinces find room for theirs; long province names have short display forms (`SHORT_NAMES` in `src/atlas_geography.py`). Border and name placement are indicative, not data. Needs `stylia` (in the `paper` env).
 
-## 23_atlas_legend_panel.py
-Draws the legend panel of the atlas figure: a numbered miniature of the base map with its tile outlines, and the numbered key of countries and provinces in the
-colours of the map. Numbers (1 to 21, in key order) sit on the provinces and inside the key chips.
-**Size:** 2 x 3 cells = 60 x 90 mm, portrait, one third of the 180 mm page width (user decision, 2026-12-05: the earlier tile
-close-up added little, so the square was dropped for a larger miniature).
-**Antibiotic classes is a country of its own (user decision, 2026-12-05):** `eos19mt` is a class-level model whose 37 tiles
-do not correlate with the antibacterial-activity tiles, so `config/atlas_categories.csv` now sets it as a country (fuchsia).
-Steps 20 and 22 were re-run: it takes 39 cells and Antibacterial keeps 632. Country hues are now fixed in
-`COUNTRY_HUES` (`src/plots_atlas.py`), so a new country no longer shifts the others.
-**eos2xeq columns (user decision 2026-12-08):** the model row put all seven columns in Antibacterial / Broad-spectrum.
-`has_pains` and `has_brenk` now go to Drug-likeness and synthesis / Chemotypes and alerts (next to ChemFH), and the four
-antibiotic motifs (β-lactam, carbapenem, fluoroquinolone, nitrofuran) to Antibiotic classes; `is_sim_known_ab` stays in
-Broad-spectrum. Step 20 was re-run; the tiles keep their ids.
-**Environment:** needs `stylia` (in the `paper` env).
-**Position swap (user decision, 2026-12-05):** Antibiotic classes sits above Drug-likeness on the right edge. Step 20 exchanges
-the centroids of the paired countries in `ATLAS_SWAP_COUNTRIES` (`src/default.py`) before the layout; contiguity is unchanged
-(country 1.000, province 0.997). This removed the small tongue of the Absorption province (tiles `eos39dp:ppb` and
-`eos81ew:pampa5_proba1`) that poked into Drug-likeness.
-**Straight-segment geography (user decision, 2026-12-05):** `build_geography(style="segments")` (default, `src/atlas_geography.py`)
-replaces the noisy winding territories. All tiles are the cells of one power diagram over the sheet (area = the tile's
-grid cells; the 64 SOM cells of a Chemical space province are spread over that province's grid cells), a province is the union
-of its tiles, and country and province borders run along the shared tile edges, so every outline is made of straight
-segments. The old construction stays available as `style="smooth"`. Chemical space cells are stored apart as
-`tiles["lattice_polys"]` and drawn by the legend. Known limits: Antibacterial / Mycobacteria is in two pieces (a small
-fragment next to Permeability) and the country names of Drug-likeness and Chemical space can touch province names.
-The terrain maps in `output/22_atlas_terrain_maps/png` predate this and need step 22 re-run.
-**Border smoothing:** after the power diagram, every border chain is smoothed (25 Laplacian steps of 0.5, `smooth_iter` and
-`smooth_step` in `_build_segment_geography`), junctions and sheet edges pinned, so Chemical space and the other countries lose
-the spikes where small and large tiles interlock; tiles and borders move together and stay straight-edged.
-**Meander (user decision, 2026-12-05):** the first straight-edged version looked like a Voronoi diagram, not a map. Every shared
-tile edge is now cut into pieces of at most 0.3 cells and the whole diagram is displaced by one smooth field (`warp` in
-`_build_segment_geography`: correlation 1.1 cells / amplitude 0.22 cells, plus 0.4 / 0.06; zero on the sheet edge). Shared vertices
-and edge points move together, so tile outlines and borders still coincide; border smoothing was lowered to 8 steps.
+## 23_terrain_new_compounds.py
+Terrain maps for compounds that are not in the reference library. Runs every model behind the atlas locally with
+the Ersilia CLI, places each output in the library distribution as step 21 does, and draws the maps with step 22
+(percentile mode, fixed library scale). Usage: `python scripts/23_terrain_new_compounds.py --input <csv> --run <name>`,
+where the CSV has `compound_id, name, smiles`; outputs go to `output/23_terrain_new_compounds/<run>/` (maps in `maps/png/`).
+Three stages (`--stage check|run|map`, all by default):
+**check:** required models = the models of the tile columns in step 20's `20_tile_members.csv` plus the four
+Chemical space models (123 on 2026-12-08). Missing models are fetched with step 23. **If any is still missing, the
+step stops (user decision 2026-12-08).** The installed release is read from the image's build date (the DockerHub
+`YYYY-MM-DD` tag that shares a release tag's digest), because the local image has no release record. **A major
+version that differs from step 18's cache is flagged in `_models.tsv` and the model is used (user decision
+2026-12-08);** on 2026-12-08 this is `eos7ye0` (v3 installed, v2 in the cache).
+A local image older than every DockerHub tag (13 models on 2026-12-08: built 2026-11-18, rebuilt and re-pushed
+2026-12-06) gets only its major, and only when all DockerHub releases share it; it is flagged `older_build` (used).
+**run:** each model is served once, runs the compounds it has not scored yet in chunks of `--chunk-size`
+(default 1,000; one `ersilia run` per chunk, all under the one serve), and is closed; models are never deleted.
+Each checked chunk is appended to `preds/<model>.csv` (`compound_id, input, outputs`) at once, so an interruption
+loses at most one chunk and a re-run scores only what is missing. Timed on the full trial (1–3 compounds): serve
+median 4 s, run plus close median 14 s (eos4an7 the slowest, 65 s); with few compounds the run time is mostly a
+fixed cost per call, so each extra chunk adds up to about 14 s. The chunk size is not a data decision: it only sets how much a failed call loses.
+**Parallel workers (2026-12-08):** `--workers N` serves and runs N models at the same time, each worker in its own
+Ersilia session (`ERSILIA_SESSION=step32_w<k>`, released in Ersilia v0.1.63; named sessions are skipped by Ersilia's
+orphan cleanup). Serves are started one at a time under a lock (two serves at the same moment could pick the same free
+port); runs overlap. Each worker writes only its own models' files. Default 1 (the terminal's session, as before).
+**A run grows (2026-12-08):** a later input with the same `--run` adds its new compounds to
+`inputs/compounds.csv`; each model is then served once for just those, and the map stage redraws every compound
+of the run. A compound id or SMILES already in the run must come with the same values, or the step stops.
+**SMILES run as given, with no stereo flattening (user decision 2026-12-08)**, although the library stores flat
+SMILES (step 27 saw scores move by up to 0.11 between the two forms). **No control molecules (user decision 2026-12-08).**
+**map:** column percentile = mid-rank among the library's values (step 18 cache); tile percentile = the
+compound's mean column percentile ranked among the library's tile scores (`tile_percentiles_from_values`,
+same definition as step 21). Chemical space: live projections in the library's frame (`standard_frame_params`),
+ranked against step 21's saved SOM cells. Missing values stay missing; a tile with no value is flat.
+`23_column_check.csv` lists tile columns absent from a live output (flagged, the tile uses its other columns).
+`--models ... --partial` is for trials only.
+**Checked 2026-12-08:** the refactor of `library_tile_percentiles` gives identical step 21 values; for Ciprofloxacin
+(library SMILES) the live values of version-matched models (`eos11sm`, `eos42ez`) equal the cache, and all
+256 Chemical space values equal step 21's.
+**Full trial 2026-12-08** (`trial_cipro_lolamicin`, 3 compounds, all 123 models, 44 min, no failures): all 720 tile
+columns found, no flat tile. Ciprofloxacin (library SMILES) against its library values: 684 of 720 column percentiles
+within 0.01; the other 36 come from 14 models (largest: `eos7m30` 0.20, `eos157v` 0.11; `eos7ye0` is the known v2/v3
+difference). Tile percentiles: median difference 0, 2 of 487 tiles above 0.05, maximum 0.20.
 
+## 23_terrain_new_compounds_fetch.sh
+Fetches, with `ersilia fetch`, the 136 models behind the terrains figure (`config/terrain_models.csv`,
+list from the user 2026-12-05) and keeps them installed: nothing is served, run or deleted.
+**Skip rule (user decision 2026-12-05):** a model that is already installed is skipped, whatever its
+version. `_versions.tsv` records DockerHub's latest release next to the local card's Release.
+Only a different major version is flagged (`local_major_differs`), because the card can lag behind the
+image. A model whose DockerHub `latest` has no vX.Y.Z tag is not fetched (`no_release`). The script
+stops before a fetch when the Docker root has less than `MIN_FREE_GB` (default 100) free.
 
-## 24_atlas_compound_panel.py
-**Light pink summits (user, 2026-12-15):** readers took the flat white summits for empty areas. The top of the terrain
-ramp (`ATLAS_TERRAIN_STOPS`, 0.95 to 1) now fades from a light to a very light pink, and thin level lines are drawn every
-0.005 above 0.92 (`SUMMIT_*` in `src/plots_atlas_terrain.py`). This applies to every terrain map; steps 22 (the sixteen
-molecules, both modes, with `--export-arrays`), 32 (`literature_panel`, map stage) and 24 were re-run.
-Panel B of the atlas figure: fifteen compound terrain maps (percentile mode) in a 5 x 3 grid, 120 x 90 mm (4 x 3 cells), each captioned with the compound name and its class. Run step 22 first with the same fifteen names:
-`22_atlas_terrain_maps.py --names <the fifteen> --mode percentile --export-arrays`.
-**Compounds** (revised 2026-12-16 and 2026-12-27, user; rows are stories). Row 1, antibacterials in map order:
-Linezolid, Nalidixic acid, Ciprofloxacin, Penicillin G, Pretomanid. Row 2, antifungals and antiparasitics: Fluconazole,
-Ciclopirox, Praziquantel, Chloroquine, Primaquine. Row 3: Pentamidine (an approved antiprotozoal for leishmaniasis and
-trypanosomiasis; its two highest regions are malaria 83 and Leishmania 81, with Helminths 77 and Antifungal 74 close
-behind) and Voriconazole (an antifungal), then the new compounds from step 32 (Butyrolactol A, DN1, NG1). Pentamidine
-replaced Miltefosine on 2026-12-27: Miltefosine's map lit up Antifungal (95) above its Leishmania tiles (82). No
-antileishmanial reads cleanly: the three Leishmania columns (eos60mw) also rank Fluconazole, the antimalarials and some
-NSAIDs at the top; amphotericin B, the antimonials, paromomycin and allopurinol are not in the reference library.
-Clotrimazole was tried first in Voriconazole's place and dropped because it lit up nearly every anti-infective region.
-Each approved drug was kept only if its own region is clearly above the other anti-infective regions (2026-12-16
-review in `docs/2026-12-15_atlas_layout_audit.md`). Run step 22 with the twelve approved names first.
-
-## Layout compactness and geography (2026-12-05)
-Step 20 adds a capacity-constrained Lloyd iteration to the country and province splits (`ATLAS_COMPACT_PULL = 0.25`, `ATLAS_COMPACT_ITERS = 12`). It removed the Mycobacteria exclave (province contiguity 0.997 to 1.000) and raised neighbour affinity (0.232 to 0.240). Step 22 uses the smooth border style with `ATLAS_GEO_SEED = 1`, chosen by eye (seed 42 folded the Chemical space edge). Country names on the maps and in the legend are bold title case, never all capitals.
-
-**Seed 8 (user decision, 2026-12-08).** On the new layout (ChemFH, BayeshERG and FASTSOLV added, 38 x 38 grid) seeds 1-8 were compared by eye; seed 8 was chosen (seed 2 grew an Antifungal tongue, seed 4 a pinched neck, seeds 3 and 5 crowded the Drug-likeness names). On this layout Helminths is a block of 28 cells with its name inside it.
-
-**Geography spikes (2026-12-05).** Step 22 now uses `ATLAS_GEO_SEED = 6` (compared with seeds 1-6 on the current layout), `ATLAS_GEO_SMOOTH = 0.9` and `ATLAS_GEO_OPEN = 0.7`: after the noise, each territory is morphologically opened (`atlas_geography._open_labels`), which removes slivers and peninsulas narrower than 1.4 cells and rounds wedge tips. All three values were chosen by eye.
-
-## Atlas panels B and terrain colour (2026-12-05)
-**Cell swaps:** `ATLAS_CELL_SWAPS` (`src/default.py`) exchanges three pairs of cells in the finished step 20 layout, chosen by eye, so Toxicity no longer reaches the bottom edge as a wedge. Each tile keeps its province; neighbour affinity changed from 0.240 to 0.239.
-
-**Panel B (step 24):** 5 x 3 maps of 21.6 mm, name and class under each, a percentile colour key along the bottom (ticks at 0, 25, 50, 75, 100 placed through the step 22 logistic stretch). The first four compounds are the review drugs, the other eleven are placeholders. Country borders are a plain white line and contours are thinned (`LINE_SCALE = 0.4`) because the maps are about 22 mm.
-
-**Terrain saturation:** `ATLAS_TERRAIN_SATURATION = 1.0` (`src/default.py`), the palette signed off on 2026-11-30. On 2026-12-05 70% saturation and three alternative palettes (muted hypsometric, even-lightness, cool-to-warm earth with lighter blues) were compared by eye and rejected; the setting stays available for lower values.
-
-## 25_molport_condense.py
+## 24_molport_condense.py
 Condenses the MolPort predictions into one queryable table: one parquet part per chunk under
 `tmp/molport_condensed/`, with the columns listed in `config/molport_endpoints.csv` side by side. Runs in
 about a minute (15 ChEMBL models: 533 parts, 3.4 GB, 5,322,799 compounds).
@@ -3121,13 +3114,13 @@ cluster predictions from chunk 527 exactly. Two ferrocene-type compounds in chun
 **Versions come from the Airtable snapshot**, not from the config's `version` column: a config row at
 another version is reported and the snapshot version is read; a model absent from the snapshot is skipped.
 Columns are named `{model}_{vMajor}__{column}`. On 2026-12-07, 26 of the 44 configured models were behind
-the snapshot (the 15 ChEMBL models v5/v6 -> v1, and 11 others), so step 26's hard-coded column names and
+the snapshot (the 15 ChEMBL models v5/v6 -> v1, and 11 others), so step 25's hard-coded column names and
 the config need updating once all files are uploaded.
 **Missing files stop the step** unless `--allow-missing` is given, which condenses the models present and
 lists the rest (also written to `_manifest.json`). A configured column absent from a file always stops it.
 **Row alignment is asserted, not assumed.** Every chunk compares the `input` column of all models and
 writes nothing on a mismatch, and every file must hold exactly the library's rows.
-**Chunk boundaries:** the per-model files carry none, but step 26 needs them to assign catalogue IDs.
+**Chunk boundaries:** the per-model files carry none, but step 25 needs them to assign catalogue IDs.
 `config/molport_chunk_sizes.csv` holds the rows per standardized chunk, taken from the table the earlier
 S3 version of this step built with the same alignment check. **22 of the 533 chunks are short** (standardization
 dropped molecules), not only chunks 12 and 34. Checked 2026-12-07: the rewritten step reproduces that table's
@@ -3138,7 +3131,7 @@ library); `eos7ike` (eNTRy rules) is excluded for incomplete coverage (417 of 53
 replaces `eos7d58`, which is no longer in the snapshot (same 49 columns).
 **Output location:** `tmp/`, a derived cache rebuilt from `data/raw` in a minute.
 
-## 26_molport_recipes.py
+## 25_molport_selection_tree.py
 **Default since 2026-12-08: the selection tree.** Builds six named datasets from the condensed
 table, each the one before it narrowed by one step, and writes the three leaves with every
 compound ranked and the best compound of each Murcko scaffold flagged (`scaffold_representative`).
@@ -3193,12 +3186,12 @@ reference (p90), 0.65 = beats 99% (p99, the models' documented decision boundary
 chembl doors admit at the p90 and the CO-ADD / EU-OS confirmation in c is at the hit boundary.
 
 ```bash
-python scripts/26_molport_recipes.py                  # the tree
-python scripts/26_molport_recipes.py --recipes all    # the older recipes
+python scripts/25_molport_selection_tree.py                  # the tree
+python scripts/25_molport_selection_tree.py --recipes all    # the older recipes
 ```
 
-Outputs: `26_molport_{ab,acde,acdf}_selection.csv`, `26_tree_counts.csv`, `26_step_{a..f}.csv`
-(what each criterion admits or removes) and `26_tree_summary.csv`. `26_tree_percentiles.csv` feeds the step 34
+Outputs: `25_molport_{ab,acde,acdf}_selection.csv`, `25_tree_counts.csv`, `25_step_{a..f}.csv`
+(what each criterion admits or removes) and `25_tree_summary.csv`. `25_tree_percentiles.csv` feeds the step 28
 dots: for each dataset and each of the 107 columns the tree filters on, the mean MolPort percentile (mid-rank over
 all 5,322,799 compounds). Each column carries the direction its step favours (user sign-off 2026-12-08): `lower`
 for toxicity, alerts, ChemFH, antibiotic classes and similarity, abx_score, logP; `higher` for QED, complexity and
@@ -3207,19 +3200,19 @@ turned); `grampos` for the Gram-positive columns, favourable low on the narrow l
 Binary filters also carry `flag_share` (share of compounds with a value > 0), and an extra row,
 `eos19mt_v3__any_class`, gives the share where any antibiotic class fires. Every column also carries `tail_share`, the
 share of the dataset's compounds at or above MolPort's 90th percentile (mid-rank percentile ≥ 0.90; user decision
-2026-12-08). Tied columns put less than 10% of MolPort itself in that tail (mean 6.2%), so the step 34 enrichment is
+2026-12-08). Tied columns put less than 10% of MolPort itself in that tail (mean 6.2%), so the step 28 enrichment is
 taken against MolPort's own tail share, not against 0.10.
 
 ### The older recipes
 Applies **fourteen** selection recipes to the condensed table and writes ~100 scaffold-diverse
-compounds each to `output/26_molport_recipes/`, plus `26_recipe_summary.csv`. Their shared STEP 1
+compounds each to `output/25_molport_selection_tree/`, plus `25_recipe_summary.csv`. Their shared STEP 1
 is, since 2026-12-08, step a plus the four antibiotic rows of step d: the 2026-12-07 STEP 1 plus
 the CO-ADD toxicity filters. The track gates no longer apply CO-ADD toxicity themselves.
 **Model versions (2026-12-07):** every column name is `{model}_{vMajor}__{column}` at the Airtable snapshot's
-version, as step 25 writes it: the `version` columns of `config/molport_endpoints.csv` and
+version, as step 24 writes it: the `version` columns of `config/molport_endpoints.csv` and
 `config/molport_recipe_blocks.csv` and the names written in the script were moved to the snapshot (the 15 ChEMBL
 models v5/v6 -> v1; eos2xeq v2, eos19mt v3, eos7ye0 v3 and eight more), and `eos7m30` replaces `eos7d58`. Scores
-will change once step 25 is rerun on the new files: the ChEMBL consensus scores changed with v1, and new
+will change once step 24 is rerun on the new files: the ChEMBL consensus scores changed with v1, and new
 major versions of the other models may give different values.
 
 **Full design note: [`docs/2026-12-05_molport_recipes.md`](../docs/2026-12-05_molport_recipes.md).**
@@ -3230,7 +3223,7 @@ awaiting sign-off. This section covers only the mechanics.
 (recipe, block, column) and `config/molport_recipe_stories.csv` holds the narrative purpose of
 each; both are generated by `tools/build_molport_recipe_blocks.py`. Adding a recipe is a config
 change, not a code change. `config/molport_endpoints.csv` keeps one job only: deciding what
-step 25 downloads.
+step 24 downloads.
 
 **Scoring — percentile rank, not thresholds.** Each endpoint becomes a percentile rank over the
 library, flipped where `direction == lower`. Absolute cutoffs are never used: `eos5nqn`'s outputs
@@ -3304,7 +3297,7 @@ eligible to be picked.
 | antibiotic | `eos11sm` abx_score ≤ 0.2 | 598,916 | 47,455 | **1,202,677** |
 
 "Removes here" is order-dependent and the order above is the one signed off; the 1,202,677
-total is not. Written to `output/26_molport_recipes/23_step1_cascade.csv` on every run.
+total is not. Written to `output/25_molport_selection_tree/23_step1_cascade.csv` on every run.
 
 **Why the Tox21 count and not hERG or DILI.** The ADMET endpoints are not calibrated for an
 absolute cutoff on this library: `dili` has a median of 0.921 and `herg` 0.620, so a 0.5 rule
@@ -3328,8 +3321,8 @@ class filter. Layer `--novelty strong` on top to exclude the β-lactams too.
 than liability grounds. The toxicity gates are not the place to look.
 
 ```bash
-python scripts/26_molport_recipes.py                  # STEP 1 on, the signed-off default
-python scripts/26_molport_recipes.py --no-step1       # pre-STEP-1 behaviour
+python scripts/25_molport_selection_tree.py                  # STEP 1 on, the signed-off default
+python scripts/25_molport_selection_tree.py --no-step1       # pre-STEP-1 behaviour
 ```
 
 ### STEP 2, TRACK 2.1 — Gram-negative, entered through three doors
@@ -3350,7 +3343,7 @@ gate is `track21_entry()` in the script.
 | | **union ∩ STEP 1 — the Track 2.1 pool** | **20,351** |
 
 20,351 compounds, 13,492 distinct Murcko scaffolds, median pairwise Tanimoto 0.137. Routes:
-`chembl` 19,471 · `collins` 435 · `gneprop` 315 · `chembl+collins` 127 · `chembl+gneprop` 3.
+`chembl` 19,471; `collins` 435; `gneprop` 315; `chembl+collins` 127; `chembl+gneprop` 3.
 Before the `chembl` door was added (earlier the same day) the pool was 880: 318 `gneprop`,
 562 `collins`, 534 scaffolds.
 
@@ -3410,12 +3403,12 @@ ranking question is deferred until the final slate is assembled.
 ```bash
 # all track pools, whole, no diversity pick. --pool-size must exceed the pool (default 10,000
 # would silently truncate Track 2.1 to its top-scoring 10,000).
-python scripts/26_molport_recipes.py \
+python scripts/25_molport_selection_tree.py \
     --recipes track21_gramneg,track21b_gramneg_selective,track22_grampos \
     --n-select 0 --pool-size 1000000
 ```
 
-Outputs `output/26_molport_recipes/23_track21_entry.csv`, `23_track21b_entry.csv` and
+Outputs `output/25_molport_selection_tree/23_track21_entry.csv`, `23_track21b_entry.csv` and
 `23_track22_entry.csv` (what each door and filter admits) alongside the usual selection CSVs.
 
 #### Track 2.1 narrowing with EU-OpenScreen and CO-ADD
@@ -3443,7 +3436,7 @@ So, unlike most models here, these cutoffs have an absolute meaning.
    in the top 10% of drug-like space).
 
 **Result: Track 2.1 goes from 20,351 to 2,158** (1,613 scaffolds). Routes: `chembl` 1,339 ·
-`collins` 501 · `gneprop` 294 · `chembl+collins` 24. A compound admitted by `collins` or
+`collins` 501; `gneprop` 294; `chembl+collins` 24. A compound admitted by `collins` or
 `gneprop` stays in when its `chembl` route is unconfirmed. **Track 2.1b goes from 625 to 197.**
 The code refuses to run if a STEP 1 compound that needs these predictions has none, so loosening
 a door later cannot silently drop compounds.
@@ -3544,7 +3537,7 @@ membrane). Recipe `track22_grampos`; the gate is `track22_entry()`. **Two doors,
 | | **union** | **69,380** | **7,451** |
 
 7,451 compounds, 4,817 Murcko scaffolds, median pairwise Tanimoto 0.147. Routes: `chembl`
-6,958 · `collins` 455 · `chembl+collins` 38. Both doors signed off 2026-12-07.
+6,958; `collins` 455; `chembl+collins` 38. Both doors signed off 2026-12-07.
 
 **Overlap with Track 2.1: 3,235 of the 7,451 (43%)** are also in the Track 2.1 pool, nearly
 all through the `chembl` door (3,068 of its 6,996). The two tracks together hold 24,567 distinct
@@ -3609,7 +3602,7 @@ validation-set caution), **with a lower confirmation cutoff. Signed off 2026-12-
 keep 41 compounds (Track 2.2 = 504, nearly all `collins`).
 
 **Result: Track 2.2 goes from 7,451 to 1,737** (1,212 scaffolds, median Tanimoto 0.144).
-Routes: `chembl` 1,274 · `collins` 453 · `chembl+collins` 10. Tox pass rates: `chembl` 85.2%,
+Routes: `chembl` 1,274; `collins` 453; `chembl+collins` 10. Tox pass rates: `chembl` 85.2%,
 `collins` 93.9%. No new predictions were needed: the 4,216 Track 2.2 compounds not in the
 Track 2.1 pool were run on 2026-12-07 (`tmp/euos_coadd/`).
 
@@ -3676,8 +3669,8 @@ nitrofuran or carbapenem motif. The presets differ only in the last two criteria
 | **`none`** (default since 2026-12-07) | — | — | 100% |
 
 ```bash
-python scripts/26_molport_recipes.py --novelty strong  # also exclude the four abx motifs
-python scripts/26_molport_recipes.py --no-step1 --novelty strong  # pre-STEP-1 behaviour
+python scripts/25_molport_selection_tree.py --novelty strong  # also exclude the four abx motifs
+python scripts/25_molport_selection_tree.py --no-step1 --novelty strong  # pre-STEP-1 behaviour
 ```
 
 **Why these numbers.** Antibiotic-like compounds are only ~0.8% of the library but ~74% of an
@@ -3836,136 +3829,81 @@ These are recorded here rather than chosen in code, per the sign-off rule in `CL
 They remain unidentified: absent from the Hub Airtable, 404 on both GitHub and DockerHub, and not
 referenced in the cluster bucket's own scripts or configs.
 
-## 27_literature_predictions.sh
-Runs the 8-compound literature shortlist of new-class anti-infectives through 37 Hub models
-**live with the Ersilia CLI** (fetch from DockerHub, serve, run, delete; one image on disk at a
-time). The compounds and their provenance are in `config/literature_compounds.csv` and
-`docs/2026-12-05_literature_new_classes.md`; the models, each with the reason it was picked, are in
-`config/literature_models.csv`.
-**Shortlist** (user decision, 2026-12-05): JNJ-6640, NG1, DN1, lolamicin, LEI-800, MMV367, DMU371,
-butyrolactol A. These 8 were picked from the 21 candidates that have a verified structure and no
-recorded pathogen activity in ChEMBL, favouring a flagship paper and a clear new target.
-**Model set** (user decision, option "b"): the matched pathogen models for each compound, plus
-the 15 ChEMBL pathogen models (spectrum), CO-ADD (`eos3dys`), EU-OPENSCREEN (`eos3f8h`) and
-human cytotoxicity (`eos42ez`). Known gaps: no *T. cruzi* model (DMU371) and no *C. auris* model
-(butyrolactol A). `eos43d6` (Mtb) is "In maintenance" in Airtable; its result needs that caveat.
-**No Isaura** for these compounds: they are new, so nothing precomputed is used for them.
-**Stereo variants** (user decision, 2026-12-05): the reference library stores stereo-flattened
-SMILES, and live scores moved by up to 0.11 between the stereo and flat forms. So every compound
-with stereochemistry (JNJ-6640, LEI-800, MMV367, butyrolactol A) also runs as a flat copy, giving
-12 rows per model. With the flat input, the live `eos42ez` scores for MMV367 and butyrolactol A
-matched the stored Isaura values to about 10 decimal places.
+## 26_atlas_legend_panel.py
+Draws the legend panel of the atlas figure: a numbered miniature of the base map with its tile outlines, and the numbered key of countries and provinces in the
+colours of the map. Numbers (1 to 21, in key order) sit on the provinces and inside the key chips.
+**Size:** 2 x 3 cells = 60 x 90 mm, portrait, one third of the 180 mm page width (user decision, 2026-12-05: the earlier tile
+close-up added little, so the square was dropped for a larger miniature).
+**Antibiotic classes is a country of its own (user decision, 2026-12-05):** `eos19mt` is a class-level model whose 37 tiles
+do not correlate with the antibacterial-activity tiles, so `config/atlas_categories.csv` now sets it as a country (fuchsia).
+Steps 20 and 22 were re-run: it takes 39 cells and Antibacterial keeps 632. Country hues are now fixed in
+`COUNTRY_HUES` (`src/plots_atlas.py`), so a new country no longer shifts the others.
+**eos2xeq columns (user decision 2026-12-08):** the model row put all seven columns in Antibacterial / Broad-spectrum.
+`has_pains` and `has_brenk` now go to Drug-likeness and synthesis / Chemotypes and alerts (next to ChemFH), and the four
+antibiotic motifs (β-lactam, carbapenem, fluoroquinolone, nitrofuran) to Antibiotic classes; `is_sim_known_ab` stays in
+Broad-spectrum. Step 20 was re-run; the tiles keep their ids.
+**Environment:** needs `stylia` (in the `paper` env).
+**Position swap (user decision, 2026-12-05):** Antibiotic classes sits above Drug-likeness on the right edge. Step 20 exchanges
+the centroids of the paired countries in `ATLAS_SWAP_COUNTRIES` (`src/default.py`) before the layout; contiguity is unchanged
+(country 1.000, province 0.997). This removed the small tongue of the Absorption province (tiles `eos39dp:ppb` and
+`eos81ew:pampa5_proba1`) that poked into Drug-likeness.
+**Straight-segment geography (user decision, 2026-12-05):** `build_geography(style="segments")` (default, `src/atlas_geography.py`)
+replaces the noisy winding territories. All tiles are the cells of one power diagram over the sheet (area = the tile's
+grid cells; the 64 SOM cells of a Chemical space province are spread over that province's grid cells), a province is the union
+of its tiles, and country and province borders run along the shared tile edges, so every outline is made of straight
+segments. The old construction stays available as `style="smooth"`. Chemical space cells are stored apart as
+`tiles["lattice_polys"]` and drawn by the legend. Known limits: Antibacterial / Mycobacteria is in two pieces (a small
+fragment next to Permeability) and the country names of Drug-likeness and Chemical space can touch province names.
+The terrain maps in `output/22_atlas_terrain_maps/png` predate this and need step 22 re-run.
+**Border smoothing:** after the power diagram, every border chain is smoothed (25 Laplacian steps of 0.5, `smooth_iter` and
+`smooth_step` in `_build_segment_geography`), junctions and sheet edges pinned, so Chemical space and the other countries lose
+the spikes where small and large tiles interlock; tiles and borders move together and stay straight-edged.
+**Meander (user decision, 2026-12-05):** the first straight-edged version looked like a Voronoi diagram, not a map. Every shared
+tile edge is now cut into pieces of at most 0.3 cells and the whole diagram is displaced by one smooth field (`warp` in
+`_build_segment_geography`: correlation 1.1 cells / amplitude 0.22 cells, plus 0.4 / 0.06; zero on the sheet edge). Shared vertices
+and edge points move together, so tile outlines and borders still coincide; border smoothing was lowered to 8 steps.
 
-**Compound sets** (`RUN`, from `config/literature_runs.csv`): `shortlist8` is the 8 above;
-`gradient` (user decision, 2026-12-05) adds same-era controls in three tiers. **seen** (4):
-ChEMBL pathogen actives CMX410, acidomycin, MMV006833, MED6-189. **established_class** (2):
-ACX-801 (ibezapolstat chemotype), EDI048 (KDU731 chemotype). **new_class** (19): every verified
-new-class compound. **ambiguous** (1): NQNO, in ChEMBL but with no antibacterial data. T111 is
-left out because it has no public structure. Outputs go to `output/27_literature_predictions/<run>/`.
-**Circularity** is recorded in `config/literature_circular.csv`: (compound, model) pairs where
-the model, or its training data, was used to discover or design the compound. These are NG1 and
-DN1 (Krishnan et al. *Cell* 2025: eos69jj, eos18ie, eos42ez) and compounds 1 and 2 (Wong et al.
-*Nature* 2024: eos18ie, eos42ez). Enterololin was checked and is not circular: it came from a
-wet-lab screen.
+## 27_atlas_compound_panel.py
+**Light pink summits (user, 2026-12-15):** readers took the flat white summits for empty areas. The top of the terrain
+ramp (`ATLAS_TERRAIN_STOPS`, 0.95 to 1) now fades from a light to a very light pink, and thin level lines are drawn every
+0.005 above 0.92 (`SUMMIT_*` in `src/plots_atlas_terrain.py`). This applies to every terrain map; steps 22 (the sixteen
+molecules, both modes, with `--export-arrays`), 32 (`literature_panel`, map stage) and 24 were re-run.
+Panel B of the atlas figure: fifteen compound terrain maps (percentile mode) in a 5 x 3 grid, 120 x 90 mm (4 x 3 cells), each captioned with the compound name and its class. Run step 22 first with the same fifteen names:
+`22_atlas_terrain_maps.py --names <the fifteen> --mode percentile --export-arrays`.
+**Compounds** (revised 2026-12-16 and 2026-12-27, user; rows are stories). Row 1, antibacterials in map order:
+Linezolid, Nalidixic acid, Ciprofloxacin, Penicillin G, Pretomanid. Row 2, antifungals and antiparasitics: Fluconazole,
+Ciclopirox, Praziquantel, Chloroquine, Primaquine. Row 3: Pentamidine (an approved antiprotozoal for leishmaniasis and
+trypanosomiasis; its two highest regions are malaria 83 and Leishmania 81, with Helminths 77 and Antifungal 74 close
+behind) and Voriconazole (an antifungal), then the new compounds from step 23 (Butyrolactol A, DN1, NG1). Pentamidine
+replaced Miltefosine on 2026-12-27: Miltefosine's map lit up Antifungal (95) above its Leishmania tiles (82). No
+antileishmanial reads cleanly: the three Leishmania columns (eos60mw) also rank Fluconazole, the antimalarials and some
+NSAIDs at the top; amphotericin B, the antimonials, paromomycin and allopurinol are not in the reference library.
+Clotrimazole was tried first in Voriconazole's place and dropped because it lit up nearly every anti-infective region.
+Each approved drug was kept only if its own region is clearly above the other anti-infective regions (2026-12-16
+review in `docs/2026-12-15_atlas_layout_audit.md`). Run step 22 with the twelve approved names first.
 
-## 28_literature_percentiles.py
-Places each live score from step 27 in the reference-library distribution of the same model
-column. Those predictions are staged from Isaura with
-`00_download_data.py --isaura-models config/literature_models.csv`.
-**Percentile** is a mid-rank, (n_below + 0.5·n_equal) / n_ref. It describes position only:
-**no activity threshold is applied**, and where to draw an "explained by the Hub" line is still
-to be decided with the user. Two checks ride along. The live run's Docker Hub major version
-must match the Isaura file's version (`version_match`); a mismatch is reported, not fixed.
-Only rows with `rank_on = yes` (the flat form) are a like-for-like position. Shortlist compounds already in the reference library (MMV367, butyrolactol A, matched on the
-InChIKey connectivity block) get their stored Isaura score next to the live one, as a
-reproducibility check.
+## Layout compactness and geography (2026-12-05)
+Step 20 adds a capacity-constrained Lloyd iteration to the country and province splits (`ATLAS_COMPACT_PULL = 0.25`, `ATLAS_COMPACT_ITERS = 12`). It removed the Mycobacteria exclave (province contiguity 0.997 to 1.000) and raised neighbour affinity (0.232 to 0.240). Step 22 uses the smooth border style with `ATLAS_GEO_SEED = 1`, chosen by eye (seed 42 folded the Chemical space edge). Country names on the maps and in the legend are bold title case, never all capitals.
 
-## 30_terrain_models_fetch.sh
-Fetches, with `ersilia fetch`, the 136 models behind the terrains figure (`config/terrain_models.csv`,
-list from the user 2026-12-05) and keeps them installed: nothing is served, run or deleted.
-**Skip rule (user decision 2026-12-05):** a model that is already installed is skipped, whatever its
-version. `_versions.tsv` records DockerHub's latest release next to the local card's Release.
-Only a different major version is flagged (`local_major_differs`), because the card can lag behind the
-image. A model whose DockerHub `latest` has no vX.Y.Z tag is not fetched (`no_release`). The script
-stops before a fetch when the Docker root has less than `MIN_FREE_GB` (default 100) free.
+**Seed 8 (user decision, 2026-12-08).** On the new layout (ChemFH, BayeshERG and FASTSOLV added, 38 x 38 grid) seeds 1-8 were compared by eye; seed 8 was chosen (seed 2 grew an Antifungal tongue, seed 4 a pinched neck, seeds 3 and 5 crowded the Drug-likeness names). On this layout Helminths is a block of 28 cells with its name inside it.
 
-## 31_terrain_isaura_reflib.py
-Downloads Isaura reference-library predictions for the same models, at the **major version of
-DockerHub's latest release** (user decision 2026-12-05). No fallback to an older version: models that
-Isaura doesn't have yet are reported as `not_in_isaura`. A local `{id}_{vMajor}.csv` with one row per
-reference-library compound (1,355,109) is skipped. A shorter file is reported and left alone unless
-`--retry-incomplete` is given. "Complete" is a row count only; empty values inside rows are not checked.
-Per-model results go to `output/31_terrain_isaura/_status.tsv`.
-Run per compound set: `python scripts/28_literature_percentiles.py <run>`, writing to
-`output/28_literature_percentiles/<run>/`, with `tier` and `circular` columns.
+**Geography spikes (2026-12-05).** Step 22 now uses `ATLAS_GEO_SEED = 6` (compared with seeds 1-6 on the current layout), `ATLAS_GEO_SMOOTH = 0.9` and `ATLAS_GEO_OPEN = 0.7`: after the noise, each territory is morphologically opened (`atlas_geography._open_labels`), which removes slivers and peninsulas narrower than 1.4 cells and rounds wedge tips. All three values were chosen by eye.
 
-## 32_terrain_new_compounds.py
-Terrain maps for compounds that are not in the reference library. Runs every model behind the atlas locally with
-the Ersilia CLI, places each output in the library distribution as step 21 does, and draws the maps with step 22
-(percentile mode, fixed library scale). Usage: `python scripts/32_terrain_new_compounds.py --input <csv> --run <name>`,
-where the CSV has `compound_id, name, smiles`; outputs go to `output/32_terrain_new_compounds/<run>/` (maps in `maps/png/`).
-Three stages (`--stage check|run|map`, all by default):
-**check:** required models = the models of the tile columns in step 20's `20_tile_members.csv` plus the four
-Chemical space models (123 on 2026-12-08). Missing models are fetched with step 30. **If any is still missing, the
-step stops (user decision 2026-12-08).** The installed release is read from the image's build date (the DockerHub
-`YYYY-MM-DD` tag that shares a release tag's digest), because the local image has no release record. **A major
-version that differs from step 18's cache is flagged in `_models.tsv` and the model is used (user decision
-2026-12-08);** on 2026-12-08 this is `eos7ye0` (v3 installed, v2 in the cache).
-A local image older than every DockerHub tag (13 models on 2026-12-08: built 2026-11-18, rebuilt and re-pushed
-2026-12-06) gets only its major, and only when all DockerHub releases share it; it is flagged `older_build` (used).
-**run:** each model is served once, runs the compounds it has not scored yet in chunks of `--chunk-size`
-(default 1,000; one `ersilia run` per chunk, all under the one serve), and is closed; models are never deleted.
-Each checked chunk is appended to `preds/<model>.csv` (`compound_id, input, outputs`) at once, so an interruption
-loses at most one chunk and a re-run scores only what is missing. Timed on the full trial (1–3 compounds): serve
-median 4 s, run plus close median 14 s (eos4an7 the slowest, 65 s); with few compounds the run time is mostly a
-fixed cost per call, so each extra chunk adds up to about 14 s. The chunk size is not a data decision: it only sets how much a failed call loses.
-**Parallel workers (2026-12-08):** `--workers N` serves and runs N models at the same time, each worker in its own
-Ersilia session (`ERSILIA_SESSION=step32_w<k>`, released in Ersilia v0.1.63; named sessions are skipped by Ersilia's
-orphan cleanup). Serves are started one at a time under a lock (two serves at the same moment could pick the same free
-port); runs overlap. Each worker writes only its own models' files. Default 1 (the terminal's session, as before).
-**A run grows (2026-12-08):** a later input with the same `--run` adds its new compounds to
-`inputs/compounds.csv`; each model is then served once for just those, and the map stage redraws every compound
-of the run. A compound id or SMILES already in the run must come with the same values, or the step stops.
-**SMILES run as given, with no stereo flattening (user decision 2026-12-08)**, although the library stores flat
-SMILES (step 27 saw scores move by up to 0.11 between the two forms). **No control molecules (user decision 2026-12-08).**
-**map:** column percentile = mid-rank among the library's values (step 18 cache); tile percentile = the
-compound's mean column percentile ranked among the library's tile scores (`tile_percentiles_from_values`,
-same definition as step 21). Chemical space: live projections in the library's frame (`standard_frame_params`),
-ranked against step 21's saved SOM cells. Missing values stay missing; a tile with no value is flat.
-`32_column_check.csv` lists tile columns absent from a live output (flagged, the tile uses its other columns).
-`--models ... --partial` is for trials only.
-**Checked 2026-12-08:** the refactor of `library_tile_percentiles` gives identical step 21 values; for Ciprofloxacin
-(library SMILES) the live values of version-matched models (`eos11sm`, `eos42ez`) equal the cache, and all
-256 Chemical space values equal step 21's.
-**Full trial 2026-12-08** (`trial_cipro_lolamicin`, 3 compounds, all 123 models, 44 min, no failures): all 720 tile
-columns found, no flat tile. Ciprofloxacin (library SMILES) against its library values: 684 of 720 column percentiles
-within 0.01; the other 36 come from 14 models (largest: `eos7m30` 0.20, `eos157v` 0.11; `eos7ye0` is the known v2/v3
-difference). Tile percentiles: median difference 0, 2 of 487 tiles above 0.05, maximum 0.20.
+## Atlas panels B and terrain colour (2026-12-05)
+**Cell swaps:** `ATLAS_CELL_SWAPS` (`src/default.py`) exchanges three pairs of cells in the finished step 20 layout, chosen by eye, so Toxicity no longer reaches the bottom edge as a wedge. Each tile keeps its province; neighbour affinity changed from 0.240 to 0.239.
 
-## 33_atlas_circle_maps.py
-Circle maps: a compound set on the atlas as one circle per tile on the white step 22 geography, coloured by the
-set's mean value. Nothing is predicted or ranked: the input (`--input`, CSV or parquet, columns
-`{model}_{vN}__{column}`) is already scaled over a larger library (user decision 2026-12-08). A circle's value is
-the mean over compounds per column (missing skipped), then over the tile's columns in the table (one circle per
-tile, user decision 2026-12-08). **Colour:** cool-warm (cobalt, white at 0.5, crimson) on a fixed 0–1 scale.
-**Size (user decision 2026-12-08):** circle diameter proportional to the distance from 0.5 (area grows with its square, so the extremes stand out; it was area proportional until later that day), on a fixed scale (diameter
-1.6 atlas cells at 0 or 1), so maps compare directly and typical tiles shrink to dots. **Columns are used only at the atlas version
-of step 18's cache (user decision 2026-12-08);** `33_columns.csv` lists the rest. The geography call is shared with
-step 22 (`atlas_geography.atlas_geography`; step 22's `22_geography.json` checked byte-identical after the move).
-**Demo (2026-12-08):** `tools/molport_scaled_sample.py` scales every column of the condensed MolPort table
-(`tmp/molport_condensed/`, 2026-12-07) to a mid-rank percentile over all 5,322,799 compounds and writes a random
-10,000 (`RANDOM_SEED`) and the 4,821 step 26 recipe picks (19 recipes) to `tmp/33_demo/`. Only 74 of 579 columns
-(60 tiles) are at the atlas version: the 15 ChEMBL models are v5/v6 there against v1 on the atlas. Random sample
-tile means 0.494–0.508 (expected, MolPort over MolPort); recipe picks 0.28–0.79.
+**Panel B (step 27):** 5 x 3 maps of 21.6 mm, name and class under each, a percentile colour key along the bottom (ticks at 0, 25, 50, 75, 100 placed through the step 22 logistic stretch). The first four compounds are the review drugs, the other eleven are placeholders. Country borders are a plain white line and contours are thinned (`LINE_SCALE = 0.4`) because the maps are about 22 mm.
 
-## 34_molport_pipeline.py
-The step 26 selection tree drawn for the second half of the atlas figure (180 × 60 mm): seven blank 21.6 mm atlas maps
+**Terrain saturation:** `ATLAS_TERRAIN_SATURATION = 1.0` (`src/default.py`), the palette signed off on 2026-11-30. On 2026-12-05 70% saturation and three alternative palettes (muted hypsometric, even-lightness, cool-to-warm earth with lighter blues) were compared by eye and rejected; the setting stays available for lower values.
+
+## 28_molport_pipeline.py
+The step 25 selection tree drawn for the second half of the atlas figure (180 × 60 mm): seven blank 21.6 mm atlas maps
 (countries solid, provinces dashed) joined by bands F1 to F6, and the model IDs of each step in the top-left corner. Steps
 are labelled F1–F6, not a–f, so they are not confused with panel letters; dataset names keep their letters.
 **Band width:** 1.3 mm per log10 of the compounds the step keeps (8.0 mm for F1 down to 2.6 mm for F6). A linear scale
 cannot span 1.56 M to 109. No counts are printed. **Colour:** the atlas country of the step's models (F1 amber then
 cobalt, drug-likeness and alerts then toxicity; F2 antiparasitic; F3, F5, F6 antibacterial; F4 antibiotic classes). The
-model lists are a constant in `src/plots_molport_pipeline.py` that mirrors step 26.
+model lists are a constant in `src/plots_molport_pipeline.py` that mirrors step 25.
 **Dots (user decision 2026-12-08):** on each map, one dot per atlas tile holding a column the tree filters on (84
 tiles), at the step 33 tile anchor. The 38 eos19mt antibiotic classes, one small tile each, share one dot at the mean
 anchor of their tiles (user decision 2026-12-08), so 47 dots per map. Value: **enrichment over MolPort (user decision 2026-12-08)**, which replaced the mean percentile: a mean percentile
@@ -3980,10 +3918,10 @@ the interval includes it, so a fold the set is too small to support shrinks towa
 are treated alike, and the large sets barely change (for the 217 narrow-spectrum compounds: CO-ADD PAO397
 inhibition 0.60x -> 1x, EU-OS *A. baumannii* 0.14x -> 0.40x, GNEProp tolC 5.2x -> 4.5x). Chosen over six other
 measures rendered side by side with `--metrics` (`METRICS` in `src/plots_molport_pipeline.py`: plain top-10% fold,
-odds ratio, mean percentile with and without binary folds, share above the median, net tail shift); step 26 records
+odds ratio, mean percentile with and without binary folds, share above the median, net tail shift); step 25 records
 `median_share` and `bottom_share` for those. **No direction is applied (user decision 2026-12-15):** green means higher than MolPort, red lower,
 whatever the step favours; turning values by each step's direction made the filters themselves read as findings. The class dot uses the share where any class fires
-(the step d rule), not a mean over classes. All columns are on the atlas at the version step 26 reads, so no name
+(the step d rule), not a mean over classes. All columns are on the atlas at the version step 25 reads, so no name
 matching across versions is needed. **Size:** 0.3 mm across at 0.5, growing linearly with the log2 fold change
 to 2.5 mm at 8× (user, 2026-12-15; it grew with the square from 2026-12-08, which shrank 2× to 5× enrichments,
 such as the Gram-negative tiles after F5, to under 1 mm). The colour key is a straight wedge. **Colour:** crimson
@@ -3994,56 +3932,42 @@ Entry and efflux tiles). A column whose province is not its tile's gets its own 
 point of that province nearest to the tile, 2.3 cells inside the border and 4.4 cells clear of the other moved
 dots (layout constants `SPLIT_INSET`, `SPLIT_GAP`), so 49 dots per map. The geometry cache now also stores the
 province keys and raster resolution. **Drawing order (user, 2026-12-15):** on each map, the dots of the step that leads to it and of the steps that
-leave it (columns those steps filter on; step 26's `steps` column, such as `e;f`; `NEXT_STEPS`) are drawn in front;
+leave it (columns those steps filter on; step 25's `steps` column, such as `e;f`; `NEXT_STEPS`) are drawn in front;
 all other dots sit behind. Every dot has the same solid outline (a dashed one was tried and dropped the same day). Within each group the biggest dots go furthest back. Dots may cross a map's frame. Provinces are filled with four very light greys (stylia silver), neighbours never
 the same. The colour key (80 mm, centred under the pipeline; the main row was raised to 28 mm
 to make room) has a flat bottom and a height at each value equal to the dot diameter (now a straight wedge), true to scale; ticks at each doubling, labelled 8×, 4×, 2×, 1× (MolPort), 2×, 4×, 8×, and Lower and Higher at its ends. Top left: one
-line per step (F1 to F6, text only) and a band-width key under it, left-aligned (stubs for 10², 10⁴, 10⁶, "compounds" beside them at mid-height). Under each band, its first three model IDs, then "+n" for the rest. All text is stylia's `FONTSIZE_SMALL` (5 pt in the print format). The atlas geometry is cached in `output/34_molport_pipeline/cache/`, keyed on step 20's layout and
+line per step (F1 to F6, text only) and a band-width key under it, left-aligned (stubs for 10², 10⁴, 10⁶, "compounds" beside them at mid-height). Under each band, its first three model IDs, then "+n" for the rest. All text is stylia's `FONTSIZE_SMALL` (5 pt in the print format). The atlas geometry is cached in `output/28_molport_pipeline/cache/`, keyed on step 20's layout and
 tiles files, so a re-render takes seconds instead of a minute.
 
-## 36_eosquality_examples.py
+## 29_figure4_composition.py
+Puts Figure 4 together from its three vector panels: a, the endpoint atlas legend (step 26); b, the 15 compound level maps (step 27); c, the MolPort pipeline (step 28). The panels stay vector (the level maps' colour field and contours are raster inside, at 600 dpi). Writes `pdf/Figure4.pdf`, an identical `pdf/Figure4.ai` and a 600 dpi `png/Figure4.png`.
+**Letters:** bold lowercase Arial at 8 pt (Nature style), in a 4 mm band above each row so none sits on a map; the page is 180 × 158 mm (user decision 2026-12-27). This is the one figure lettered in code rather than in Illustrator. **Dependency:** PyMuPDF (AGPL licence; user choice 2026-12-27). Run it after steps 26, 27 and 28.
+
+## 30_molport_selection_table.py
+Supplementary Information Table 2: the 494 MolPort compounds selected at the end of a branch of the step 25 tree (168 malaria, 109
+broad spectrum, 217 narrow spectrum; no overlap), with the raw values of the 107 model outputs that any step filters on
+and one 0/1 column per branch. Writes `output/30_molport_selection_table/supplementary_information_table_2.csv`.
+**MolPort IDs:** step 25 has no ID for 25 compounds, in chunks where standardization dropped molecules and shifted the
+rows. Each is recovered by structure (largest fragment, neutralized, canonical SMILES) among the catalogue rows it can
+come from; exactly one must match. All 494 IDs are then checked the same way against the catalogue.
+**Version labels:** the Model Hub reset 87 models to v1 (`config/model_version_reset_20261217.csv`) without changing
+their outputs. Eight are in the table (74 columns); step 30 writes them as v1 even if step 25 has the earlier label.
+**Repeated structures:** five pairs share a standardized SMILES under two MolPort IDs; both entries are kept.
+
+## 31_eosquality_examples.py
 Extended Data Fig. 5 (`SupFigEosquality`): similarity of five compound libraries (1,000 molecules each: reference
 library sample, drugs, natural products, synthetic, inert) to the training sets of eos4e40, eos3804, eos42ez and
 eos7m30. a: Tanimoto similarity, raw and percentile; b: physchem similarity, raw and percentile.
 **Made in eosquality, not here (user decision 2026-12-27):** the figure is eosquality's `training` figure
 (`scripts/figures/score_distributions.py`, added in eosquality commit `c529de4`), drawn from eosquality's example scores
 (`scripts/run_all_scores.sh` there). This step runs that script from a local eosquality clone (`../eosquality`, or
-`EOSQUALITY_REPO`) and copies the PNG and PDF to `output/36_eosquality_examples/{png,pdf}/`, with the eosquality commit
+`EOSQUALITY_REPO`) and copies the PNG and PDF to `output/31_eosquality_examples/{png,pdf}/`, with the eosquality commit
 in `source.json`. The scores are fetched once inside the clone (`eosvc download --path data/examples/scores`, about
 40 MB); this repo downloads nothing. The figure keeps eosquality's own style (slide format, with panel letters),
 not this repo's figure conventions (user decision 2026-12-27).
 Not the same data as step 17: step 17 scores 10,000 library molecules against every Figure-3 model, and the
 manuscript's main-text ranges (median 5-NN Tanimoto 0.16–0.38 for the library, 0.37–0.77 within training sets)
 come from step 17.
-
-## 29_literature_novelty_gradient.py
-Compares Hub recognition across the `gradient` tiers. **Primary readout, fixed before the
-gradient results existed:** each compound's percentile on the Ersilia ChEMBL model(s) of its own
-pathogen (`config/literature_own_models.csv`, averaged when there is more than one). The
-gradient run's own-pathogen mapping was written before its predictions were seen. Compounds with
-no own model (IID432 and DMU371 for *T. cruzi*, EDI048 for *Cryptosporidium*) get no primary
-readout. **Butyrolactol A** uses *C. albicans* as a proxy: its paper tested *C. neoformans* and
-*C. auris*.
-**Specificity** = own-pathogen percentile minus the mean over the other ChEMBL pathogen models,
-judged against the same residual over the 1.36 M library compounds. This separates
-pathogen-specific signal from compounds that score high on every model.
-**Tier contrast:** a one-sided Mann-Whitney U test (seen > new_class), reported as descriptive
-only: there are 4 seen compounds, and no significance threshold is applied.
-
-## 35_molport_selection_table.py
-Supplementary Information Table 2: the 494 MolPort compounds selected at the end of a branch of the step 26 tree (168 malaria, 109
-broad spectrum, 217 narrow spectrum; no overlap), with the raw values of the 107 model outputs that any step filters on
-and one 0/1 column per branch. Writes `output/35_molport_selection_table/supplementary_information_table_2.csv`.
-**MolPort IDs:** step 26 has no ID for 25 compounds, in chunks where standardization dropped molecules and shifted the
-rows. Each is recovered by structure (largest fragment, neutralized, canonical SMILES) among the catalogue rows it can
-come from; exactly one must match. All 494 IDs are then checked the same way against the catalogue.
-**Version labels:** the Model Hub reset 87 models to v1 (`config/model_version_reset_20261217.csv`) without changing
-their outputs. Eight are in the table (74 columns); step 35 writes them as v1 even if step 26 has the earlier label.
-**Repeated structures:** five pairs share a standardized SMILES under two MolPort IDs; both entries are kept.
-
-## 37_figure4_composition.py
-Puts Figure 4 together from its three vector panels: a, the endpoint atlas legend (step 23); b, the 15 compound level maps (step 24); c, the MolPort pipeline (step 34). The panels stay vector (the level maps' colour field and contours are raster inside, at 600 dpi). Writes `pdf/Figure4.pdf`, an identical `pdf/Figure4.ai` and a 600 dpi `png/Figure4.png`.
-**Letters:** bold lowercase Arial at 8 pt (Nature style), in a 4 mm band above each row so none sits on a map; the page is 180 × 158 mm (user decision 2026-12-27). This is the one figure lettered in code rather than in Illustrator. **Dependency:** PyMuPDF (AGPL licence; user choice 2026-12-27). Run it after steps 23, 24 and 34.
 
 ## x01_chembl_data_curation.py
 Reproduces the ChEMBL data-curation story (upstream step 27 of `chembl-antimicrobial-tasks`) as 15
@@ -4087,6 +4011,13 @@ the Polaris data (`data_source = polaris`), published on 2026-12-07; it replaced
 `v3.9.0-eosbench` run (same benchmarks, `data_source = eosbench`) is not used. The Polaris reference lines are unchanged:
 the pinned `defaults.py` best scores equal the rank-1 scores of v3.9.0's `leaderboard_reference.csv`.
 
+## x04_endpoint_analysis.py
+Supplementary endpoint-analysis figure (work in progress). Panel a spans the full width in the top half; on its left is the Figure 1 b subtask waffle, drawn by the same class (`TaskSubtaskWafflePlot`) at the same size from step 01's `subtask_counts.csv`, with its legend shifted left to line up with the grid (x04 only). Just right of the waffle, a column as tall as the grid shows 2 Activity prediction, 2 Property prediction and 2 Projection squares (the subtasks step 18 covers), evenly spaced, with a vertical ellipsis between groups for the models not drawn. Each column square is linked by a thin line to an outlined waffle square of the same subtask (the first two of each in fill order), to show the models come from the waffle. The rest of panel a is blank for now. Panel a ends where its content ends; below it, panels b–i form a 2 x 4 grid of equal cells. **b:** models with 1, 2–10 and more than 10 endpoints (bins chosen by the user); **c:** endpoints by declared type (run_columns `integer` / `float`); both stacked by subtask (Activity prediction, Property prediction, Projection) over step 18's endpoints marked `use` (2,159 endpoints of 136 models). **d:** endpoints by share of unique values among the compounds they score (>99, 90–99, 1–90, <1%); **e:** endpoints by share of empty values over the 1,355,109-compound library (none, or some: 0 and >0%); both stacked by subtask, bins chosen by the user. **f:** distribution of Spearman over all 2.29M endpoint pairs of step 19, split into pairs within one model (purple line) and across models (pale fill), each as a share of its own pairs, shown from −0.5 to 1 (user choice), cached in `x04_correlation_histogram.csv`. **g:** Spearman against Pearson for every pair, 2D histogram (80 x 80 bins, log colour), cached in `x04_spearman_pearson_2d.csv`; the two rank-correlate at 0.96 (shown as ρ on the panel). The small panels are 60% of the height they could fill, and the saved figure is cropped under the last row (210 × 114.2 mm); the frames of b and f start at the waffle's left edge, and every letter sits as far left of its frame as "a" does of the waffle. **h:** distribution of the top-1k hit overlap, split into same-model and different-model pairs (each as a share of its pairs, log scale), with a dashed line labelled "Chance" at the overlap expected by chance (1,000 / 1,355,109 ≈ 0.0007), (step 19's share of one endpoint's top-1,000 compounds also in the other's top 1,000) over the same pairs, x from 0 to 1 and counts on a log scale; cached in `x04_overlap_histogram.csv`. **i:** Spearman against top-1k hit overlap for every pair, as a 2D histogram (log colour scale) on a split y axis: overlap 0–0.1 takes the lower half, 0.1–0.5 and 0.5–1 a quarter each (user choice), with finer bins below 0.1; cached in `x04_spearman_overlap_2d.csv`. Over all pairs the two measures rank-correlate at 0.42 (shown as ρ on the panel). Panels f–i have a light grid under the data, as b–e. **Atlas:** at panel a's right edge, step 22's atlas coloured as on its base map in Figure 4 (each province's category colour from step 20's layout, faded with `plots_atlas_terrain.pale`), country borders black and province borders grey, a square as tall as the embedding rows; four country names (Antibacterial, ADMET, Antiparasitic, Chemical space) in plain 6 pt Arial (as the rest of panel a), at the centre of each country (they may cross into neighbours); no markers or caption for now. Between the two curves and the atlas, an abstract, roughly square hexagon map (one grey hexagon per endpoint; the edge between neighbours is purple by an illustrative hit overlap, darkest for the marked pairs and drawn on top) where each marked pair sits on two neighbouring outlined hexagons, with a small arrow right above each icon pointing at its partner, and with "Endpoints whose top hits overlap end up close together" under it (the atlas places tiles by top-10,000 hit overlap, not by correlation); a curved arrow leads from the Hit overlap plot onto the hexagons and a straight one from the map to the atlas. The atlas has no caption. Requires step 01. **Size:** A4 width × half A4 height (210 × 148.5 mm). Panel letters are lowercase bold Arial; like x03, it is a composite figure with letters, a departure from `docs/figure_conventions.md`. **Correlations:** right of the embedding rows, a half matrix turned 45° and attached to the rows, from a pale purple tint (0) to purple (1). Its values are illustrative (the rows are placeholders): 15% of pairs high (0.7–1), the rest low (0–0.12), seeded; four endpoints are marked with symbols just right of their strips (A2-ep1 star, Pj2-ep1 circle, A1-ep2 plus, P1-ep3 cross; chosen for looks), and their two pairs (star–circle, plus–cross) get the deepest values; both pairs' cells are outlined in black, labelled * (star–circle) and ** (plus–cross), and reached by thin dashed diagonal guide lines from their two rows. The same symbol pairs sit side by side on the hexagon map and on the atlas. Right of it, two small placeholder curves titled "Correlation" and "Hit overlap" (no axes but the baseline); two dashed lines on each, labelled * and **, mark where the two pairs fall (illustrative positions). Requires step 18.
+
+## x05_endpoint_analysis.py
+Supplementary figure (A4 width, about 182 × 151 mm): how molecular weight and logP relate to the ChEMBL antimicrobial models' scores (a, b) and to every Model Hub annotation model (c, d). Reads step 18's endpoint cache and step 19's `endpoint_pairs_slim.csv.gz`, writes three small summaries (`x05_property_bins.csv`, `x05_library_histograms.csv`, `x05_model_correlations.csv`) once and draws only from them; `--refresh` recomputes them. MW is eos3b5e `mol_weight`; logP is eos7m30 `logp` (RDKit Crippen).
+**a, b:** one panel per ChEMBL pathogen model (2 × 8, alphabetical), plus the reference-library distribution in the top-right slot. Per score bin, median (dot, area by compounds on a log scale, 10³–10⁶) and 5th–95th percentile (line); ρ is the Spearman of score and property over all 1,355,109 compounds. **Score bins:** the LazyQSAR rank markers 0.25, 0.5, 0.65 (decision cutoff, beats 99% of the 50K reference) and 0.75 (user choice, scheme B). The 12 models with a consensus score use it; the three without (*Campylobacter*, *H. pylori*, *N. gonorrhoeae*) use their only column, `chembl_dose_response_0` (asterisk).
+**c, d:** each model's strongest Spearman with MW (c) or logP (d), the column with the largest |ρ|, sign kept (the signed maximum hid strong negative models); dark grey line = mean over its columns; bars coloured by subtask, sorted; dashed grey lines at |ρ| = 0.5 (user choice); circles mark the ChEMBL models. **Models (user decisions):** projection models left out; the ChEMBL models count as single-column (consensus only, as in a, b); the owner of the panel's reference column is left out (c: eos3b5e; d: eos7m30) and the other reference owner is kept with that column only (c: eos7m30 as logP; d: eos3b5e as MW), so no bar is an artificial ρ = 1 self-match. 128 models in each panel. Labelled bars are set in `HIGHLIGHTS`.
 
 ## x06_representation_neighbours.py
 For a fixed sample of reference-library compounds, finds each Representation model's nearest neighbours over the full
@@ -4120,13 +4051,6 @@ ladderised (smaller branch first) so the outliers sit at the top.
 **Map:** t-SNE on the same distance, perplexity 10 (`TSNE_PERPLEXITY`), seed 42; chosen on 2026-12-11 over MDS and
 other methods and seeds. The four Biology signal levels are merged into one colour in the figure only; the config keeps
 them. Shaded regions (3D, physicochemistry, Chemical Checker) and the ID call-outs were chosen by the user.
-## x04_endpoint_analysis.py
-Supplementary endpoint-analysis figure (work in progress). Panel a spans the full width in the top half; on its left is the Figure 1 b subtask waffle, drawn by the same class (`TaskSubtaskWafflePlot`) at the same size from step 01's `subtask_counts.csv`, with its legend shifted left to line up with the grid (x04 only). Just right of the waffle, a column as tall as the grid shows 2 Activity prediction, 2 Property prediction and 2 Projection squares (the subtasks step 18 covers), evenly spaced, with a vertical ellipsis between groups for the models not drawn. Each column square is linked by a thin line to an outlined waffle square of the same subtask (the first two of each in fill order), to show the models come from the waffle. The rest of panel a is blank for now. Panel a ends where its content ends; below it, panels b–i form a 2 x 4 grid of equal cells. **b:** models with 1, 2–10 and more than 10 endpoints (bins chosen by the user); **c:** endpoints by declared type (run_columns `integer` / `float`); both stacked by subtask (Activity prediction, Property prediction, Projection) over step 18's endpoints marked `use` (2,159 endpoints of 136 models). **d:** endpoints by share of unique values among the compounds they score (>99, 90–99, 1–90, <1%); **e:** endpoints by share of empty values over the 1,355,109-compound library (none, or some: 0 and >0%); both stacked by subtask, bins chosen by the user. **f:** distribution of Spearman over all 2.29M endpoint pairs of step 19, split into pairs within one model (purple line) and across models (pale fill), each as a share of its own pairs, shown from −0.5 to 1 (user choice), cached in `x04_correlation_histogram.csv`. **g:** Spearman against Pearson for every pair, 2D histogram (80 x 80 bins, log colour), cached in `x04_spearman_pearson_2d.csv`; the two rank-correlate at 0.96 (shown as ρ on the panel). The small panels are 60% of the height they could fill, and the saved figure is cropped under the last row (210 × 114.2 mm); the frames of b and f start at the waffle's left edge, and every letter sits as far left of its frame as "a" does of the waffle. **h:** distribution of the top-1k hit overlap, split into same-model and different-model pairs (each as a share of its pairs, log scale), with a dashed line labelled "Chance" at the overlap expected by chance (1,000 / 1,355,109 ≈ 0.0007), (step 19's share of one endpoint's top-1,000 compounds also in the other's top 1,000) over the same pairs, x from 0 to 1 and counts on a log scale; cached in `x04_overlap_histogram.csv`. **i:** Spearman against top-1k hit overlap for every pair, as a 2D histogram (log colour scale) on a split y axis: overlap 0–0.1 takes the lower half, 0.1–0.5 and 0.5–1 a quarter each (user choice), with finer bins below 0.1; cached in `x04_spearman_overlap_2d.csv`. Over all pairs the two measures rank-correlate at 0.42 (shown as ρ on the panel). Panels f–i have a light grid under the data, as b–e. **Atlas:** at panel a's right edge, step 22's atlas coloured as on its base map in Figure 4 (each province's category colour from step 20's layout, faded with `plots_atlas_terrain.pale`), country borders black and province borders grey, a square as tall as the embedding rows; four country names (Antibacterial, ADMET, Antiparasitic, Chemical space) in plain 6 pt Arial (as the rest of panel a), at the centre of each country (they may cross into neighbours); no markers or caption for now. Between the two curves and the atlas, an abstract, roughly square hexagon map (one grey hexagon per endpoint; the edge between neighbours is purple by an illustrative hit overlap, darkest for the marked pairs and drawn on top) where each marked pair sits on two neighbouring outlined hexagons, with a small arrow right above each icon pointing at its partner, and with "Endpoints whose top hits overlap end up close together" under it (the atlas places tiles by top-10,000 hit overlap, not by correlation); a curved arrow leads from the Hit overlap plot onto the hexagons and a straight one from the map to the atlas. The atlas has no caption. Requires step 01. **Size:** A4 width × half A4 height (210 × 148.5 mm). Panel letters are lowercase bold Arial; like x03, it is a composite figure with letters, a departure from `docs/figure_conventions.md`. **Correlations:** right of the embedding rows, a half matrix turned 45° and attached to the rows, from a pale purple tint (0) to purple (1). Its values are illustrative (the rows are placeholders): 15% of pairs high (0.7–1), the rest low (0–0.12), seeded; four endpoints are marked with symbols just right of their strips (A2-ep1 star, Pj2-ep1 circle, A1-ep2 plus, P1-ep3 cross; chosen for looks), and their two pairs (star–circle, plus–cross) get the deepest values; both pairs' cells are outlined in black, labelled * (star–circle) and ** (plus–cross), and reached by thin dashed diagonal guide lines from their two rows. The same symbol pairs sit side by side on the hexagon map and on the atlas. Right of it, two small placeholder curves titled "Correlation" and "Hit overlap" (no axes but the baseline); two dashed lines on each, labelled * and **, mark where the two pairs fall (illustrative positions). Requires step 18.
-
-## x05_endpoint_analysis.py
-Supplementary figure (A4 width, about 182 × 151 mm): how molecular weight and logP relate to the ChEMBL antimicrobial models' scores (a, b) and to every Model Hub annotation model (c, d). Reads step 18's endpoint cache and step 19's `endpoint_pairs_slim.csv.gz`, writes three small summaries (`x05_property_bins.csv`, `x05_library_histograms.csv`, `x05_model_correlations.csv`) once and draws only from them; `--refresh` recomputes them. MW is eos3b5e `mol_weight`; logP is eos7m30 `logp` (RDKit Crippen).
-**a, b:** one panel per ChEMBL pathogen model (2 × 8, alphabetical), plus the reference-library distribution in the top-right slot. Per score bin, median (dot, area by compounds on a log scale, 10³–10⁶) and 5th–95th percentile (line); ρ is the Spearman of score and property over all 1,355,109 compounds. **Score bins:** the LazyQSAR rank markers 0.25, 0.5, 0.65 (decision cutoff, beats 99% of the 50K reference) and 0.75 (user choice, scheme B). The 12 models with a consensus score use it; the three without (*Campylobacter*, *H. pylori*, *N. gonorrhoeae*) use their only column, `chembl_dose_response_0` (asterisk).
-**c, d:** each model's strongest Spearman with MW (c) or logP (d), the column with the largest |ρ|, sign kept (the signed maximum hid strong negative models); dark grey line = mean over its columns; bars coloured by subtask, sorted; dashed grey lines at |ρ| = 0.5 (user choice); circles mark the ChEMBL models. **Models (user decisions):** projection models left out; the ChEMBL models count as single-column (consensus only, as in a, b); the owner of the panel's reference column is left out (c: eos3b5e; d: eos7m30) and the other reference owner is kept with that column only (c: eos7m30 as logP; d: eos3b5e as MW), so no bar is an artificial ρ = 1 self-match. 128 models in each panel. Labelled bars are set in `HIGHLIGHTS`.
 
 ## x08_reference_tsne_grid.py
 Extended Data Fig. 3: the eos1klk t-SNE map of the reference library repeated in a 2 x 4 grid (`X08_GRID`; 2 x 5 until synthetic accessibility and hERG were dropped, user decision 2026-12-15), in the style of step 13's projection grids (no frame or axes). Only t-SNE is drawn (`X08_METHODS`; user decision 2026-12-15). Square panels, 2.5 mm apart horizontally (reduced from 10 mm, then 5 mm, on 2026-12-15 to make the figure more compact), with a 6.5 mm band above each row for its two-line titles (model id, then what is shown; user decision 2026-12-15); page laid out by hand at 180 mm wide.

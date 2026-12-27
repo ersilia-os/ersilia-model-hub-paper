@@ -37,9 +37,9 @@ Written to tmp/, not data/processed/: the table is a derived cache, rebuilt from
 
 Usage
 -----
-    python scripts/25_molport_condense.py                      # every configured model must be present
-    python scripts/25_molport_condense.py --allow-missing      # condense the models that are present
-    python scripts/25_molport_condense.py --chunks 0-9 --out tmp/molport_condensed_test   # a slice
+    python scripts/24_molport_condense.py                      # every configured model must be present
+    python scripts/24_molport_condense.py --allow-missing      # condense the models that are present
+    python scripts/24_molport_condense.py --chunks 0-9 --out tmp/molport_condensed_test   # a slice
 """
 
 import argparse

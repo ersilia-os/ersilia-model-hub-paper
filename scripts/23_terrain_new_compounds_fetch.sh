@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# 30_terrain_models_fetch.sh
+# 23_terrain_new_compounds_fetch.sh
 #
 # Fetch the latest release of every Ersilia Model Hub model behind the terrains figure
 # (config/terrain_models.csv, 136 models, list from the user 2026-12-05) with the
@@ -12,7 +12,7 @@
 #      skip it, whatever its version (user decision 2026-12-05). Nothing is deleted. The
 #      release is reported as the model card's Release next to DockerHub's latest. The card
 #      can lag behind the image (it is packed before the GitHub release; see the former step 04), so only
-#      a different MAJOR version is flagged, as local_major_differs: Isaura (step 31) is read
+#      a different MAJOR version is flagged, as local_major_differs: Isaura (step 00) is read
 #      for the latest major, which then would not match the installed model.
 #   2. Otherwise read the release that DockerHub's `latest` points to (the vX.Y.Z tag sharing
 #      its digest). If `latest` has no vX.Y.Z tag, report no_release and do not fetch: we could
@@ -25,23 +25,23 @@
 # Docker root falls below MIN_FREE_GB (default 100).
 #
 # Outputs:
-#   output/30_terrain_models/_versions.tsv   (append-only; one row per model per run)
+#   output/23_terrain_new_compounds_fetch/_versions.tsv   (append-only; one row per model per run)
 #       columns: date, eosid, status, hub_release, hub_digest, card_release
 #       status: fetched | present_locally | local_major_differs | no_release |
 #               changed_during_fetch | failed | stopped_low_disk
-#   output/30_terrain_models/_failures.log   (append-only)
+#   output/23_terrain_new_compounds_fetch/_failures.log   (append-only)
 #
 # Usage:
-#   bash scripts/30_terrain_models_fetch.sh
-#   MODELS="eos42ez eos8lcw" bash scripts/30_terrain_models_fetch.sh
-#   MIN_FREE_GB=50 bash scripts/30_terrain_models_fetch.sh
+#   bash scripts/23_terrain_new_compounds_fetch.sh
+#   MODELS="eos42ez eos8lcw" bash scripts/23_terrain_new_compounds_fetch.sh
+#   MIN_FREE_GB=50 bash scripts/23_terrain_new_compounds_fetch.sh
 
 set -uo pipefail   # NOT -e: one model's failure must not abort the run
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 MODELS_CSV="$REPO_ROOT/config/terrain_models.csv"
-OUT_DIR="$REPO_ROOT/output/30_terrain_models"
+OUT_DIR="$REPO_ROOT/output/23_terrain_new_compounds_fetch"
 VERSIONS_TSV="$OUT_DIR/_versions.tsv"
 FAILURES_LOG="$OUT_DIR/_failures.log"
 EOS_DEST="${EOS_DEST:-$HOME/eos/dest}"
@@ -61,7 +61,7 @@ docker info >/dev/null 2>&1 || { echo "ERROR: Docker daemon not running" >&2; ex
 DOCKER_ROOT="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null)"
 log "Using $(ersilia --version 2>/dev/null | tail -1); Docker root $DOCKER_ROOT"
 
-# --- DockerHub release behind `latest` (same logic as the former step 04 and step 31) ------------------
+# --- DockerHub release behind `latest` (same logic as hub_release in src/atlas_new_compounds.py) ------------------
 # Prints "<release> <digest>"; release is empty if no vX.Y.Z tag shares latest's digest, and
 # both are empty if DockerHub could not be reached.
 hub_release() {

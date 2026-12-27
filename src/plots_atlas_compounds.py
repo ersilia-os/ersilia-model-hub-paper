@@ -45,7 +45,7 @@ class CompoundPanelPlot(BasePlot):
 
     def __init__(self, geo, items, stretch, ax=None, cells=(3, 4)):
         BasePlot.__init__(self, ax=ax, cells=cells)
-        self.name = "24_atlas_compounds"
+        self.name = "27_atlas_compounds"
         self.is_available = bool(geo) and len(items) == COLS * ROWS
         canvas = self.ax
         canvas.set_position([0, 0, 1, 1])

@@ -1,9 +1,9 @@
 """Endpoints atlas for new compounds: run the atlas models locally with Ersilia and score the outputs.
 
 Steps 18 to 22 draw terrain maps for reference-library compounds, whose values come from Isaura. A new
-compound has no stored predictions, so step 32 runs every model behind the atlas on this machine (the images
-fetched by step 30) and places each output in the reference-library distribution, the same way step 21 does
-for library compounds. This module holds the pieces of step 32:
+compound has no stored predictions, so step 23 runs every model behind the atlas on this machine (the images
+fetched by step 23) and places each output in the reference-library distribution, the same way step 21 does
+for library compounds. This module holds the pieces of step 23:
 
 - which models the atlas needs (``required_models``) and whether they are installed (``is_installed``);
 - which release an installed image is (``installed_release``), and DockerHub's latest (``hub_release``);
@@ -95,7 +95,7 @@ def _release_of_digest(tags: list[dict], digest: str | None) -> str:
 def hub_release(model_id: str, tags: list[dict] | None = None) -> tuple[str, str]:
     """Return the release DockerHub's ``latest`` tag points to.
 
-    Same logic as steps 27 and 30 (``hub_release`` in their shell code).
+    Same logic as step 23's fetch script (``hub_release`` in its shell code).
 
     Parameters
     ----------
@@ -121,7 +121,7 @@ def hub_release(model_id: str, tags: list[dict] | None = None) -> tuple[str, str
 
 
 def is_installed(model_id: str) -> bool:
-    """Model folder in ``~/eos/dest`` and image ``ersiliaos/<id>:latest`` both present (as step 30)."""
+    """Model folder in ``~/eos/dest`` and image ``ersiliaos/<id>:latest`` both present (as step 23)."""
     if not os.path.isdir(os.path.join(EOS_DEST, model_id)):
         return False
     res = subprocess.run(

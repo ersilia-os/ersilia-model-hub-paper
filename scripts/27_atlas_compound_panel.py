@@ -1,6 +1,6 @@
-"""Step 24 - panel B of the atlas figure: fifteen compounds on the atlas.
+"""Step 27 - panel B of the atlas figure: fifteen compounds on the atlas.
 
-A 4 x 3 cell panel (120 x 90 mm, two thirds of the page width, the height of the step 23 legend): a 5 x 3 grid of
+A 4 x 3 cell panel (120 x 90 mm, two thirds of the page width, the height of the step 26 legend): a 5 x 3 grid of
 square terrain maps (percentile mode), each captioned with the compound name and its class.
 
 Anti-infectives only (user decision 2026-12-08): twelve approved drugs from the reference library (``COMPOUNDS``) and three
@@ -10,15 +10,15 @@ Penicillin G, Primaquine, Nalidixic acid and Ciclopirox; LEI-800 was dropped for
 replaced by Voriconazole (user, 2026-12-16): an antifungal that lights up the Leishmania tiles and little else
 besides its own region. Miltefosine was replaced by Pentamidine (user, 2026-12-27): its map lit up Antifungal (95)
 above its Leishmania tiles (82); Pentamidine's two highest regions are malaria (83) and Leishmania (81). Clotrimazole was tried first and dropped: it lit up nearly every anti-infective region. The approved drugs' maps come from step 22 (``--export-arrays``); the new compounds are not in the
-reference library, so their maps come from a step 32 run (``literature_panel``), which runs the atlas models live and places each
+reference library, so their maps come from a step 23 run (``literature_panel``), which runs the atlas models live and places each
 value in the reference-library distribution. Both use the same step 20 geography and the fixed 0-100 library scale.
 Terfenadine, fexofenadine, nilotinib and zafirlukast were dropped from the panel on 2026-12-08 (not anti-infectives).
 
 Outputs
 -------
-output/24_atlas_compound_panel/png/24_atlas_compounds.png
-output/24_atlas_compound_panel/pdf/24_atlas_compounds.pdf
-output/24_atlas_compound_panel/figure_cells.json
+output/27_atlas_compound_panel/png/27_atlas_compounds.png
+output/27_atlas_compound_panel/pdf/27_atlas_compounds.pdf
+output/27_atlas_compound_panel/figure_cells.json
 """
 
 import argparse
@@ -54,7 +54,7 @@ COMPOUNDS = (
     "Pentamidine",
     "Voriconazole",
 )
-# New-class compounds from config/literature_compounds.csv, drawn by step 32 (run, compound_id, caption).
+# New-class compounds from config/literature_compounds.csv, drawn by step 23 (run, compound_id, caption).
 # They fill the last three positions of the grid (LEI-800 dropped 2026-12-16: its
 # Gram-negative region was the lowest of its anti-infective regions). DN1 and NG1 were designed with models trained on the
 # screens behind eos18ie and eos69jj, which feed the antibacterial tiles (see config/literature_compounds.csv).
@@ -74,7 +74,7 @@ parser.add_argument(
 parser.add_argument(
     "--new-terrain-dir",
     default=None,
-    help="Folder of the step 22 export of the new compounds (default: step 32's maps of the literature panel).",
+    help="Folder of the step 22 export of the new compounds (default: step 23's maps of the literature panel).",
 )
 parser.add_argument(
     "--molecule-dir",
@@ -82,7 +82,7 @@ parser.add_argument(
     help="Folder with 21_molecules.csv (default config/atlas_molecules.csv).",
 )
 parser.add_argument(
-    "--out", default=None, help="Write here instead of output/24_atlas_compound_panel."
+    "--out", default=None, help="Write here instead of output/27_atlas_compound_panel."
 )
 args = parser.parse_args()
 
@@ -92,9 +92,9 @@ terrain_dir = args.terrain_dir or os.path.join(
 config_dir = os.path.join(root, "..", "config")
 atlas_dir = os.path.join(root, "..", "output", "20_endpoint_atlas_layout")
 new_terrain_dir = args.new_terrain_dir or os.path.join(
-    root, "..", "output", "32_terrain_new_compounds", NEW_COMPOUNDS_RUN, "maps"
+    root, "..", "output", "23_terrain_new_compounds", NEW_COMPOUNDS_RUN, "maps"
 )
-output_dir = args.out or os.path.join(root, "..", "output", "24_atlas_compound_panel")
+output_dir = args.out or os.path.join(root, "..", "output", "27_atlas_compound_panel")
 os.makedirs(output_dir, exist_ok=True)
 
 
@@ -149,7 +149,7 @@ def main():
             open(os.path.join(terrain_dir, "22_geography.json"))
         ):
             sys.exit(
-                f"{new_terrain_dir} was drawn on another geography: rerun step 32 --stage map"
+                f"{new_terrain_dir} was drawn on another geography: rerun step 23 --stage map"
             )
     new_arrays = np.load(
         os.path.join(new_terrain_dir, "22_terrain_arrays_percentile.npz")
