@@ -45,16 +45,21 @@ from atlas_terrain import (  # noqa: E402
     fit_stretch,
     relief_rgb,
     stretch,
+    terrain_field_average,
     terrain_field_tiles,
     tile_kernels,
 )
+from atlas_tiles import check_layout_fingerprint, layout_fingerprint  # noqa: E402
 from default import (  # noqa: E402
+    ATLAS_CHEM_COUNTRY,
     ATLAS_CHEM_SIGMA,
     ATLAS_TERRAIN_ADAPT,
+    ATLAS_TERRAIN_AVG_SIGMA,
     ATLAS_TERRAIN_CAP,
     ATLAS_TERRAIN_SMOOTH,
     ATLAS_TERRAIN_SOFT_P,
     ATLAS_TERRAIN_SOFT_SIGMA,
+    ATLAS_TERRAIN_SURFACE,
 )
 from plots_atlas import category_colors  # noqa: E402
 from plots_atlas_terrain import BaseMapPlot, TerrainKeyPlot, TerrainMapPlot  # noqa: E402
@@ -108,10 +113,17 @@ parser.add_argument(
 )
 parser.add_argument(
     "--surface",
-    choices=["current", "capped", "adaptive"],
-    default="adaptive",
-    help="Surface (2026-12-05; default adaptive): capped = overlapping hills cannot exceed the highest nearby tile; "
-    "adaptive = capped plus a hill width that follows the tile size (smoother over big tiles, sharper over small ones); current = the plain p-norm of 2026-12-01.",
+    choices=["current", "capped", "adaptive", "average"],
+    default=ATLAS_TERRAIN_SURFACE,
+    help="Surface (default ATLAS_TERRAIN_SURFACE, average since 2026-12-16; adaptive until then): capped = overlapping hills cannot exceed the highest nearby tile; "
+    "adaptive = capped plus a hill width that follows the tile size (smoother over big tiles, sharper over small ones); current = the plain p-norm of 2026-12-01; "
+    "average = province-bounded Gaussian average of the tile values, width --avg-sigma.",
+)
+parser.add_argument(
+    "--avg-sigma",
+    type=float,
+    default=ATLAS_TERRAIN_AVG_SIGMA,
+    help="Width in grid cells of --surface average (Chemical space keeps ATLAS_CHEM_SIGMA).",
 )
 parser.add_argument(
     "--border",
@@ -159,6 +171,7 @@ def colour_scale(field, mode, centre, scale):
 
 def terrain_maps(geo, colors):
     """Draw the selected molecules in the requested value modes; returns {name: cells}."""
+    check_layout_fingerprint(atlas_dir, molecule_dir)
     pct = pd.read_csv(os.path.join(molecule_dir, "21_percentiles.csv"), index_col=0)
     mols = pd.read_csv(os.path.join(molecule_dir, "21_molecules.csv")).set_index("key")
     pct = pct.loc[mols.index].reindex(columns=geo["tile_names"])
@@ -183,13 +196,32 @@ def terrain_maps(geo, colors):
         sigma = np.where(
             [t.startswith("chem:") for t in geo["tile_names"]], sigma, adaptive
         )
-    kernels = tile_kernels(label, geo["res"], sigma, ATLAS_TERRAIN_SOFT_P)
     coarse = label[::FIT_STRIDE, ::FIT_STRIDE]
-    coarse_kernels = tile_kernels(
-        coarse, geo["res"] / FIT_STRIDE, sigma, ATLAS_TERRAIN_SOFT_P
-    )
+    if args.surface != "average":
+        kernels = tile_kernels(label, geo["res"], sigma, ATLAS_TERRAIN_SOFT_P)
+        coarse_kernels = tile_kernels(
+            coarse, geo["res"] / FIT_STRIDE, sigma, ATLAS_TERRAIN_SOFT_P
+        )
+
+    if args.surface == "average":
+        prov_sigma = np.array(
+            [
+                ATLAS_CHEM_SIGMA if c == ATLAS_CHEM_COUNTRY else args.avg_sigma
+                for c, _ in geo["provinces"]
+            ]
+        )
+        label_prov = geo["label_province"]
 
     def make_field(values, mode, fine=True):
+        if args.surface == "average":
+            if fine:
+                lt, lp, r, st = label, label_prov, geo["res"], 4
+            else:
+                lt, lp = coarse, label_prov[::FIT_STRIDE, ::FIT_STRIDE]
+                r, st = geo["res"] / FIT_STRIDE, 1
+            return terrain_field_average(
+                lt, lp, values.to_numpy(float), r, prov_sigma, NEUTRAL[mode], stride=st
+            )
         k, shape = (kernels, label.shape) if fine else (coarse_kernels, coarse.shape)
         capped = args.surface != "current"
         return terrain_field_tiles(
@@ -281,9 +313,7 @@ def terrain_maps(geo, colors):
             )  # PNG only: hundreds of maps (user, 2026-11-30)
             footprints[plot.name] = list(plot.cells)
         low, high = (
-            ("0", "100")
-            if mode == "percentile"
-            else ("below average", "above average")
+            ("0", "100") if mode == "percentile" else ("below average", "above average")
         )
         if arrays:
             np.savez_compressed(
@@ -296,6 +326,7 @@ def terrain_maps(geo, colors):
     with open(os.path.join(output_dir, "22_terrain_params.json"), "w") as f:
         json.dump(
             {
+                "layout": layout_fingerprint(atlas_dir),
                 "method": "soft, tile hills",
                 "sigma": ATLAS_TERRAIN_SOFT_SIGMA,
                 "sigma_chemical_space": ATLAS_CHEM_SIGMA,
@@ -316,7 +347,13 @@ def terrain_maps(geo, colors):
 def main():
     layout = pd.read_csv(os.path.join(atlas_dir, "20_atlas_layout.csv"))
     tiles = pd.read_csv(os.path.join(atlas_dir, "20_tiles.csv"))
-    shape = (int(layout[["row", "col"]].to_numpy().max()) + 1,) * 2
+    shape = (
+        int(
+            np.ceil(
+                (layout[["row", "col"]].max(axis=1) + layout.get("size", 1.0)).max()
+            )
+        ),
+    ) * 2
     colors = category_colors(layout)
     geo = atlas_geography(layout, tiles)
     n_paths = sum(len(b["paths"]) for b in geo["borders"])

@@ -84,12 +84,17 @@ from atlas_new_compounds import (
     required_models,
     run_model,
 )
+from atlas_tiles import write_layout_fingerprint
 from default import (
     ATLAS_CHEM_MODELS,
+    ATLAS_DRAW_SIGMA,
     ISAURA_ENDPOINT_CACHE_SUBDIR,
     ISAURA_PREDS_SUBDIR,
 )
-from eval_atlas_molecules import tile_percentiles_from_values
+from eval_atlas_molecules import (
+    consensus_tile_percentiles,
+    tile_percentiles_from_values,
+)
 
 atlas_dir = os.path.join(root, "..", "output", "20_endpoint_atlas_layout")
 som_dir = os.path.join(root, "..", "output", "21_molecule_atlas_maps")
@@ -443,9 +448,23 @@ def stage_map(
     col_pct.rename_axis("key").round(4).to_csv(
         os.path.join(run_dir, "21_column_percentiles.csv")
     )
-    tile_pct.join(chem).rename_axis("key").round(4).to_csv(
+    tile_pct.rename_axis("key").round(4).to_csv(
+        os.path.join(run_dir, "21_tile_percentiles.csv")
+    )
+    # Drawn value, as in step 21: the library percentile of the local consensus of the tile's province.
+    log(f"drawn values: local consensus over sigma {ATLAS_DRAW_SIGMA} cells")
+    drawn = consensus_tile_percentiles(
+        members,
+        pd.read_csv(os.path.join(atlas_dir, "20_atlas_layout.csv")),
+        cache_dir,
+        pd.read_csv(os.path.join(cache_dir, "endpoints_all.csv")),
+        col_pct,
+        ATLAS_DRAW_SIGMA,
+    ).reindex(columns=list(tiles["tile"]))
+    drawn.join(chem).rename_axis("key").round(4).to_csv(
         os.path.join(run_dir, "21_percentiles.csv")
     )
+    write_layout_fingerprint(atlas_dir, run_dir)
 
     maps_dir = os.path.join(run_dir, "maps")
     log("drawing the maps with step 22 (percentile mode)")

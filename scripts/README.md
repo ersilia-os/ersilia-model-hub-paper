@@ -2811,61 +2811,52 @@ the old rows go first: for ChemFH v2 -> v3, `pairs_existing.csv` was rebuilt fro
 twice. The earlier files are in `tmp/19_backup_20261208_chemfh_v2/`.
 
 ## 20_endpoint_atlas_layout.py
-Lays the weighted tiles of the endpoints atlas out on a square grid. Endpoint columns that agree in their
-top-scoring compounds are clustered into one tile; tiles that agree are placed close together; countries and
-provinces become contiguous territories whose area is the summed weight of their tiles. Writes the tiles, their
-members, the layout (a grid scaffold), diagnostics and a category map.
-**Endpoints and exclusions (user decisions, 2026-12-01):** the new endpoint-pair matrix has 2,159 endpoints of 136
-Model Hub models. On the atlas: the 686 columns of `config/atlas_tiers.csv`. Left off (kept in the categories
-table as `Excluded`): Human targets, ChEMBL targets (`eos1vms`), Antiviral, ToxCast (`eos481p`), the 140 flag
-columns of `eos7dg4` / `eos2egp` with fewer than 10,000 flagged compounds (no usable top tail), and the 7
-projection models, which train the Chemical space SOM instead of making tiles.
-**Three models added (user decision, 2026-12-08):** the matrix now has 2,236 endpoints, and 720 columns are tiered.
-ChemFH (`eos7ye0`, v3) goes to Drug-likeness and synthesis / Chemotypes and alerts: its 7 learned
-frequent-hitter probabilities at tier 2, its alert-rule counts at tier 3 as flags; `gst_fhs_rule` flags only 4,444
-compounds, so it is left out like the other flags below 10,000. BayeshERG (`eos4tcc`) goes to ADMET / Cardiotoxicity:
-`score` at tier 2, its uncertainty columns `alea` and `epis` kept at tier 3 as derived columns. FASTSOLV (`eos8g50`,
-solubility in 15 organic solvents) goes to ADMET / Solubility and lipophilicity at tier 2. Left off: `eos4cxk`
-(SARS-CoV-2, Antiviral) and `eos3mk2`, `eos3xhm`, `eos48ue` (`Excluded` / `Not added`). The three new models have
-no row in `config/atlas_endpoint_factors.csv` (factor 1.0, neutral; the tool that builds it needs the
-`tmp/19_trials` evidence, which is not on this machine), and footprint 0 in `config/atlas_model_footprint.csv`.
-**Affinity:** top-tail agreement (sign-off 2026-11-30): the mean of the two log enrichments of one endpoint's
-top-10,000 compounds inside the other's, over the largest possible log enrichment (0 = chance, 1 = identical top
-sets); chosen over |Spearman|, which barely agrees with it. **Cutoff:** k = 10,000 (0.7% of the 1,355,109 library).
-**Tiers (`config/atlas_tiers.csv`, user-editable):** every column has tier 1, 2 or 3, with weights 4 / 2 / 1
-(`ATLAS_TIER_WEIGHTS`). Tier 3: derived columns (consensus and aggregate scores, exact duplicates such as `_norm`
-and `_percentile`, cut-off calls, similarity-count features, structural-alert flags, plain descriptors),
-context-model preprints and unpublished models. Tier 1: individual models built by Ersilia (including the
-component models of the antimicrobial-activity models; their consensus is tier 3) and peer-reviewed pathogen-specific
-external models. Tier 2: peer-reviewed ADMET and Drug-likeness models, organism-agnostic antibacterial
-predictions, pathogen preprints. Internal ADMET columns stay at tier 1 (user decision).
-**Tiles (`src/atlas_tiles.py`):** columns are clustered by average linkage on `1 - affinity`, cut so that the mean
-affinity inside a tile is at least 0.7 (`ATLAS_REDUNDANCY_AFFINITY`, user sign-off 2026-12-01; 0.6 and 0.5 gave
-347 and 262 tiles and merged Gram-positive and Gram-negative activity). A column's weight is its tier weight divided
-by its cluster size, so a cluster of k near-duplicates counts as about one column; a tile's weight is the sum.
-686 columns make 475 tiles (87 of weight about 1, 185 of 2, 199 of 4). A tile that holds columns of several
-provinces goes to the province holding most of its weight (13 tiles; listed when the script runs). A tile's
-affinity to another is the mean over the pairs of their columns.
-**Arrangement:** classical MDS of `1 - affinity` between tiles, then Hungarian assignment to a grid in which each tile
-holds cells in proportion to its weight, scaled so that the grid is filled exactly (largest-remainder rounding, at least
-one cell per tile; the map covers the whole square, no sea; user decision 2026-12-01): each country, then
-each province, gets exactly its cell count, then a greedy swap repair makes every country (and province) one blob.
-Neighbouring tiles agree at 0.22 against 0.08 for all pairs. Deterministic, no seed. The grid is a scaffold: step 22
-draws the tiles as organic regions.
-**Source:** `output/19_endpoint_pairs/endpoint_pairs_slim.csv.gz` (step 19; until 2026-12-05 it was
-`data/raw/endpoint_pairs_slim.csv.gz`, made by the retired `tools/slim_endpoint_pairs.py`). The current file was
-computed 2026-12-01 on 136 models: 10 numeric models have no Isaura precalculation and are left out (user
-decision 2026-12-05: keep 136), and 2 have text outputs only. `20_layout_diagnostics.csv` can differ in the
-last digit between runs (summation order follows Python's string hashing); the layout itself does not.
-**Chemical space:** `20_atlas_layout.csv` adds the Chemical space country, which takes 100 grid cells of the map
-(`ATLAS_CHEM_AREA_CELLS`), anchored in the middle (`ATLAS_CHEM_ANCHOR`), as 100 pseudo-tiles (`chem:<model>:area<i>`, no
-columns) that only reserve its area. It has four provinces of 25 grid cells, one per reference space (user decision
-2026-12-01; `ATLAS_CHEM_PROVINCES`): natural products (`eos26a4`), the Ersilia reference library (`eos1klk`), the Enamine Hit
-Locator (`eos45di`) and, as a fourth, medicinal chemistry (`eos19dk`, MolCompass), in the quadrants of the country in that
-order. A country whose cells are all pinned is placed first, as a blob around its anchor, and the others share the remaining
-cells; left to the global assignment, the large countries pushed it off the middle. 38 x 38 grid, 1,444 of 1,444 cells used.
-Step 22 divides each province into the 8 x 8 lattice of its SOM (see step 21), so Chemical space cells are smaller than
-endpoint cells.
+Lays the endpoint columns of the atlas out on a square grid: one tile per column, placed close to the columns it
+agrees with, inside contiguous countries and provinces. Writes the tiles, their members, the layout (a grid
+scaffold), diagnostics and a category map.
+**Columns (user decisions, 2026-12-01 to 2026-12-15):** the endpoint-pair matrix has 2,236 endpoints; 720 columns are
+tiered in `config/atlas_tiers.csv`. Left off: Human targets, ChEMBL targets (`eos1vms`), Antiviral, ToxCast
+(`eos481p`), flag columns with fewer than 10,000 flagged compounds, the projection models (they train the Chemical
+space SOM), and the 77 columns of `config/atlas_dropped_copies.csv` (pure copies of another column, derived
+descriptors, constant classes and uncertainty columns, each signed off in the column audit of 2026-12-15; see
+`docs/2026-12-15_atlas_layout_audit.md`). 643 columns make 643 tiles.
+**No Broad-spectrum province (user decision 2026-12-16):** it was mostly MolE (`eos6m2k`), whose columns are ~40 human
+gut commensal strains; each strain now sits in Gram-positive or Gram-negative by its Gram type
+(`config/endpoint_selection.csv`), with `apscore_gpositive` and `apscore_gnegative` beside them, and `apscore_total`
+(the overall summary) is left off. The antibiotic-likeness columns (`eos11sm` `abx_score`, `eos6ojg`
+`num_sim_0_3_all`, `eos2xeq` `is_sim_known_ab`) moved to Antibiotic classes. 642 columns make 642 tiles.
+**Affinity:** top-tail agreement (sign-off 2026-11-30), k = 10,000 (0.7% of the 1,355,109 library): the mean of the two
+log enrichments of one column's top-10,000 compounds inside the other's, over the largest possible (0 = chance, 1 =
+identical). The 34 sparse columns (fewer than 10,000 compounds above their minimum: the `eos19mt` classes and the
+`eos2xeq` motifs) are re-scored on their positive compounds, with a pseudocount of 1 (`ATLAS_SPARSE_PSEUDOCOUNT`),
+cached in `20_sparse_affinity.csv`.
+**Tile size (user decisions 2026-12-15 and 2026-12-16):** a column's weight is `1 / sqrt(columns of its model)`
+(`ATLAS_MODEL_DAMPING` = 0.5: a model with many outputs does not take one share per output), times 2 if Ersilia built the
+model (`ATLAS_ERSILIA_FACTOR`), times 2 if the column is in an anti-infective country (Antibacterial, Antifungal,
+Antiparasitic; `ATLAS_FOCUS_FACTOR`, the focus of the paper), times 0.5 for substructure flags and motifs (`eos19mt`,
+`eos2xeq` and columns with role `flag`). A model's summary columns (consensus and aggregate) weigh 3 times its largest
+other column (`ATLAS_SUMMARY_FACTOR`). Weights are scaled to fill the grid exactly, at least one sub-cell per tile. The
+anti-infective factor replaced a paper-use factor (1 + 0.25 x analysis steps of this paper that name the model) on
+2026-12-16: it gave nearly the same country areas but depended on the paper's own analyses. Tiers no longer change the
+size (`ATLAS_TIER_WEIGHTS` all 1).
+**Arrangement:** classical MDS of `1 - affinity` between tiles, rotated or mirrored (orthogonal Procrustes) to match the
+2026-12-08 orientation (`config/atlas_orientation_reference.csv`). Countries and provinces are grown from their regions
+on a territory reference (`config/atlas_territory_reference_v2.csv`): each takes its current area from the cells nearest
+its reference region, so only borders move. Chemical space keeps its cells. Inside a province, tiles take its cells by
+Hungarian assignment of their embedding positions; a greedy swap repair keeps every country and province one blob.
+38 x 38 cells (`ATLAS_GRID`), laid out in 76 x 76 sub-cells. Deterministic, no seed. On 2026-12-16 neighbouring tiles
+agree at 0.32 against 0.13 for all pairs; country and province contiguity 1.000.
+**Territory reference v2 (user decision 2026-12-16):** built by `tools/build_atlas_territory_reference.py` (run it,
+then step 20 again, whenever the areas change a lot). Each province has an anchor point (`config/atlas_province_anchors.csv`)
+placed where it was on the signed-off 2026-12-14 map (`config/atlas_territory_reference.csv`, kept), so countries keep
+their places and neighbours. The grid is split into compact regions of exactly each province's current area around the
+anchors: Hungarian assignment of cells to the nearest anchor, then 8 damped re-centrings (each anchor moves half way
+to the centre of its cells). Grown from the 2026-12-14 map itself, whose areas no longer matched the size rule,
+Antifungal had become a needle reaching Chemical space, Metabolism and clearance a pinched spike, and Mycobacteria two
+pieces. The anchors are a judgement call, chosen to keep the 2026-12-14 arrangement.
+**Chemical space:** 100 grid cells, four provinces of 25 (one per reference space, `ATLAS_CHEM_PROVINCES`); step 22
+divides each into the 8 x 8 lattice of its SOM (step 21).
+**Source:** `output/19_endpoint_pairs/endpoint_pairs_slim.csv.gz` (step 19).
 **Environment:** needs `stylia` (in the `paper` env).
 
 ## 21_molecule_atlas_maps.py
@@ -2878,8 +2869,23 @@ per-column tables are written too.
 withdrawn-or-black-box and 30 random other approved drugs (seed 42). Built by `tools/select_atlas_molecules.py`.
 Three more were added by hand on 2026-12-07 for step 24's panel: Terfenadine (CHEMBL17157, withdrawn), Fexofenadine
 (CHEMBL914) and Nilotinib (CHEMBL255863, black box). All three are in the library, matched by exact flat SMILES as
-the tool does; no new predictions were needed. Re-running the tool would drop them (they are not random picks).
+the tool does; no new predictions were needed. Re-running the tool would drop them (they are not random picks). Pentamidine (CHEMBL55, ATC P01CX01) was added by hand on
+2026-12-27 for the panel, replacing Miltefosine; it is in the library (exact flat-SMILES match), so no new predictions
+were needed.
 **Tile percentile = reference-library percentile (user decision 2026-12-08):** a tile's value is no longer the mean of the molecule's column percentiles (a mean of percentiles is pulled towards 0.5, so it is not a library percentile). Every library compound gets the tile score (mean of its column percentiles, from step 18's cache), and the molecule's tile percentile is the share of the 1,355,109 library compounds scoring below it (ties half). Chemical space cells keep their closeness rank among the province's cells.
+**Drawn value = local consensus, sigma 1.5 (user decision 2026-12-27, `ATLAS_DRAW_SIGMA` = 1.5):** the value step 22
+draws (`21_percentiles.csv`) is the library percentile of the Gaussian-weighted mean of the column percentiles of the
+tile and its neighbours in the same province (sigma 1.5 cells; other provinces get no weight, so borders stay sharp).
+Each tile's own percentile is in `21_tile_percentiles.csv`. History: introduced 2026-12-15; set to 0 on 2026-12-16 with
+an averaging surface in step 22, so that the maps were smoothed once only; restored on 2026-12-27 together with the
+soft-maximum surface, because the maps had lost the look of the manuscript figure. Measured on what the 12 panel maps
+show: own region minus the best other anti-infective region 17 percentile points (15 with the averaging surface, 11
+with the soft maximum alone); the maps follow single columns less closely (correlation 0.57 with each tile's own value,
+0.68 with averaging), which is the price of clearer regions. Library and molecule percentiles share one mid-rank rule,
+so a molecule tied with a block of library compounds takes the block's mid-rank (fixed 2026-12-16; tied flags had been
+drawn at 0 or 100).
+**Layout check:** `21_layout_fingerprint.json` records the step 20 tiles these tables were built from; steps 22 and 24
+stop if it does not match the current layout (tile names are reused by every step 20 run).
 **Percentile:** raw (no direction flip, no threshold). Columns in step 07's matrix are read from it, the others from
 the model's own prediction file; every column read from a file is listed in `21_column_map.csv`. **Versions:** on
 2026-12-07 every input is on the Airtable snapshot 2026-12-06: the 120 prediction files (116 atlas + 4 chemical-space
@@ -2955,13 +2961,16 @@ difference from the average example molecule.
 tiles by an area-weighted Voronoi (power) diagram started at the tiles' grid positions, so every tile's area is its
 weight over the province's summed weight (exact, no rounding to whole cells) and edges never cross a border; a tile
 cut in pieces by a winding border keeps its largest piece. `--tiles` draws the outlines.
-**Landscape:** each tile is a hill that is flat over the whole tile and falls off outside it as a Gaussian of the
-distance to the tile (sigma 1.4 cells, `ATLAS_TERRAIN_SOFT_SIGMA`); the landscape is the neutral value (0.5 for
-percentiles, 0 for differences) plus the p-norm (p = 3) of the high hills minus the p-norm of the low hills (the
-soft maximum of the earlier atlas: a Gaussian average flattened isolated extremes). Hills are precomputed once per
-tile (`src/atlas_terrain.py`), so a map takes a few seconds. Sigma was chosen by eye on 2026-12-01: 0.8, the value for the
-15 x 15 atlas, gave one spot per small tile; 2.0 blurred the detail.
-**Colour scale (user decision 2026-12-08):** percentile maps use a fixed scale: the palette runs from the 0th to the 100th percentile of the reference library, so a colour (and a contour) means the same library percentile on every map, and the bold 50% contour is the library median; the key reads 0 to 100. The palette still turns white at 0.975, which now means the top 2.5% of the library: the user kept this cut-off on 2026-12-08, after seeing that panel B shows more white than with the stretch. Only the flat top of a tile reads exactly; between tiles the hills blend. Relative maps keep the stretch below. Until 2026-12-07 percentile maps also used it.
+**Landscape = soft maximum of tile hills (`ATLAS_TERRAIN_SURFACE = "adaptive"`, the surface of the manuscript figure;
+restored 2026-12-27):** each tile is a hill, flat over the tile and falling off as a Gaussian outside it (width 0.6 x the
+tile's diameter, clipped to 0.7-2.0 cells, `ATLAS_TERRAIN_ADAPT`); the landscape is the neutral value plus the p-norm
+(p = 3) of the high hills minus that of the low ones, capped at the highest nearby tile (`ATLAS_TERRAIN_CAP`) so that
+agreeing neighbours make a plateau, not an overshoot. Strong values stay strong. Used on step 21's local consensus.
+**Tried and dropped (2026-12-16 to 2026-12-27):** a province-bounded Gaussian average of the tile values
+(`--surface average`, `--avg-sigma`, `terrain_field_average`), with no consensus in step 21. It was the only smoothing,
+but it pulled every map towards the middle, made hard steps at province borders and stripes in Chemical space; the
+user found the maps much worse than in the manuscript.
+**Colour scale (user decision 2026-12-08):** percentile maps use a fixed scale: the palette runs from the 0th to the 100th percentile of the reference library, so a colour (and a contour) means the same library percentile on every map, and the bold 50% contour is the library median; the key reads 0 to 100. The palette still turns white at 0.975, which now means the top 2.5% of the library: the user kept this cut-off on 2026-12-08, after seeing that panel B shows more white than with the stretch. Colours show the local consensus of the province, not one column. Relative maps keep the stretch below. Until 2026-12-07 percentile maps also used it.
 **Stretch (relative mode):** one logistic stretch per mode, fitted on the 2nd to 98th percentile of all 214 maps so maps are
 comparable. Contours every 2.5%, index lines every 10%, bold at 50%. The palette runs through saturated magenta
 and reaches white at 0.975, where the highest values peak, so only the true summits glow pale while high
@@ -3016,10 +3025,17 @@ ramp (`ATLAS_TERRAIN_STOPS`, 0.95 to 1) now fades from a light to a very light p
 molecules, both modes, with `--export-arrays`), 32 (`literature_panel`, map stage) and 24 were re-run.
 Panel B of the atlas figure: fifteen compound terrain maps (percentile mode) in a 5 x 3 grid, 120 x 90 mm (4 x 3 cells), each captioned with the compound name and its class. Run step 22 first with the same fifteen names:
 `22_atlas_terrain_maps.py --names <the fifteen> --mode percentile --export-arrays`.
-**Compounds** (`COMPOUNDS` in the script, user selection 2026-12-05): Fluconazole, Linezolid, Pretomanid,
-Triclabendazole, Chloroquine, Cloxacillin, Piperacillin, Terfenadine, Fexofenadine, Ciprofloxacin, Miltefosine,
-Nilotinib, Artesunate, Zafirlukast, Emetine. All fifteen are in `config/atlas_molecules.csv` since 2026-12-07 (see
-step 21), so no `--molecule-dir` run is needed. Rebuilt 2026-12-07 on the 2026-12-06 snapshot.
+**Compounds** (revised 2026-12-16 and 2026-12-27, user; rows are stories). Row 1, antibacterials in map order:
+Linezolid, Nalidixic acid, Ciprofloxacin, Penicillin G, Pretomanid. Row 2, antifungals and antiparasitics: Fluconazole,
+Ciclopirox, Praziquantel, Chloroquine, Primaquine. Row 3: Pentamidine (an approved antiprotozoal for leishmaniasis and
+trypanosomiasis; its two highest regions are malaria 83 and Leishmania 81, with Helminths 77 and Antifungal 74 close
+behind) and Voriconazole (an antifungal), then the new compounds from step 32 (Butyrolactol A, DN1, NG1). Pentamidine
+replaced Miltefosine on 2026-12-27: Miltefosine's map lit up Antifungal (95) above its Leishmania tiles (82). No
+antileishmanial reads cleanly: the three Leishmania columns (eos60mw) also rank Fluconazole, the antimalarials and some
+NSAIDs at the top; amphotericin B, the antimonials, paromomycin and allopurinol are not in the reference library.
+Clotrimazole was tried first in Voriconazole's place and dropped because it lit up nearly every anti-infective region.
+Each approved drug was kept only if its own region is clearly above the other anti-infective regions (2026-12-16
+review in `docs/2026-12-15_atlas_layout_audit.md`). Run step 22 with the twelve approved names first.
 
 ## Layout compactness and geography (2026-12-05)
 Step 20 adds a capacity-constrained Lloyd iteration to the country and province splits (`ATLAS_COMPACT_PULL = 0.25`, `ATLAS_COMPACT_ITERS = 12`). It removed the Mycobacteria exclave (province contiguity 0.997 to 1.000) and raised neighbour affinity (0.232 to 0.240). Step 22 uses the smooth border style with `ATLAS_GEO_SEED = 1`, chosen by eye (seed 42 folded the Chemical space edge). Country names on the maps and in the legend are bold title case, never all capitals.

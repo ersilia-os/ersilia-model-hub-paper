@@ -1,5 +1,5 @@
 model_id,column_name,country,province,note
-eos11sm,,Antibacterial,Broad-spectrum,
+eos11sm,,Antibiotic classes,Antibiotic classes,"antibiotic-likeness, not a spectrum readout (user decision 2026-12-16)"
 eos12x7,,Drug-likeness and synthesis,Synthetic accessibility,
 eos157v,,ADMET,Solubility and lipophilicity,
 eos18ie,,Antibacterial,Gram-positive,
@@ -33,7 +33,8 @@ eos2lqb,,ADMET,Absorption and permeability,
 eos2mhp,,Excluded,Human targets,Human targets removed from the atlas (user decision 2026-12-01)
 eos2r5a,,Drug-likeness and synthesis,Synthetic accessibility,
 eos2ta5,,ADMET,Cardiotoxicity,
-eos2xeq,,Antibacterial,Broad-spectrum,
+eos2xeq,,Antibiotic classes,Antibiotic classes,"model default; column rows override (user decision 2026-12-16)"
+eos2xeq,is_sim_known_ab,Antibiotic classes,Antibiotic classes,"similarity to known antibiotics, not a spectrum readout (user decision 2026-12-16)"
 eos2xeq,has_pains,Drug-likeness and synthesis,Chemotypes and alerts,structural alert (user decision 2026-12-08)
 eos2xeq,has_brenk,Drug-likeness and synthesis,Chemotypes and alerts,structural alert (user decision 2026-12-08)
 eos2xeq,betalactam_motif,Antibiotic classes,Antibiotic classes,antibiotic class motif (user decision 2026-12-08)
@@ -112,9 +113,29 @@ eos69p9,,ADMET,Toxicity,
 eos6ao8,,ADMET,Distribution and binding,
 eos6fza,,ADMET,Toxicity,
 eos6hy3,,Excluded,Antiviral,antiviral columns left out of the atlas (user decision 2026-12-01)
-eos6m2k,,Antibacterial,Broad-spectrum,
+eos6m2k,,Antibacterial,Gram-positive,"MolE gut commensals: model default Gram-positive, column rows override (user decision 2026-12-16)"
+eos6m2k,akkermansia_muciniphila_nt5021,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,apscore_gnegative,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,bacteroides_caccae_nt5050,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,bacteroides_fragilis_et_nt5033,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,bacteroides_fragilis_nt_nt5003,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,bacteroides_ovatus_nt5054,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,bacteroides_thetaiotaomicron_nt5004,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,bacteroides_uniformis_nt5002,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,bacteroides_vulgatus_nt5001,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,bacteroides_xylanisolvens_nt5064,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,bilophila_wadsworthia_nt5036,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,escherichia_coli_ed1a_nt5078,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,escherichia_coli_iai1_nt5077,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,fusobacterium_nucleatum_nt5025,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,odoribacter_splanchnicus_nt5081,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,parabacteroides_distasonis_nt5074,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,parabacteroides_merdae_nt5071,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,prevotella_copri_nt5019,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,veillonella_parvula_nt5017,Antibacterial,Gram-negative,"gut commensal strain, placed by Gram type (user decision 2026-12-16: Broad-spectrum split)"
+eos6m2k,apscore_total,Excluded,,"overall summary across Gram types: no region fits (user decision 2026-12-16)"
 eos6o0z,,Drug-likeness and synthesis,Quantum properties,
-eos6ojg,,Antibacterial,Broad-spectrum,
+eos6ojg,,Antibiotic classes,Antibiotic classes,"similarity to known antibiotics, not a spectrum readout (user decision 2026-12-16)"
 eos6oli,,ADMET,Solubility and lipophilicity,
 eos6wb7,,Antibacterial,Gram-negative,
 eos74bo,,ADMET,Solubility and lipophilicity,
@@ -207,6 +228,7 @@ eos81zy,,Antibacterial,Gram-positive,
 eos8451,,ADMET,Solubility and lipophilicity,
 eos85a3,,ADMET,Solubility and lipophilicity,
 eos8bpb,,Bacterial permeability and accumulation,Entry and efflux (Gram-negative),
+eos8bpb,activity_score,Antibacterial,Gram-negative,"column assigned by what it measures: E. coli growth inhibition, not permeation (user, 2026-12-15)"
 eos8c0o,,Excluded,Human targets,Human targets removed from the atlas (user decision 2026-12-01)
 eos8d8a,,Bacterial permeability and accumulation,Mycobacterial permeability,
 eos8fth,,Excluded,Antiviral,antiviral columns left out of the atlas (user decision 2026-12-01)

@@ -226,6 +226,69 @@ def terrain_field_tiles(kernels, values, shape, neutral, p, cap=None, smooth_px=
     return field
 
 
+def terrain_field_average(
+    label_tile, label_province, values, res, sigma, neutral, stride=4
+):
+    """Province-bounded Gaussian average of tile values: the only smoothing of the map (user, 2026-12-16).
+
+    Every pixel shows the Gaussian-weighted mean of the values of the pixels of its own province around
+    it (normalised convolution: pixels of other provinces, the sea and tiles without a value get no
+    weight, so borders stay sharp and empty tiles do not pull towards ``neutral``). A tile weighs by
+    its area. Computed on every ``stride``-th pixel and upsampled linearly, which is exact to well
+    under one percentile point at widths of a cell or more.
+
+    Parameters
+    ----------
+    label_tile, label_province : numpy.ndarray
+        Fine rasters of tile and province indices (-1 = none).
+    values : numpy.ndarray
+        One value per tile index (NaN = no value).
+    res : int
+        Pixels per grid cell of the fine rasters.
+    sigma : float or numpy.ndarray
+        Width in grid cells, or one width per province index.
+    neutral : float
+        Value of pixels with no province or no valued neighbour.
+    stride : int
+        Subsampling of the convolution.
+
+    Returns
+    -------
+    numpy.ndarray
+        Field of the shape of ``label_tile``.
+    """
+    from scipy.ndimage import zoom
+
+    lab = label_tile[::stride, ::stride]
+    prov = label_province[::stride, ::stride]
+    v = np.asarray(values, float)
+    pix = np.where(lab >= 0, v[np.clip(lab, 0, None)], np.nan)
+    ok = np.isfinite(pix) & (prov >= 0)
+    n_prov = int(label_province.max()) + 1
+    widths = np.broadcast_to(np.asarray(sigma, float), (n_prov,))
+    num = np.zeros(lab.shape)
+    den = np.zeros(lab.shape)
+    for p in range(n_prov):
+        m = prov == p
+        if not m.any():
+            continue
+        w = (ok & m).astype(float)
+        s = widths[p] * res / stride
+        num_p = gaussian_filter(np.where(w > 0, pix, 0.0) * w, s, mode="constant")
+        den_p = gaussian_filter(w, s, mode="constant")
+        num[m] = num_p[m]
+        den[m] = den_p[m]
+    shape = label_tile.shape
+    factor = (shape[0] / lab.shape[0], shape[1] / lab.shape[1])
+    # Upsample numerator and denominator (not their ratio) and restrict to the fine province mask.
+    num_f = zoom(num, factor, order=1)[: shape[0], : shape[1]]
+    den_f = zoom(den, factor, order=1)[: shape[0], : shape[1]]
+    with np.errstate(invalid="ignore", divide="ignore"):
+        field = num_f / den_f
+    field = np.where((den_f > 1e-6) & (label_province >= 0), field, neutral)
+    return field
+
+
 def fit_stretch(samples):
     """Logistic centre and scale from pooled field values: 2nd percentile -> 0.05, 98th -> 0.95."""
     lo, mid, hi = np.percentile(samples, [2, 50, 98])

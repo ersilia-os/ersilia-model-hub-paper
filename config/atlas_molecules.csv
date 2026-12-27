@@ -217,3 +217,4 @@ b66cac2414d50340e05212932c249e4e,CHEMBL1324,TOLCAPONE,withdrawn-or-black-box,,N0
 1956c1151d914d8084c7bdf8256216f6,CHEMBL17157,TERFENADINE,withdrawn-or-black-box,,R06AX12,True,False,CC(C)(C)c1ccc(C(O)CCCN2CCC(C(O)(c3ccccc3)c3ccccc3)CC2)cc1
 0487b218f50b601d0d90bd58dfa41412,CHEMBL914,FEXOFENADINE,other-approved,,R06AX26,False,False,CC(C)(C(=O)O)c1ccc(C(O)CCCN2CCC(C(O)(c3ccccc3)c3ccccc3)CC2)cc1
 f0491888005aad28746b945b5d5300a8,CHEMBL255863,NILOTINIB,withdrawn-or-black-box,,L01EA03,False,True,Cc1cn(-c2cc(NC(=O)c3ccc(C)c(Nc4nccc(-c5cccnc5)n4)c3)cc(C(F)(F)F)c2)cn1
+678dcced4e2048a058fc486d71510eeb,CHEMBL55,PENTAMIDINE,anti-infective,antiprotozoal,P01CX01,False,False,N=C(N)c1ccc(OCCCCCOc2ccc(C(=N)N)cc2)cc1

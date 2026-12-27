@@ -14,8 +14,10 @@ MolPort, red lower, whatever the step wants. At 1x the dot is small and white; i
 """
 
 import math
+import os
 
 import numpy as np
+import pandas as pd
 import stylia
 from matplotlib.collections import LineCollection, PatchCollection
 from matplotlib.colors import LinearSegmentedColormap
@@ -24,6 +26,7 @@ from matplotlib.path import Path
 from scipy.ndimage import binary_erosion
 from scipy.stats import beta
 
+from default import ATLAS_DROPPED_COPIES_FILE
 from plots_atlas import COUNTRY_HUES
 from plots_atlas_terrain import INK
 from plotting_base import BasePlot
@@ -357,6 +360,16 @@ def _with_tiles(percentiles, members, tiles=None):
     df = percentiles.copy()
     df["model"] = df["column"].str.split("_v").str[0]
     df["endpoint"] = df["column"].str.replace(r"_v\d+__", ":", regex=True)
+    # A filter column left off the atlas as a copy is drawn at the tile of the column it copies.
+    dropped = pd.read_csv(
+        os.path.join(
+            os.path.dirname(__file__), "..", "config", ATLAS_DROPPED_COPIES_FILE
+        ),
+        comment="#",
+    ).dropna(subset=["copy_of"])
+    df["endpoint"] = df["endpoint"].replace(
+        dict(zip(dropped["endpoint"], dropped["copy_of"]))
+    )
     df = df.merge(members[["endpoint", "tile", "province"]], on="endpoint", how="left")
     unplaced = df["tile"].isna() & ~df["model"].isin(DOT_MERGE_MODELS)
     missing = df.loc[unplaced, "column"].unique()

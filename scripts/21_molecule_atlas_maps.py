@@ -14,6 +14,11 @@ library percentile (a mean of percentiles is pulled towards 0.5). The tile score
 endpoint cache; the molecule's column percentiles read from the cache are checked against the per-column table.
 A tile with no value at all is left empty and listed. The per-column table is written too.
 
+Drawn value: with ``ATLAS_DRAW_SIGMA`` = 0 (user decision 2026-12-16) the value step 22 draws is the tile's own column
+percentile, and the terrain surface is the only smoothing. With sigma > 0 it is the library percentile of the
+Gaussian-weighted mean of the column percentiles of the tile and its province neighbours (sigma cells; other
+provinces get no weight). The tile's own percentile is always kept in ``21_tile_percentiles.csv``.
+
 Coverage: columns in step 07's matrix are read from it; the others are read from the model's own raw
 prediction file in ``data/processed/isaura_preds_ref_library`` (only the needed columns). A model
 without a prediction file has no per-molecule value and its tiles are flat (none on 2026-12-05: all 686
@@ -28,7 +33,9 @@ projection model; each molecule gets, per cell, the closeness rank of the cell a
 
 Outputs (output/21_molecule_atlas_maps/)
     21_molecules.csv             the molecules (key, name, role, group, ...)
-    21_percentiles.csv           molecule key x tile (and Chemical space cell): background percentile (0-1)
+    21_percentiles.csv           molecule key x tile (and Chemical space cell): the drawn value (0-1), the library
+                                 percentile of the local consensus of the tile's province (ATLAS_DRAW_SIGMA)
+    21_tile_percentiles.csv      molecule key x tile: the tile's own library percentile (its column's)
     21_column_percentiles.csv    molecule key x endpoint column: background percentile of the column
     21_column_values.csv         molecule key x endpoint column: raw model value
     21_column_map.csv            endpoint column -> prediction-file column, and how it was matched
@@ -47,15 +54,17 @@ sys.path.append(os.path.join(root, "..", "src"))
 
 from atlas_som import (  # noqa: E402
     cell_counts,
-    rank_closeness,
     joint_frame,
+    rank_closeness,
     som_quality,
     train_som,
 )
+from atlas_tiles import write_layout_fingerprint  # noqa: E402
 from default import (  # noqa: E402
-    ATLAS_CHEM_MODELS,
     ATLAS_CHEM_LATTICE,
+    ATLAS_CHEM_MODELS,
     ATLAS_CHEM_PROVINCES,
+    ATLAS_DRAW_SIGMA,
     ATLAS_MOLECULES_FILE,
     ATLAS_SOM_EPOCHS,
     ATLAS_SOM_SIGMA,
@@ -67,6 +76,7 @@ from default import (  # noqa: E402
 from eval_atlas_molecules import (  # noqa: E402
     background_percentiles,
     background_percentiles_from_csv,
+    consensus_tile_percentiles,
     library_tile_percentiles,
     resolve_columns,
 )
@@ -105,7 +115,10 @@ def chemical_space(keys):
         pseudo-tiles (``chem:<model>:<i>``).
     """
     side = ATLAS_CHEM_LATTICE
-    sigma = (max(ATLAS_SOM_SIGMA[0], 0.6 * side), ATLAS_SOM_SIGMA[1])  # the start widens with the lattice
+    sigma = (
+        max(ATLAS_SOM_SIGMA[0], 0.6 * side),
+        ATLAS_SOM_SIGMA[1],
+    )  # the start widens with the lattice
     lattice = np.array([(r, c) for r in range(side) for c in range(side)])
     out = []
     for province, model in ATLAS_CHEM_PROVINCES:
@@ -124,7 +137,9 @@ def chemical_space(keys):
             f"{quality['topographic_error']:.3f}, empty cells {quality['empty_cells']}; compounds per cell "
             f"min {counts.min()}, median {int(np.median(counts))}, max {counts.max()}"
         )
-        table = pd.DataFrame({"tile": names, "row": lattice[:, 0], "col": lattice[:, 1]})
+        table = pd.DataFrame(
+            {"tile": names, "row": lattice[:, 0], "col": lattice[:, 1]}
+        )
         for j, c in enumerate(coord_cols):
             table["weight_" + c.replace(":", "_")] = weights[:, j].round(5)
         table["n_compounds"] = counts
@@ -132,7 +147,9 @@ def chemical_space(keys):
         pos = pd.Series(range(len(library)), index=library["key"])
         missing = [k for k in keys if k not in pos.index]
         if missing:
-            raise SystemExit(f"molecules missing from the {model} projection table: {missing}")
+            raise SystemExit(
+                f"molecules missing from the {model} projection table: {missing}"
+            )
         pct = rank_closeness(weights, xy[pos.loc[list(keys)].to_numpy()])
         out.append(pd.DataFrame(pct, index=list(keys), columns=names))
     return pd.concat(out, axis=1)
@@ -158,14 +175,25 @@ def column_percentiles(keys, endpoints):
         v, p = background_percentiles_from_csv(files[model][1], keys, eps)
         values[eps], pct[eps] = v, p
         header = pd.read_csv(files[model][1], nrows=0).columns
-        for w, (f, how) in resolve_columns(header, [e.split(":", 1)[1] for e in eps]).items():
-            matched.append({"endpoint": f"{model}:{w}", "file": os.path.basename(files[model][1]), "file_column": f, "match": how})
+        for w, (f, how) in resolve_columns(
+            header, [e.split(":", 1)[1] for e in eps]
+        ).items():
+            matched.append(
+                {
+                    "endpoint": f"{model}:{w}",
+                    "file": os.path.basename(files[model][1]),
+                    "file_column": f,
+                    "match": how,
+                }
+            )
     if no_file:
         print("no prediction file for:", no_file)
     table = pd.DataFrame(matched, columns=["endpoint", "file", "file_column", "match"])
     table.to_csv(os.path.join(output_dir, "21_column_map.csv"), index=False)
     renamed = table[table["match"] != "exact"]
-    print(f"{len(renamed)} of {len(table)} columns read from a file column with another name (21_column_map.csv)")
+    print(
+        f"{len(renamed)} of {len(table)} columns read from a file column with another name (21_column_map.csv)"
+    )
     print(renamed["match"].value_counts().to_string())
     return values, pct
 
@@ -188,7 +216,9 @@ def main():
     endpoints = list(members["endpoint"])
     values, pct = column_percentiles(mols["key"], endpoints)
     have = pct.notna().any(axis=0)
-    print(f"{len(mols)} molecules; {int(have.sum())} of {len(have)} tile columns have values")
+    print(
+        f"{len(mols)} molecules; {int(have.sum())} of {len(have)} tile columns have values"
+    )
     print(f"molecules with no value at all: {int((~pct.notna().any(axis=1)).sum())}")
     values.to_csv(os.path.join(output_dir, "21_column_values.csv"))
     pct.round(4).to_csv(os.path.join(output_dir, "21_column_percentiles.csv"))
@@ -214,15 +244,34 @@ def main():
         f"95th percentile {np.nanpercentile(shift.to_numpy(), 95):.3f}"
     )
     empty = tile_pct.columns[tile_pct.isna().all()]
-    print(f"{len(empty)} of {len(tiles)} tiles have no value for any molecule (flat on the map)")
+    print(
+        f"{len(empty)} of {len(tiles)} tiles have no value for any molecule (flat on the map)"
+    )
     if len(empty):
-        by_tile = members[members["tile"].isin(empty)].groupby("tile")["endpoint"].apply(list)
+        by_tile = (
+            members[members["tile"].isin(empty)].groupby("tile")["endpoint"].apply(list)
+        )
         for t, eps in by_tile.items():
             print("  ", t, eps[:3], "..." if len(eps) > 3 else "")
 
+    # Drawn value: the library percentile of the local consensus of the tile's province (ATLAS_DRAW_SIGMA cells).
+    tile_pct.round(4).to_csv(os.path.join(output_dir, "21_tile_percentiles.csv"))
+    drawn = consensus_tile_percentiles(
+        members,
+        pd.read_csv(os.path.join(atlas_dir, "20_atlas_layout.csv")),
+        cache_dir,
+        pd.read_csv(os.path.join(cache_dir, "endpoints_all.csv")),
+        cache_pct,  # read from the step 18 cache, the very numbers the library scores are built from
+        ATLAS_DRAW_SIGMA,
+    ).reindex(columns=list(tiles["tile"]))
+    print(
+        f"drawn values: local consensus over sigma {ATLAS_DRAW_SIGMA} cells; median change from the tile's own "
+        f"percentile {np.nanmedian((drawn - tile_pct).abs().to_numpy()):.3f}"
+    )
     chem_pct = chemical_space(mols["key"])
     mols.to_csv(os.path.join(output_dir, "21_molecules.csv"), index=False)
-    tile_pct.join(chem_pct).round(4).to_csv(os.path.join(output_dir, "21_percentiles.csv"))
+    drawn.join(chem_pct).round(4).to_csv(os.path.join(output_dir, "21_percentiles.csv"))
+    write_layout_fingerprint(atlas_dir, output_dir)
 
 
 if __name__ == "__main__":
