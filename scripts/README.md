@@ -3950,6 +3950,8 @@ and one 0/1 column per branch. Writes `output/35_molport_selection_table/supplem
 **MolPort IDs:** step 26 has no ID for 25 compounds, in chunks where standardization dropped molecules and shifted the
 rows. Each is recovered by structure (largest fragment, neutralized, canonical SMILES) among the catalogue rows it can
 come from; exactly one must match. All 494 IDs are then checked the same way against the catalogue.
+**Version labels:** the Model Hub reset 87 models to v1 (`config/model_version_reset_20261217.csv`) without changing
+their outputs. Eight are in the table (74 columns); step 35 writes them as v1 even if step 26 has the earlier label.
 **Repeated structures:** five pairs share a standardized SMILES under two MolPort IDs; both entries are kept.
 
 ## x01_chembl_data_curation.py

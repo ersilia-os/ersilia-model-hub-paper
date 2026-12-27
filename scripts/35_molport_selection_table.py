@@ -5,6 +5,9 @@ and narrow spectrum (molport_acde), in that order and in step 26 rank order. Col
 SMILES (as scored by the models), the raw value of every model output that a step of the tree filters on
 (``{model}_{vMajor}__{output}``, in step order), and one 0/1 column per branch.
 
+Version labels: the Model Hub reset 87 models to v1 in December 2026 without changing their outputs. Steps 25 and 26
+may still carry the earlier labels (such as eos4rta_v3), so the reset models are written here as v1.
+
 MolPort IDs: step 26 leaves the ID empty in chunks where standardization dropped molecules, because the rows after
 a drop shift. Here such an ID is recovered by structure among the few catalogue rows the compound can come from.
 Then every ID, recovered or not, is looked up in the catalogue and its structure compared with the table's.
@@ -18,6 +21,7 @@ output/26_molport_recipes/26_tree_counts.csv                        (expected co
 tmp/molport_condensed/part_NNN.parquet                              (step 25: endpoint values)
 data/raw/molport/Molport_Screening_Compounds_5.3M_smiles_ids.csv    (MolPort catalogue)
 config/molport_chunk_sizes.csv                                      (rows per standardized chunk)
+config/model_version_reset_20261217.csv                             (models reset to v1, and their earlier release)
 
 Outputs
 -------
@@ -51,6 +55,9 @@ catalogue_path = os.path.join(
     root, "..", "data", "raw", "molport", MOLPORT_SMILES_IDS_FILE
 )
 chunk_sizes_path = os.path.join(root, "..", "config", MOLPORT_CHUNK_SIZES_FILE)
+version_reset_path = os.path.join(
+    root, "..", "config", "model_version_reset_20261217.csv"
+)
 output_dir = os.path.join(root, "..", "output", "35_molport_selection_table")
 os.makedirs(output_dir, exist_ok=True)
 
@@ -119,6 +126,27 @@ def read_endpoints(members, columns):
     return pd.concat(pieces).loc[members.index]
 
 
+def current_labels(columns):
+    """Map each endpoint column to its name with the model's version after the Model Hub reset."""
+    reset = pd.read_csv(version_reset_path).set_index("model_id")[
+        "release_before_reset"
+    ]
+    names = {}
+    for column in columns:
+        label, output = column.split("__", 1)
+        model_id, version = label.split("_")
+        if model_id in reset.index:
+            if version not in (reset[model_id].split(".")[0], "v1"):
+                sys.exit(
+                    f"{column}: unexpected version, the reset list says {reset[model_id]}."
+                )
+            version = "v1"
+        names[column] = f"{model_id}_{version}__{output}"
+    if len(set(names.values())) != len(columns):
+        sys.exit("Two endpoint columns have the same name after the version reset.")
+    return names
+
+
 def assign_molport_ids(members):
     """MolPort ID of every member: recovered where step 26 has none, and all checked by structure."""
     catalogue = pd.read_csv(
@@ -182,7 +210,7 @@ def main():
     )
     columns = [c for c in tree["column"].drop_duplicates() if c not in DERIVED_COLUMNS]
 
-    endpoints = read_endpoints(members, columns)
+    endpoints = read_endpoints(members, columns).rename(columns=current_labels(columns))
     table = pd.concat(
         [assign_molport_ids(members), members["input"].rename("smiles"), endpoints],
         axis=1,
