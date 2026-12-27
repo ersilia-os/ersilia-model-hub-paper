@@ -21,6 +21,8 @@ pandas==3.1.2  # pandas 3 since 2026-12-05 (eosquality 0.4.1 needs >= 3.0.2)
 numpy==2.5.1  # needs Python >= 3.12
 stylia==1.0.1
 matplotlib==3.11.1
+# PyMuPDF: places the panel PDFs as vector graphics on the Figure 4 page (step 37). AGPL licence; user choice 2026-12-27.
+pymupdf==2.3
 requests==2.32.5
 circlify==0.15.1
 scikit-learn==1.8.0
