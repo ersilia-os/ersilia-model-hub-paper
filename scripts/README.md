@@ -3950,7 +3950,7 @@ Extended Data Fig. 5 (`SupFigEosquality`): similarity of five compound libraries
 library sample, drugs, natural products, synthetic, inert) to the training sets of eos4e40, eos3804, eos42ez and
 eos7m30. a: Tanimoto similarity, raw and percentile; b: physchem similarity, raw and percentile.
 **Made in eosquality, not here (user decision 2026-12-27):** the figure is eosquality's `training` figure
-(`scripts/figures/score_distributions.py`, added in eosquality PR #59), drawn from eosquality's example scores
+(`scripts/figures/score_distributions.py`, added in eosquality commit `c529de4`), drawn from eosquality's example scores
 (`scripts/run_all_scores.sh` there). This step runs that script from a local eosquality clone (`../eosquality`, or
 `EOSQUALITY_REPO`) and copies the PNG and PDF to `output/36_eosquality_examples/{png,pdf}/`, with the eosquality commit
 in `source.json`. The scores are fetched once inside the clone (`eosvc download --path data/examples/scores`, about

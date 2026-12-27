@@ -1,7 +1,7 @@
 """Step 36: Extended Data Fig. 5, similarity of compound libraries to model training sets.
 
 The figure is made in the eosquality repository (https://github.com/ersilia-os/eosquality), by
-``scripts/figures/score_distributions.py`` (figure ``training``, added in eosquality PR #59). This step
+``scripts/figures/score_distributions.py`` (figure ``training``, added in eosquality commit c529de4). This step
 does not compute anything: it runs that script from a local clone of eosquality and copies the
 figure into this repo's output folder.
 
@@ -100,7 +100,7 @@ def main():
             if not os.path.isfile(source):
                 sys.exit(
                     f"{FIGURE}.{ext} was not written: this eosquality version has no "
-                    f"'{FIGURE}' figure (it was added in eosquality PR #59)."
+                    f"'{FIGURE}' figure (it was added in eosquality commit c529de4)."
                 )
             os.makedirs(os.path.join(output_dir, ext), exist_ok=True)
             shutil.copyfile(source, os.path.join(output_dir, ext, f"{NAME}.{ext}"))
