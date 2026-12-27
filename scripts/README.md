@@ -5,7 +5,7 @@ layouts) live in [`docs/figure_conventions.md`](../docs/figure_conventions.md).
 
 **Order and figures (renumbered 2026-12-05 by figure; on 2026-12-06 step 14, the pathogen endpoint matrix, was retired and steps 15–25 became 14–24; on 2026-12-07 steps 05–06, the cluster predictions, were removed, their outputs moved to `data/raw/chembl_predictions/`, and steps 07–24 became 05–22):** 00 inputs · **Figure 1:** 01, 02 · **Figure 2:** 03–06
 · **Figure 3:** 07–17 · **Figure 4:** 18–22 · **Supplementary:**
-x01 (ChEMBL curation, Sup. Fig. 1), x02 (summary table), x03 (LazyQSAR benchmark).
+x01 (ChEMBL curation, Sup. Fig. 1), x02 (summary table), x03 (LazyQSAR benchmark), 36 (eosquality training similarity, Extended Data Fig. 5).
 
 **Old → new numbers (2026-12-05):** 01b→02 · 02→x01 · 03b→04 · 04→05 · 04b→06 · 05→07 · 06→08 · 07→09 · 08→10 ·
 09→11 · 10→12 · 14→13 · 15→14 · 15b→15 · 11→16 · 12→17 · 12b→18 · 13→19 · 16→20 · 16b→21 · 16c→22 · 17→23 ·
@@ -3944,6 +3944,21 @@ version step 26 reads, so no name matching across versions is needed. **Size:** 
 the square root of the distance from 0.5 to 1.6 mm at 0 or 1. **Colour:** crimson (0), white (0.5), lime (1), on a
 fixed 0–1 scale. Binary columns (alerts, motifs, classes) are heavily tied, so a set that drops every flagged
 compound moves only a little from 0.5.
+
+## 36_eosquality_examples.py
+Extended Data Fig. 5 (`SupFigEosquality`): similarity of five compound libraries (1,000 molecules each: reference
+library sample, drugs, natural products, synthetic, inert) to the training sets of eos4e40, eos3804, eos42ez and
+eos7m30. a: Tanimoto similarity, raw and percentile; b: physchem similarity, raw and percentile.
+**Made in eosquality, not here (user decision 2026-12-27):** the figure is eosquality's `training` figure
+(`scripts/figures/score_distributions.py`, added in eosquality PR #59), drawn from eosquality's example scores
+(`scripts/run_all_scores.sh` there). This step runs that script from a local eosquality clone (`../eosquality`, or
+`EOSQUALITY_REPO`) and copies the PNG and PDF to `output/36_eosquality_examples/{png,pdf}/`, with the eosquality commit
+in `source.json`. The scores are fetched once inside the clone (`eosvc download --path data/examples/scores`, about
+40 MB); this repo downloads nothing. The figure keeps eosquality's own style (slide format, with panel letters),
+not this repo's figure conventions (user decision 2026-12-27).
+Not the same data as step 17: step 17 scores 10,000 library molecules against every Figure-3 model, and the
+manuscript's main-text ranges (median 5-NN Tanimoto 0.16–0.38 for the library, 0.37–0.77 within training sets)
+come from step 17.
 
 ## 29_literature_novelty_gradient.py
 Compares Hub recognition across the `gradient` tiers. **Primary readout, fixed before the
