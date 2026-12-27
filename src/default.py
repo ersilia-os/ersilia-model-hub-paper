@@ -33,7 +33,9 @@ AIRTABLE_VIEW_ID = "viwy0inGR1xv2Tpfe"
 #               updated).
 #   2026-12-06  fresh pull. Source of truth from here on; older snapshots are kept outside the repo.
 AIRTABLE_SNAPSHOT_DATE = "2026-12-06"
-AIRTABLE_METADATA_FILE = f"airtable_metadata_{AIRTABLE_SNAPSHOT_DATE.replace('-', '')}.csv"
+AIRTABLE_METADATA_FILE = (
+    f"airtable_metadata_{AIRTABLE_SNAPSHOT_DATE.replace('-', '')}.csv"
+)
 
 # Status values treated as another status when the snapshot is LOADED (the raw file keeps
 # Airtable's value). "In maintenance" models are counted as Ready because they are being fixed as
@@ -567,8 +569,14 @@ CONSENSUS_COLUMN = "consensus_score"
 # the {family}__{model_id}__{column_name} names at read time so a model version bump needs no edit.
 CURATED_PREDICTORS = {
     "physchem": ["mw", "tpsa", "clogp"],
-    "cytotox": ["cytotoxicity_hepg2", "cytotoxicity_hskmc", "cytotoxicity_imr90",
-                "cytotoxicity_ic50", "ic50_hepg2_72h_5um_rank", "ic50_hepg2_72h_10um_rank"],
+    "cytotox": [
+        "cytotoxicity_hepg2",
+        "cytotoxicity_hskmc",
+        "cytotoxicity_imr90",
+        "cytotoxicity_ic50",
+        "ic50_hepg2_72h_5um_rank",
+        "ic50_hepg2_72h_10um_rank",
+    ],
     "abx": ["abx_score", "num_sim_0_5_all", "num_sim_0_5_subset"],
 }
 
@@ -623,9 +631,14 @@ AUROC_MATRIX_CMAP = "crimson_cobalt"
 # library, or the row-masked subset for step 10's non-abx section) and sums them per compound.
 # `physchem` (mw/clogp/tpsa) is not here — it was dropped from the matrix entirely, not merged.
 MERGED_PREDICTOR_GROUPS = {
-    "cytotox": ["cytotoxicity_ic50",                              # eos3dys
-                "ic50_hepg2_72h_5um_rank", "ic50_hepg2_72h_10um_rank",       # eos3le9
-                "cytotoxicity_hepg2", "cytotoxicity_hskmc", "cytotoxicity_imr90"],  # eos42ez
+    "cytotox": [
+        "cytotoxicity_ic50",  # eos3dys
+        "ic50_hepg2_72h_5um_rank",
+        "ic50_hepg2_72h_10um_rank",  # eos3le9
+        "cytotoxicity_hepg2",
+        "cytotoxicity_hskmc",
+        "cytotoxicity_imr90",
+    ],  # eos42ez
     "abx": ["abx_score", "num_sim_0_5_all", "num_sim_0_5_subset"],
 }
 
@@ -811,7 +824,21 @@ ATLAS_EXCLUDED_COUNTRY = "Excluded"
 # ATLAS_REDUNDANCY_AFFINITY); a column's weight is its tier weight divided by its cluster size, and a tile's
 # area on the map is proportional to the summed weight. See src/atlas_tiles.py.
 ATLAS_TIERS_FILE = "atlas_tiers.csv"
-ATLAS_TIER_WEIGHTS = {1: 4, 2: 2, 3: 1}
+# 2026-12-15 (user): tiers no longer set the size; every tier weighs 1. The weight is now (model's columns)^-0.5 x
+# (1 + 0.25 x paper steps) x the two emphasis factors below, and summary columns are 3 x their model's largest
+# column. The per-column endpoint factors (config/atlas_endpoint_factors.csv) are no longer used.
+ATLAS_TIER_WEIGHTS = {1: 1, 2: 1, 3: 1}
+# Models built by Ersilia (their columns are marked "Individual model built by Ersilia" in config/atlas_tiers.csv).
+ATLAS_ERSILIA_REASON = "Individual model built by Ersilia"
+ATLAS_ERSILIA_FACTOR = 2.0
+# Substructure flags and chemical-class motifs, not predictions: columns with role "flag", plus these whole models.
+ATLAS_FLAG_MODELS = ("eos19mt", "eos2xeq")
+ATLAS_FLAG_FACTOR = 0.5
+# Focus of the paper (user decision 2026-12-16): columns of the anti-infective countries weigh 2x. Replaces the paper-use
+# factor (1 + ATLAS_FOOTPRINT_GAIN x analysis steps that name the model), which depended on the paper's own analyses
+# and was hard to state in Methods; country areas stay within 2 points of the 2026-12-15 map.
+ATLAS_FOCUS_COUNTRIES = ("Antibacterial", "Antifungal", "Antiparasitic")
+ATLAS_FOCUS_FACTOR = 2.0
 # Model-aware weights (2026-12-03, trial S6 in docs/2026-12-03_atlas_tile_size_and_chemical_space_trials.md): until then a
 # model's area followed its number of columns (a 52-column model took 9% of the map, Helminths was a one-cell strip). A column's
 # weight is also multiplied by (columns of its model) ** -ATLAS_MODEL_DAMPING (0 = as before, 1 = one share per model) and by
@@ -821,9 +848,44 @@ ATLAS_TIER_WEIGHTS = {1: 4, 2: 2, 3: 1}
 ATLAS_FOOTPRINT_FILE = "atlas_model_footprint.csv"
 ATLAS_ENDPOINT_FACTORS_FILE = "atlas_endpoint_factors.csv"  # per-endpoint importance, built by tools/build_atlas_endpoint_factors.py (2026-12-03)
 ATLAS_MODEL_DAMPING = 0.5
-ATLAS_FOOTPRINT_GAIN = 0.25
-ATLAS_TILE_CAP = 0.005
+ATLAS_FOOTPRINT_GAIN = 0.25  # retired 2026-12-16 (see ATLAS_FOCUS_FACTOR); kept for the x09 audit of earlier layouts
+# One tile per endpoint column (user decision 2026-12-15, docs/2026-12-15_atlas_layout_audit.md): columns are no
+# longer merged, and pure copies of another column of their model are left off (ATLAS_DROPPED_COPIES_FILE). A
+# model's summary columns (roles in ATLAS_SUMMARY_ROLES of config/atlas_tiers.csv: consensus_score, eos6m2k's
+# apscore_*) are sized at ATLAS_SUMMARY_FACTOR times the model's largest other column (user, 2026-12-15: "consensus
+# scores should have more weight than the individual ones"; k = 3 signed off). No tile cap: the largest tile, a
+# consensus, holds about 1.2% of the map.
+ATLAS_DROPPED_COPIES_FILE = "atlas_dropped_copies.csv"
+ATLAS_SUMMARY_ROLES = ("consensus", "aggregate")
+ATLAS_SUMMARY_FACTOR = 3.0
+# A column with fewer than TAIL_K compounds above its minimum (rare chemical-class flags of eos19mt,
+# eos2xeq motifs) has a top-k set made mostly of tied compounds drawn at random. Step 20 re-scores
+# its affinities on its positive compounds only, adding this pseudocount to the observed and the
+# expected overlap so that a handful of positives cannot reach full affinity (user, 2026-12-15:
+# "keep them, just make sure that the tiles are not placed on noise").
+ATLAS_SPARSE_PSEUDOCOUNT = 1.0
+ATLAS_TILE_CAP = None  # was 0.005 while columns were merged
+# Retired 2026-12-15 as a merge cut (tiles are no longer merged); kept for the audit (scripts/x09_atlas_layout_audit.py).
 ATLAS_REDUNDANCY_AFFINITY = 0.7
+# Scaffold grid: ATLAS_GRID x ATLAS_GRID cells, the unit of the drawn map (step 22 sizes, smoothing and hills are in
+# these cells). Step 20 lays tiles out on a finer grid, each cell split into ATLAS_GRID_SUBDIV x ATLAS_GRID_SUBDIV, so
+# the one-cell minimum of a tile is a quarter cell (user decision 2026-12-15: with about 700 tiles on 38 x 38 cells,
+# 464 tiles would sit at the minimum). 20_atlas_layout.csv gives row and col in cells (fractions) and ``size``.
+ATLAS_GRID = 38
+# Orientation of the map (user, 2026-12-15, "rotate only"): step 20 rotates or mirrors its embedding to match the
+# endpoints' positions on the 2026-12-08 map (config/atlas_orientation_reference.csv).
+ATLAS_ORIENTATION_FILE = "atlas_orientation_reference.csv"
+# Territory reference: the country and province of every cell of the map. Step 20 grows every province from its
+# reference cells, so only borders move; replaces the country swap and the centred-province move. v2 (user decision
+# 2026-12-16) is built by tools/build_atlas_territory_reference.py from province anchors placed as on the 2026-12-14 map
+# (config/atlas_province_anchors.csv), at today's areas: grown from the 2026-12-14 map itself
+# (atlas_territory_reference.csv, kept), Antifungal became a needle and Mycobacteria split in two.
+ATLAS_TERRITORY_REFERENCE_FILE = "atlas_territory_reference_v2.csv"
+# Provinces placed at the centre of their country (user, 2026-12-15: Broad-spectrum between Gram-negative,
+# Gram-positive and Mycobacteria rather than in a corner).
+# No effect since the territory reference (2026-12-15), and the Broad-spectrum province no longer exists (2026-12-16).
+ATLAS_CENTRED_PROVINCES = (("Antibacterial", "Broad-spectrum"),)
+ATLAS_GRID_SUBDIV = 2
 # Scaffold of the territory layout: the grid side is the smallest square that holds the summed tile weight
 # plus the Chemical space cells, and the tiles' cell counts are scaled up to fill it exactly (a tile is at
 # least one cell), so the map covers the whole square with no sea (user decision 2026-12-01).
@@ -867,6 +929,23 @@ ATLAS_TERRAIN_SOFT_P = 3
 # Surface (user, 2026-12-05: broad plateaus of near-top tiles showed a grid of white blobs, because the p-norm adds
 # overlapping hills and overshoots them; the surface should be smoother over agreeing neighbours, sharper over contrast).
 ATLAS_TERRAIN_CAP = 0.25  # the field may not exceed the highest nearby tile (hill ** 0.25); None = plain p-norm
+# Drawn tile value (steps 21 and 32; user, 2026-12-15: the one-tile maps read as noise): the library percentile of a
+# Gaussian-weighted mean of the column percentiles of the tile's province neighbours, sigma in grid cells (the width of
+# the terrain hills; 2.5 blurred the detail, 0 = each tile's own column). Measured on 11 drugs, the contrast between a
+# drug's own region and the rest of the map rose from 0.18 (plain, and the 2026-12-14 merged tiles) to 0.27.
+# Set to 0 (user decision 2026-12-16): one smoothing only, the step 22 terrain surface. With 1.5 the maps were smoothed
+# twice, and small tiles (the three Leishmania columns) took their neighbours' values: drawn 75, shown 40.
+# Back to 1.5 (user decision 2026-12-27): with sigma 0 and the averaging surface the maps lost the look of the
+# manuscript figure; the consensus plus the soft-maximum surface (ATLAS_TERRAIN_SURFACE = "adaptive") restores it.
+# On the 12 panel drugs, own region minus best other region 17 points (15 averaging, 11 soft maximum alone).
+ATLAS_DRAW_SIGMA = 1.5
+# Terrain surface (user decision 2026-12-16): the province-bounded Gaussian average of the tile values
+# (terrain_field_average), width in grid cells; Chemical space keeps ATLAS_CHEM_SIGMA. Chosen from 1.0 / 1.5 / 2.0 on the
+# 12 panel drugs: 11 of 12 highest on their own region at 1.5 (9 at 1.0, 8 with the soft maximum); map against tile
+# value correlation 0.68 (0.77 at 1.0, 0.63 at 2.0, 0.64 for the soft maximum).
+# Back to "adaptive" (user decision 2026-12-27), the surface of the manuscript figure; "average" stays available.
+ATLAS_TERRAIN_SURFACE = "adaptive"
+ATLAS_TERRAIN_AVG_SIGMA = 1.5
 ATLAS_TERRAIN_SMOOTH = 0.3  # cells; rounds the crease where that limit takes over (0.12 left facets, 0.5 blurred detail)
 # Terrain palette saturation (user decision 2026-12-05): kept at 1.0, the palette signed off on 2026-11-30. 70% saturation
 # and three alternative palettes (muted hypsometric, even-lightness, cool-to-warm earth with lighter blues) were compared by
@@ -935,11 +1014,8 @@ ATLAS_SWAP_COUNTRIES = (("Antibiotic classes", "Drug-likeness and synthesis"),)
 # Cell swaps ((row, col), (row, col)) applied to the finished layout (chosen by eye 2026-12-05): the two bottom cells of the
 # Toxicity tip at (36, 22-23) trade places with two Absorption cells on Toxicity's east flank, so Toxicity no longer reaches
 # the sheet edge as a wedge; the third swap then slants the boundary to remove a one-cell Absorption tongue under it. Each tile keeps its province; only two cells of each tile exchange places.
-ATLAS_CELL_SWAPS = (
-    ((36, 22), (30, 26)),
-    ((36, 23), (31, 26)),
-    ((36, 22), (37, 22)),  # slants the Cardiotoxicity / Absorption boundary under Toxicity
-)
+# Emptied 2026-12-15: the swaps were picked on the merged-tile layout and do not apply to one tile per column.
+ATLAS_CELL_SWAPS = ()
 # SOM settings (algorithm settings, not data cutoffs; review on the images): a batch SOM trained for
 # ATLAS_SOM_EPOCHS passes on a seeded random sample of ATLAS_SOM_TRAIN_N library compounds, with a Gaussian
 # neighbourhood that narrows from ATLAS_SOM_SIGMA[0] to ATLAS_SOM_SIGMA[1] cells.
@@ -1000,7 +1076,9 @@ MOLPORT_CHUNK_SIZE = 10_000
 # exactly MOLPORT_CHUNK_SIZE rows except the last. Verified 2026-12-05 by counting the catalogue:
 # 532 * 10,000 + 2,863 = 5,322,863 rows exactly.
 MOLPORT_LAST_CHUNK_SIZE = 2_863
-MOLPORT_N_COMPOUNDS = (MOLPORT_N_CHUNKS - 1) * MOLPORT_CHUNK_SIZE + MOLPORT_LAST_CHUNK_SIZE
+MOLPORT_N_COMPOUNDS = (
+    MOLPORT_N_CHUNKS - 1
+) * MOLPORT_CHUNK_SIZE + MOLPORT_LAST_CHUNK_SIZE
 
 # The STANDARDIZED library (input/, which every model actually consumed) is NOT uniform: 22 chunks are
 # short (config/molport_chunk_sizes.csv; e.g. chunk 12 yields 9,998 rows and chunk 34 yields 9,997)
@@ -1018,9 +1096,15 @@ MOLPORT_N_COMPOUNDS = (MOLPORT_N_CHUNKS - 1) * MOLPORT_CHUNK_SIZE + MOLPORT_LAST
 # 533 result chunks. These are EXCLUDED from config/molport_endpoints.csv rather than used with
 # gaps, because a missing chunk silently removes 10,000 compounds from a rank.
 MOLPORT_INCOMPLETE = {
-    "eos7ike_v1": 417,   # eNTRy rules — 78% coverage, the only badly incomplete model
-    "eos3lyd_v1": 532, "eos43d6_v3": 532, "eos4an7_v3": 532, "eos4n4d_v1": 532,
-    "eos4r1g_v1": 532, "eos5bsw_v1": 532, "eos7d58_v1": 532, "eos7l5m_v1": 532,
+    "eos7ike_v1": 417,  # eNTRy rules — 78% coverage, the only badly incomplete model
+    "eos3lyd_v1": 532,
+    "eos43d6_v3": 532,
+    "eos4an7_v3": 532,
+    "eos4n4d_v1": 532,
+    "eos4r1g_v1": 532,
+    "eos5bsw_v1": 532,
+    "eos7d58_v1": 532,
+    "eos7l5m_v1": 532,
     "eos4ex3_v1": 529,
 }
 

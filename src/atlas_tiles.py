@@ -1,24 +1,81 @@
-"""Endpoints atlas, tiles — group near-duplicate endpoints into weighted tiles.
+"""Endpoints atlas, tiles: one tile per endpoint column, with a weight that sets its area.
 
-The atlas has hundreds of endpoint columns, many of them near-duplicates (the component models of
-one Ersilia pathogen model, the same assay predicted by several networks). A tile is a cluster of
-columns that agree with each other across the reference library: columns are clustered on their
-top-tail affinity (average linkage, so the *mean* affinity inside a cluster is at least ``cut``), and
-every cluster becomes one tile.
+Every tiered column of ``config/atlas_tiers.csv`` is one tile, in its own curated province (user decision
+2026-12-15: "one endpoint, one tile"). Until then, columns whose top-10,000 compounds agreed (mean affinity
+at least 0.7) were merged into one tile, which put 25 columns outside their province (for example the
+*S. aureus* model ``eos18ie`` inside Gram-negative; see ``docs/2026-12-15_atlas_layout_audit.md``). Pure
+copies of another column of the same model (``config/atlas_dropped_copies.csv``) are left off.
 
-Weights follow the tiers in ``config/atlas_tiers.csv`` (tier 1, 2, 3 -> weight 4, 2, 1 by default). A
-column's weight is its tier weight divided by the number of columns in its cluster, so a cluster of
-k near-duplicates counts as about one column, and a tile's weight is the sum of its columns' weights.
-The tile's area on the map is proportional to that weight; its value for a molecule is the mean
-percentile of its member columns.
+A column's weight is its tier weight (tier 1, 2, 3 -> 4, 2, 1), times ``(columns of its model) ** -damping``
+(a model with many columns does not take one share per column), times ``1 + gain * steps`` (analysis steps of
+the paper that name the model), times its endpoint factor (evidence from the paper per column). A model's
+summary columns (consensus and aggregate scores) are sized at ``summary_factor`` times the model's largest
+other column, so a model's headline readout is its largest tile.
 
-Depends only on numpy / pandas / scipy.
+Depends only on numpy / pandas.
 """
+
+import hashlib
+import json
+import os
 
 import numpy as np
 import pandas as pd
-from scipy.cluster.hierarchy import fcluster, linkage
-from scipy.spatial.distance import squareform
+
+LAYOUT_FINGERPRINT_FILE = "21_layout_fingerprint.json"
+
+
+def layout_fingerprint(atlas_dir):
+    """SHA-256 of the step 20 tile tables, the identity of a layout's tiles.
+
+    Tile names (``tile000``, ...) are reused by every step 20 run, so a table keyed by tile name is only
+    valid for the run that wrote it. Steps that key values by tile store this fingerprint next to them,
+    and steps that read those values check it (:func:`check_layout_fingerprint`).
+
+    Parameters
+    ----------
+    atlas_dir : str
+        Folder with ``20_tiles.csv`` and ``20_tile_members.csv``.
+
+    Returns
+    -------
+    str
+        Hex digest.
+    """
+    h = hashlib.sha256()
+    for name in ("20_tiles.csv", "20_tile_members.csv"):
+        with open(os.path.join(atlas_dir, name), "rb") as f:
+            h.update(f.read())
+    return h.hexdigest()
+
+
+def write_layout_fingerprint(atlas_dir, out_dir):
+    """Record which step 20 layout the tile-keyed tables in ``out_dir`` were built from."""
+    with open(os.path.join(out_dir, LAYOUT_FINGERPRINT_FILE), "w") as f:
+        json.dump({"layout": layout_fingerprint(atlas_dir)}, f)
+
+
+def check_layout_fingerprint(atlas_dir, values_dir):
+    """Stop when the tile-keyed tables in ``values_dir`` come from another step 20 layout.
+
+    Raises
+    ------
+    SystemExit
+        If the fingerprint is missing or does not match the current layout.
+    """
+    path = os.path.join(values_dir, LAYOUT_FINGERPRINT_FILE)
+    if not os.path.exists(path):
+        raise SystemExit(
+            f"{values_dir} has no {LAYOUT_FINGERPRINT_FILE}: it may come from an older step 20 layout. "
+            "Re-run the step that wrote it (21, or 32 --stage map)."
+        )
+    with open(path) as f:
+        stored = json.load(f)["layout"]
+    if stored != layout_fingerprint(atlas_dir):
+        raise SystemExit(
+            f"{values_dir} was built for another step 20 layout (tile names would point at the wrong "
+            "columns). Re-run the step that wrote it (21, or 32 --stage map)."
+        )
 
 
 def cap_shares(weights, cap):
@@ -58,26 +115,26 @@ def build_tiles(
     affinity,
     tiers,
     categories,
-    cut,
     tier_weights,
     footprint=None,
     damping=0.0,
     gain=0.0,
-    tile_cap=None,
     endpoint_factor=None,
+    summary_roles=(),
+    summary_factor=1.0,
+    dropped=(),
+    tile_cap=None,
 ):
-    """Cluster the tiered endpoint columns into tiles.
+    """One weighted tile per tiered endpoint column.
 
     Parameters
     ----------
     affinity : pandas.DataFrame
         Symmetric endpoint x endpoint affinity in [0, 1] (NaN where a pair is absent, counted as 0).
     tiers : pandas.DataFrame
-        ``model_id``, ``column_name``, ``tier`` of every column that gets a tile.
+        ``model_id``, ``column_name``, ``tier`` and ``role`` of every column that gets a tile.
     categories : pandas.DataFrame
         Indexed by endpoint (``model_id:column``) with ``country`` and ``province``.
-    cut : float
-        Mean affinity inside a cluster must be at least this (0.7 = the sign-off value).
     tier_weights : dict
         Weight per tier, e.g. ``{1: 4, 2: 2, 3: 1}``.
     footprint : dict, optional
@@ -89,19 +146,26 @@ def build_tiles(
         Columns are weighted by ``1 + gain * steps`` of their model.
     endpoint_factor : dict, optional
         Importance factor per endpoint (``model_id:column`` -> factor, default 1), multiplied into the weight.
+    summary_roles : iterable of str
+        Values of ``role`` that mark a model's summary columns (consensus, aggregate).
+    summary_factor : float
+        A summary column weighs this many times the largest other column of its model (its own weight if the
+        model has no other column).
+    dropped : iterable of str
+        Endpoints left off the atlas (pure copies).
     tile_cap : float, optional
-        Largest share of the summed weight a tile may hold (see :func:`cap_shares`).
+        Largest share of the summed weight a tile may hold (see :func:`cap_shares`); None for no cap.
 
     Returns
     -------
     tiles : pandas.DataFrame
-        One row per tile: ``tile``, ``n_columns``, ``country``, ``province`` (the province holding the
-        most weight), ``weight`` and ``mixed`` (members belong to more than one province).
+        One row per tile: ``tile``, ``n_columns`` (always 1), ``country``, ``province``, ``weight`` and
+        ``mixed`` (always False; kept for the readers of the tile table).
     members : pandas.DataFrame
-        One row per column: ``endpoint``, ``tile``, ``tier``, ``weight``, own ``country`` and
-        ``province``.
+        One row per column: ``endpoint``, ``tile``, ``tier``, ``weight``, ``country``, ``province`` and the
+        weight's terms ``tier_weight``, ``damping``, ``footprint``, ``endpoint_factor``, ``summary``.
     tile_affinity : pandas.DataFrame
-        Tile x tile affinity, the mean of the member-pair affinities (diagonal 1).
+        Tile x tile affinity (the columns' own affinity, NaN as 0, symmetrised; diagonal 1).
 
     Raises
     ------
@@ -110,6 +174,7 @@ def build_tiles(
     """
     tiers = tiers.copy()
     tiers["endpoint"] = tiers["model_id"] + ":" + tiers["column_name"]
+    tiers = tiers[~tiers["endpoint"].isin(set(dropped))]
     missing = [e for e in tiers["endpoint"] if e not in affinity.index]
     if missing:
         raise KeyError(
@@ -118,69 +183,57 @@ def build_tiles(
     keep = (categories.loc[tiers["endpoint"], "country"] != "Excluded").to_numpy()
     tiers = tiers[keep].sort_values("endpoint").reset_index(drop=True)
     eps = list(tiers["endpoint"])
-    a = np.nan_to_num(affinity.loc[eps, eps].to_numpy(dtype=float), nan=0.0)
-    a = np.clip((a + a.T) / 2.0, 0.0, 1.0)
-    np.fill_diagonal(a, 1.0)
-    link = linkage(squareform(1.0 - a, checks=False), "average")
-    cluster = fcluster(link, 1.0 - cut, "distance")
-    # Tile ids follow the alphabetical order of each cluster's first column: stable across runs.
-    first = pd.Series(range(len(eps))).groupby(cluster).min().sort_values()
-    rank = {c: i for i, c in enumerate(first.index)}
-    tile_idx = np.array([rank[c] for c in cluster])
-    size = np.bincount(tile_idx)
     n_model = tiers.groupby("model_id")["model_id"].transform("size").to_numpy(float)
     steps = tiers["model_id"].map(footprint or {}).fillna(0).to_numpy(float)
-    factor = n_model**-damping * (1.0 + gain * steps)
-    factor *= tiers["endpoint"].map(endpoint_factor or {}).fillna(1.0).to_numpy(float)
-    base = tiers["tier"].map(tier_weights).to_numpy(float) / size[tile_idx]
-    # The factor redistributes area between models; it must not change the map's size (the grid follows the summed
-    # weight, and the fixed Chemical space country would otherwise grow in proportion), so the total stays as without it.
-    factor *= base.sum() / (base * factor).sum()
+    terms = pd.DataFrame(
+        {
+            "tier_weight": tiers["tier"].map(tier_weights).to_numpy(float),
+            "damping": n_model**-damping,
+            "footprint": 1.0 + gain * steps,
+            "endpoint_factor": tiers["endpoint"]
+            .map(endpoint_factor or {})
+            .fillna(1.0)
+            .to_numpy(float),
+            "summary": tiers["role"].isin(set(summary_roles)).to_numpy(),
+        }
+    )
+    w = pd.Series(
+        terms["tier_weight"]
+        * terms["damping"]
+        * terms["footprint"]
+        * terms["endpoint_factor"]
+    )
+    largest = w.where(~terms["summary"]).groupby(tiers["model_id"]).transform("max")
+    w = w.where(~terms["summary"] | largest.isna(), summary_factor * largest)
+    # Keep the summed weight at the summed tier weight, so weights stay on the scale of the tiers.
+    w = w * terms["tier_weight"].sum() / w.sum()
+    w = pd.Series(cap_shares(w.to_numpy(), tile_cap))
+    tile_ids = [f"tile{i:03d}" for i in range(len(eps))]
     members = pd.DataFrame(
         {
             "endpoint": eps,
-            "tile": [f"tile{t:03d}" for t in tile_idx],
+            "tile": tile_ids,
             "tier": tiers["tier"].to_numpy(),
-            "weight": base * factor,
+            "weight": w.to_numpy(),
             "country": categories.loc[eps, "country"].to_numpy(),
             "province": categories.loc[eps, "province"].fillna("").to_numpy(),
         }
     )
-    if tile_cap is not None:
-        tile_sum = members.groupby("tile")["weight"].transform("sum")
-        names = sorted(members["tile"].unique())
-        capped = pd.Series(
-            cap_shares(
-                members.groupby("tile")["weight"].sum().loc[names].to_numpy(), tile_cap
-            ),
-            index=names,
-        )
-        members["weight"] *= members["tile"].map(capped) / tile_sum
-    rows = []
-    for t, g in members.groupby("tile", sort=True):
-        by = (
-            g.groupby(["country", "province"])
-            .weight.sum()
-            .sort_values(ascending=False, kind="stable")
-        )
-        best = by.index[0]
-        rows.append(
-            {
-                "tile": t,
-                "n_columns": len(g),
-                "country": best[0],
-                "province": best[1],
-                "weight": g["weight"].sum(),
-                "mixed": len(by) > 1,
-            }
-        )
-    tiles = pd.DataFrame(rows)
-    onehot = np.zeros((len(eps), len(tiles)))
-    onehot[np.arange(len(eps)), tile_idx] = 1.0
-    ta = (onehot.T @ a @ onehot) / np.outer(size, size)
-    np.fill_diagonal(ta, 1.0)
-    names = list(tiles["tile"])
-    return tiles, members, pd.DataFrame(ta, index=names, columns=names)
+    members = pd.concat([members, terms], axis=1)
+    tiles = pd.DataFrame(
+        {
+            "tile": tile_ids,
+            "n_columns": 1,
+            "country": members["country"],
+            "province": members["province"],
+            "weight": members["weight"],
+            "mixed": False,
+        }
+    )
+    a = np.nan_to_num(affinity.loc[eps, eps].to_numpy(dtype=float), nan=0.0)
+    a = np.clip((a + a.T) / 2.0, 0.0, 1.0)
+    np.fill_diagonal(a, 1.0)
+    return tiles, members, pd.DataFrame(a, index=tile_ids, columns=tile_ids)
 
 
 def allocate_cells(tiles, total):

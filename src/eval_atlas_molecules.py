@@ -12,14 +12,12 @@ tile percentile is the position of its own score among those of the whole librar
 Depends only on numpy / pandas / pyarrow / scipy.
 """
 
-
 import os
 
 import numpy as np
 import pandas as pd
 import pyarrow.csv as pacsv
 import pyarrow.parquet as pq
-from scipy.stats import rankdata
 
 
 def background_percentiles(parquet_path, keys, endpoints):
@@ -70,12 +68,97 @@ def _column_percentile(background, v):
 def library_percentiles(x):
     """Mid-rank percentile of every library compound in one column (NaN stays NaN).
 
-    Same convention as :func:`_column_percentile`: the share of the library below, ties counted half.
+    Computed with :func:`_column_percentile` itself, so a molecule outside the library with the same value as a
+    library compound gets exactly the same number (ties stay ties in later averages and ranks).
     """
-    p = np.full(len(x), np.nan)
-    ok = ~np.isnan(x)
-    p[ok] = (rankdata(x[ok], method="average") - 0.5) / ok.sum()
-    return p
+    return _column_percentile(x, x)[1]
+
+
+def consensus_tile_percentiles(
+    members, layout, cache_dir, cache_table, column_pct, sigma, floor=1e-3
+):
+    """Drawn value of every tile: the library percentile of a local consensus of its province.
+
+    With one column per tile, neighbouring tiles of one province that disagree cancel each other on the
+    terrain, and a molecule that is active across a province shows as scattered spots (user, 2026-12-15). Each
+    compound's score on tile ``t`` is the weighted mean of its column percentiles over ``t`` and the other tiles
+    of its province, with a Gaussian weight on the distance between tile centres (``sigma`` cells; tiles of other
+    provinces get no weight, so borders stay sharp). A molecule's drawn value is the mid-rank percentile of its
+    score among the scores of the whole library, the rule the merged tiles had until 2026-12-15 (step 21): a
+    molecule high across a neighbourhood ranks near the top, as a library compound rarely is.
+
+    Parameters
+    ----------
+    members : pandas.DataFrame
+        ``20_tile_members.csv`` (one column per tile: ``endpoint``, ``tile``, ``country``, ``province``).
+    layout : pandas.DataFrame
+        ``20_atlas_layout.csv`` (``tile``, ``row``, ``col``, ``size``; Chemical space rows are ignored).
+    cache_dir, cache_table
+        The endpoint cache of step 18 and its ``endpoints_all.csv``.
+    column_pct : pandas.DataFrame
+        molecule x endpoint, library percentiles of the molecules (NaN = no value).
+    sigma : float
+        Gaussian scale in grid cells; 0 returns each tile's own column percentile.
+    floor : float
+        Weights below this are dropped.
+
+    Returns
+    -------
+    pandas.DataFrame
+        molecule x tile, drawn value in [0, 1].
+    """
+    lay = layout[~layout["tile"].str.startswith("chem:")]
+    size = lay.get("size", 1.0)
+    centre = (
+        lay.assign(r=lay["row"] + size / 2, c=lay["col"] + size / 2)
+        .groupby("tile")[["r", "c"]]
+        .mean()
+    )
+    one = members.drop_duplicates("tile").set_index("tile")
+    if len(one) != len(members):
+        raise ValueError("consensus_tile_percentiles expects one column per tile")
+    tiles = list(centre.index)
+    endpoint = one.loc[tiles, "endpoint"].to_numpy()
+    if sigma <= 0:
+        return column_pct.reindex(columns=endpoint).set_axis(tiles, axis=1)
+    key = (
+        one.loc[tiles, "country"] + "||" + one.loc[tiles, "province"].fillna("")
+    ).to_numpy()
+    xy = centre.to_numpy()
+    d2 = ((xy[:, None, :] - xy[None, :, :]) ** 2).sum(-1)
+    w_all = np.exp(-d2 / (2.0 * sigma**2)) * (key[:, None] == key[None, :])
+    w_all[w_all < floor] = 0.0
+    used = cache_table[cache_table["file"].notna()]
+    files = dict(zip(used["model_id"] + ":" + used["endpoint"], used["file"]))
+    mol = column_pct.reindex(columns=endpoint).to_numpy(dtype=np.float64)
+    n_mol = len(mol)
+    # Library compounds and molecules side by side in one float64 matrix (columns = compounds), so a molecule's
+    # score is computed by exactly the same arithmetic as a library compound's: a molecule tied with a block of
+    # library compounds stays tied with them and takes the block's mid-rank (in float32, or summed in another
+    # order, it fell just above or below the whole block, 0 or 1 on flag columns).
+    both = None
+    for i, e in enumerate(endpoint):
+        p = library_percentiles(
+            np.load(os.path.join(cache_dir, files[e])).astype(np.float64)
+        )
+        if both is None:
+            both = np.empty((len(endpoint), len(p) + n_mol), dtype=np.float64)
+        both[i, : len(p)] = p
+        both[i, len(p) :] = mol[:, i]
+    n_lib = both.shape[1] - n_mol
+    out = {}
+    for t in range(len(tiles)):
+        nz = np.flatnonzero(w_all[t])
+        w = w_all[t, nz][:, None]
+        sub = both[nz]
+        ok = ~np.isnan(sub)
+        wsum = (ok * w).sum(0)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            score = np.where(
+                wsum > 0, (np.where(ok, sub, 0.0) * w).sum(0) / wsum, np.nan
+            )
+        out[tiles[t]] = _column_percentile(score[:n_lib], score[n_lib:])[1]
+    return pd.DataFrame(out, index=column_pct.index)
 
 
 def library_tile_percentiles(members, cache_dir, cache_table, rows):
@@ -192,7 +275,11 @@ def _tile_percentiles(members, cache_dir, cache_table, molecule_pct):
 def _normal_name(name):
     """Comparable form of a column name: lower case, no ``rank`` / ``proba`` / ``probability`` token,
     Roman type numerals as digits (``polyketides_type_II`` -> ``polyketides_type_2``)."""
-    tokens = [t for t in name.lower().split("_") if t not in ("rank", "proba", "probability", "prob")]
+    tokens = [
+        t
+        for t in name.lower().split("_")
+        if t not in ("rank", "proba", "probability", "prob")
+    ]
     for i, t in enumerate(tokens[1:], 1):
         if tokens[i - 1] == "type" and t in ("i", "ii", "iii"):
             tokens[i] = str(len(t))

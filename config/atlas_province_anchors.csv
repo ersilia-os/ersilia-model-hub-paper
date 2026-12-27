@@ -1,0 +1,24 @@
+# Anchor points of the atlas provinces (user decision 2026-12-16), in cells of the 38 x 38 grid (row 0 = top). Each
+# anchor sits where its province was on the signed-off 2026-12-14 map, so countries keep their places and neighbours.
+# tools/build_atlas_territory_reference.py splits the grid into compact regions of exactly each province's current area
+# around these anchors and writes config/atlas_territory_reference_v2.csv. Chemical space is not listed: it keeps its
+# cells of the 2026-12-14 map. An empty province means the country itself.
+# Moved 2026-12-27 (user, variant D): Antifungal 20,3 -> 21,7 and Helminths 27,4 -> 28,3, so that Mycobacteria no longer
+# narrows to a point against Protozoa (Mycobacteria compactness 2.12 -> 1.40; Helminths 1.61 -> 1.78).
+country,province,row,col
+Antibacterial,Gram-positive,4,6
+Antibacterial,Gram-negative,5,26
+Antibacterial,Mycobacteria,12,8
+Antifungal,,21,7
+Antiparasitic,Helminths,28,3
+Antiparasitic,Protozoa,34,7
+ADMET,Toxicity,29,18
+ADMET,Cardiotoxicity,36,19
+ADMET,Metabolism and clearance,25,26
+"ADMET","Absorption, solubility and distribution",33,27
+Bacterial permeability and accumulation,Entry and efflux (Gram-negative),12,35
+Bacterial permeability and accumulation,Mycobacterial permeability,20,35
+Drug-likeness and synthesis,Synthetic accessibility,24,31
+Drug-likeness and synthesis,Molecular properties,24,35
+Drug-likeness and synthesis,Chemotypes and alerts,29,35
+Antibiotic classes,Antibiotic classes,35,35

@@ -1,0 +1,1450 @@
+# Territory reference of the endpoint atlas, v2 (user decision 2026-12-16): the country and province of every cell of
+# the 38 x 38 map (row 0 = top), built by tools/build_atlas_territory_reference.py from the province anchors in
+# config/atlas_province_anchors.csv (capacity-constrained Voronoi at each province's area, 8 damped re-centrings).
+# Chemical space keeps its cells of the 2026-12-14 map (config/atlas_territory_reference.csv, kept). Step 20 starts
+# every province from these cells. An empty province means the country itself.
+row,col,country,province
+0,0,Antibacterial,Gram-positive
+0,1,Antibacterial,Gram-positive
+0,2,Antibacterial,Gram-positive
+0,3,Antibacterial,Gram-positive
+0,4,Antibacterial,Gram-positive
+0,5,Antibacterial,Gram-positive
+0,6,Antibacterial,Gram-positive
+0,7,Antibacterial,Gram-positive
+0,8,Antibacterial,Gram-positive
+0,9,Antibacterial,Gram-positive
+0,10,Antibacterial,Gram-positive
+0,11,Antibacterial,Gram-positive
+0,12,Antibacterial,Gram-positive
+0,13,Antibacterial,Gram-positive
+0,14,Antibacterial,Gram-positive
+0,15,Antibacterial,Gram-positive
+0,16,Antibacterial,Gram-positive
+0,17,Antibacterial,Gram-negative
+0,18,Antibacterial,Gram-negative
+0,19,Antibacterial,Gram-negative
+0,20,Antibacterial,Gram-negative
+0,21,Antibacterial,Gram-negative
+0,22,Antibacterial,Gram-negative
+0,23,Antibacterial,Gram-negative
+0,24,Antibacterial,Gram-negative
+0,25,Antibacterial,Gram-negative
+0,26,Antibacterial,Gram-negative
+0,27,Antibacterial,Gram-negative
+0,28,Antibacterial,Gram-negative
+0,29,Antibacterial,Gram-negative
+0,30,Antibacterial,Gram-negative
+0,31,Antibacterial,Gram-negative
+0,32,Antibacterial,Gram-negative
+0,33,Antibacterial,Gram-negative
+0,34,Antibacterial,Gram-negative
+0,35,Antibacterial,Gram-negative
+0,36,Antibacterial,Gram-negative
+0,37,Antibacterial,Gram-negative
+1,0,Antibacterial,Gram-positive
+1,1,Antibacterial,Gram-positive
+1,2,Antibacterial,Gram-positive
+1,3,Antibacterial,Gram-positive
+1,4,Antibacterial,Gram-positive
+1,5,Antibacterial,Gram-positive
+1,6,Antibacterial,Gram-positive
+1,7,Antibacterial,Gram-positive
+1,8,Antibacterial,Gram-positive
+1,9,Antibacterial,Gram-positive
+1,10,Antibacterial,Gram-positive
+1,11,Antibacterial,Gram-positive
+1,12,Antibacterial,Gram-positive
+1,13,Antibacterial,Gram-positive
+1,14,Antibacterial,Gram-positive
+1,15,Antibacterial,Gram-positive
+1,16,Antibacterial,Gram-positive
+1,17,Antibacterial,Gram-negative
+1,18,Antibacterial,Gram-negative
+1,19,Antibacterial,Gram-negative
+1,20,Antibacterial,Gram-negative
+1,21,Antibacterial,Gram-negative
+1,22,Antibacterial,Gram-negative
+1,23,Antibacterial,Gram-negative
+1,24,Antibacterial,Gram-negative
+1,25,Antibacterial,Gram-negative
+1,26,Antibacterial,Gram-negative
+1,27,Antibacterial,Gram-negative
+1,28,Antibacterial,Gram-negative
+1,29,Antibacterial,Gram-negative
+1,30,Antibacterial,Gram-negative
+1,31,Antibacterial,Gram-negative
+1,32,Antibacterial,Gram-negative
+1,33,Antibacterial,Gram-negative
+1,34,Antibacterial,Gram-negative
+1,35,Antibacterial,Gram-negative
+1,36,Antibacterial,Gram-negative
+1,37,Antibacterial,Gram-negative
+2,0,Antibacterial,Gram-positive
+2,1,Antibacterial,Gram-positive
+2,2,Antibacterial,Gram-positive
+2,3,Antibacterial,Gram-positive
+2,4,Antibacterial,Gram-positive
+2,5,Antibacterial,Gram-positive
+2,6,Antibacterial,Gram-positive
+2,7,Antibacterial,Gram-positive
+2,8,Antibacterial,Gram-positive
+2,9,Antibacterial,Gram-positive
+2,10,Antibacterial,Gram-positive
+2,11,Antibacterial,Gram-positive
+2,12,Antibacterial,Gram-positive
+2,13,Antibacterial,Gram-positive
+2,14,Antibacterial,Gram-positive
+2,15,Antibacterial,Gram-positive
+2,16,Antibacterial,Gram-negative
+2,17,Antibacterial,Gram-negative
+2,18,Antibacterial,Gram-negative
+2,19,Antibacterial,Gram-negative
+2,20,Antibacterial,Gram-negative
+2,21,Antibacterial,Gram-negative
+2,22,Antibacterial,Gram-negative
+2,23,Antibacterial,Gram-negative
+2,24,Antibacterial,Gram-negative
+2,25,Antibacterial,Gram-negative
+2,26,Antibacterial,Gram-negative
+2,27,Antibacterial,Gram-negative
+2,28,Antibacterial,Gram-negative
+2,29,Antibacterial,Gram-negative
+2,30,Antibacterial,Gram-negative
+2,31,Antibacterial,Gram-negative
+2,32,Antibacterial,Gram-negative
+2,33,Antibacterial,Gram-negative
+2,34,Antibacterial,Gram-negative
+2,35,Antibacterial,Gram-negative
+2,36,Antibacterial,Gram-negative
+2,37,Antibacterial,Gram-negative
+3,0,Antibacterial,Gram-positive
+3,1,Antibacterial,Gram-positive
+3,2,Antibacterial,Gram-positive
+3,3,Antibacterial,Gram-positive
+3,4,Antibacterial,Gram-positive
+3,5,Antibacterial,Gram-positive
+3,6,Antibacterial,Gram-positive
+3,7,Antibacterial,Gram-positive
+3,8,Antibacterial,Gram-positive
+3,9,Antibacterial,Gram-positive
+3,10,Antibacterial,Gram-positive
+3,11,Antibacterial,Gram-positive
+3,12,Antibacterial,Gram-positive
+3,13,Antibacterial,Gram-positive
+3,14,Antibacterial,Gram-positive
+3,15,Antibacterial,Gram-positive
+3,16,Antibacterial,Gram-negative
+3,17,Antibacterial,Gram-negative
+3,18,Antibacterial,Gram-negative
+3,19,Antibacterial,Gram-negative
+3,20,Antibacterial,Gram-negative
+3,21,Antibacterial,Gram-negative
+3,22,Antibacterial,Gram-negative
+3,23,Antibacterial,Gram-negative
+3,24,Antibacterial,Gram-negative
+3,25,Antibacterial,Gram-negative
+3,26,Antibacterial,Gram-negative
+3,27,Antibacterial,Gram-negative
+3,28,Antibacterial,Gram-negative
+3,29,Antibacterial,Gram-negative
+3,30,Antibacterial,Gram-negative
+3,31,Antibacterial,Gram-negative
+3,32,Antibacterial,Gram-negative
+3,33,Antibacterial,Gram-negative
+3,34,Antibacterial,Gram-negative
+3,35,Antibacterial,Gram-negative
+3,36,Antibacterial,Gram-negative
+3,37,Antibacterial,Gram-negative
+4,0,Antibacterial,Gram-positive
+4,1,Antibacterial,Gram-positive
+4,2,Antibacterial,Gram-positive
+4,3,Antibacterial,Gram-positive
+4,4,Antibacterial,Gram-positive
+4,5,Antibacterial,Gram-positive
+4,6,Antibacterial,Gram-positive
+4,7,Antibacterial,Gram-positive
+4,8,Antibacterial,Gram-positive
+4,9,Antibacterial,Gram-positive
+4,10,Antibacterial,Gram-positive
+4,11,Antibacterial,Gram-positive
+4,12,Antibacterial,Gram-positive
+4,13,Antibacterial,Gram-positive
+4,14,Antibacterial,Gram-positive
+4,15,Antibacterial,Gram-positive
+4,16,Antibacterial,Gram-negative
+4,17,Antibacterial,Gram-negative
+4,18,Antibacterial,Gram-negative
+4,19,Antibacterial,Gram-negative
+4,20,Antibacterial,Gram-negative
+4,21,Antibacterial,Gram-negative
+4,22,Antibacterial,Gram-negative
+4,23,Antibacterial,Gram-negative
+4,24,Antibacterial,Gram-negative
+4,25,Antibacterial,Gram-negative
+4,26,Antibacterial,Gram-negative
+4,27,Antibacterial,Gram-negative
+4,28,Antibacterial,Gram-negative
+4,29,Antibacterial,Gram-negative
+4,30,Antibacterial,Gram-negative
+4,31,Antibacterial,Gram-negative
+4,32,Antibacterial,Gram-negative
+4,33,Antibacterial,Gram-negative
+4,34,Antibacterial,Gram-negative
+4,35,Antibacterial,Gram-negative
+4,36,Antibacterial,Gram-negative
+4,37,Antibacterial,Gram-negative
+5,0,Antibacterial,Gram-positive
+5,1,Antibacterial,Gram-positive
+5,2,Antibacterial,Gram-positive
+5,3,Antibacterial,Gram-positive
+5,4,Antibacterial,Gram-positive
+5,5,Antibacterial,Gram-positive
+5,6,Antibacterial,Gram-positive
+5,7,Antibacterial,Gram-positive
+5,8,Antibacterial,Gram-positive
+5,9,Antibacterial,Gram-positive
+5,10,Antibacterial,Gram-positive
+5,11,Antibacterial,Gram-positive
+5,12,Antibacterial,Gram-positive
+5,13,Antibacterial,Gram-positive
+5,14,Antibacterial,Gram-positive
+5,15,Antibacterial,Gram-positive
+5,16,Antibacterial,Gram-negative
+5,17,Antibacterial,Gram-negative
+5,18,Antibacterial,Gram-negative
+5,19,Antibacterial,Gram-negative
+5,20,Antibacterial,Gram-negative
+5,21,Antibacterial,Gram-negative
+5,22,Antibacterial,Gram-negative
+5,23,Antibacterial,Gram-negative
+5,24,Antibacterial,Gram-negative
+5,25,Antibacterial,Gram-negative
+5,26,Antibacterial,Gram-negative
+5,27,Antibacterial,Gram-negative
+5,28,Antibacterial,Gram-negative
+5,29,Antibacterial,Gram-negative
+5,30,Antibacterial,Gram-negative
+5,31,Antibacterial,Gram-negative
+5,32,Antibacterial,Gram-negative
+5,33,Antibacterial,Gram-negative
+5,34,Antibacterial,Gram-negative
+5,35,Antibacterial,Gram-negative
+5,36,Antibacterial,Gram-negative
+5,37,Antibacterial,Gram-negative
+6,0,Antibacterial,Gram-positive
+6,1,Antibacterial,Gram-positive
+6,2,Antibacterial,Gram-positive
+6,3,Antibacterial,Gram-positive
+6,4,Antibacterial,Gram-positive
+6,5,Antibacterial,Gram-positive
+6,6,Antibacterial,Gram-positive
+6,7,Antibacterial,Gram-positive
+6,8,Antibacterial,Gram-positive
+6,9,Antibacterial,Gram-positive
+6,10,Antibacterial,Gram-positive
+6,11,Antibacterial,Gram-positive
+6,12,Antibacterial,Gram-positive
+6,13,Antibacterial,Gram-positive
+6,14,Antibacterial,Gram-positive
+6,15,Antibacterial,Gram-positive
+6,16,Antibacterial,Gram-negative
+6,17,Antibacterial,Gram-negative
+6,18,Antibacterial,Gram-negative
+6,19,Antibacterial,Gram-negative
+6,20,Antibacterial,Gram-negative
+6,21,Antibacterial,Gram-negative
+6,22,Antibacterial,Gram-negative
+6,23,Antibacterial,Gram-negative
+6,24,Antibacterial,Gram-negative
+6,25,Antibacterial,Gram-negative
+6,26,Antibacterial,Gram-negative
+6,27,Antibacterial,Gram-negative
+6,28,Antibacterial,Gram-negative
+6,29,Antibacterial,Gram-negative
+6,30,Antibacterial,Gram-negative
+6,31,Antibacterial,Gram-negative
+6,32,Antibacterial,Gram-negative
+6,33,Antibacterial,Gram-negative
+6,34,Antibacterial,Gram-negative
+6,35,Antibacterial,Gram-negative
+6,36,Antibacterial,Gram-negative
+6,37,Antibacterial,Gram-negative
+7,0,Antibacterial,Gram-positive
+7,1,Antibacterial,Gram-positive
+7,2,Antibacterial,Gram-positive
+7,3,Antibacterial,Gram-positive
+7,4,Antibacterial,Gram-positive
+7,5,Antibacterial,Gram-positive
+7,6,Antibacterial,Gram-positive
+7,7,Antibacterial,Gram-positive
+7,8,Antibacterial,Gram-positive
+7,9,Antibacterial,Gram-positive
+7,10,Antibacterial,Gram-positive
+7,11,Antibacterial,Gram-positive
+7,12,Antibacterial,Gram-positive
+7,13,Antibacterial,Gram-positive
+7,14,Antibacterial,Gram-positive
+7,15,Antibacterial,Gram-positive
+7,16,Antibacterial,Gram-negative
+7,17,Antibacterial,Gram-negative
+7,18,Antibacterial,Gram-negative
+7,19,Antibacterial,Gram-negative
+7,20,Antibacterial,Gram-negative
+7,21,Antibacterial,Gram-negative
+7,22,Antibacterial,Gram-negative
+7,23,Antibacterial,Gram-negative
+7,24,Antibacterial,Gram-negative
+7,25,Antibacterial,Gram-negative
+7,26,Antibacterial,Gram-negative
+7,27,Antibacterial,Gram-negative
+7,28,Antibacterial,Gram-negative
+7,29,Antibacterial,Gram-negative
+7,30,Antibacterial,Gram-negative
+7,31,Antibacterial,Gram-negative
+7,32,Antibacterial,Gram-negative
+7,33,Antibacterial,Gram-negative
+7,34,Antibacterial,Gram-negative
+7,35,Antibacterial,Gram-negative
+7,36,Antibacterial,Gram-negative
+7,37,Antibacterial,Gram-negative
+8,0,Antibacterial,Gram-positive
+8,1,Antibacterial,Gram-positive
+8,2,Antibacterial,Gram-positive
+8,3,Antibacterial,Gram-positive
+8,4,Antibacterial,Gram-positive
+8,5,Antibacterial,Gram-positive
+8,6,Antibacterial,Gram-positive
+8,7,Antibacterial,Gram-positive
+8,8,Antibacterial,Gram-positive
+8,9,Antibacterial,Gram-positive
+8,10,Antibacterial,Gram-positive
+8,11,Antibacterial,Gram-positive
+8,12,Antibacterial,Gram-positive
+8,13,Antibacterial,Gram-positive
+8,14,Antibacterial,Gram-positive
+8,15,Antibacterial,Gram-negative
+8,16,Antibacterial,Gram-negative
+8,17,Antibacterial,Gram-negative
+8,18,Antibacterial,Gram-negative
+8,19,Antibacterial,Gram-negative
+8,20,Antibacterial,Gram-negative
+8,21,Antibacterial,Gram-negative
+8,22,Antibacterial,Gram-negative
+8,23,Antibacterial,Gram-negative
+8,24,Antibacterial,Gram-negative
+8,25,Antibacterial,Gram-negative
+8,26,Antibacterial,Gram-negative
+8,27,Antibacterial,Gram-negative
+8,28,Antibacterial,Gram-negative
+8,29,Antibacterial,Gram-negative
+8,30,Antibacterial,Gram-negative
+8,31,Antibacterial,Gram-negative
+8,32,Antibacterial,Gram-negative
+8,33,Antibacterial,Gram-negative
+8,34,Antibacterial,Gram-negative
+8,35,Antibacterial,Gram-negative
+8,36,Antibacterial,Gram-negative
+8,37,Antibacterial,Gram-negative
+9,0,Antibacterial,Gram-positive
+9,1,Antibacterial,Gram-positive
+9,2,Antibacterial,Gram-positive
+9,3,Antibacterial,Gram-positive
+9,4,Antibacterial,Gram-positive
+9,5,Antibacterial,Gram-positive
+9,6,Antibacterial,Gram-positive
+9,7,Antibacterial,Gram-positive
+9,8,Antibacterial,Gram-positive
+9,9,Antibacterial,Gram-positive
+9,10,Antibacterial,Gram-positive
+9,11,Antibacterial,Gram-positive
+9,12,Antibacterial,Gram-positive
+9,13,Antibacterial,Gram-positive
+9,14,Antibacterial,Gram-positive
+9,15,Antibacterial,Gram-negative
+9,16,Antibacterial,Gram-negative
+9,17,Antibacterial,Gram-negative
+9,18,Antibacterial,Gram-negative
+9,19,Antibacterial,Gram-negative
+9,20,Antibacterial,Gram-negative
+9,21,Antibacterial,Gram-negative
+9,22,Antibacterial,Gram-negative
+9,23,Antibacterial,Gram-negative
+9,24,Antibacterial,Gram-negative
+9,25,Antibacterial,Gram-negative
+9,26,Antibacterial,Gram-negative
+9,27,Antibacterial,Gram-negative
+9,28,Antibacterial,Gram-negative
+9,29,Antibacterial,Gram-negative
+9,30,Antibacterial,Gram-negative
+9,31,Antibacterial,Gram-negative
+9,32,Antibacterial,Gram-negative
+9,33,Antibacterial,Gram-negative
+9,34,Antibacterial,Gram-negative
+9,35,Antibacterial,Gram-negative
+9,36,Antibacterial,Gram-negative
+9,37,Antibacterial,Gram-negative
+10,0,Antibacterial,Mycobacteria
+10,1,Antibacterial,Mycobacteria
+10,2,Antibacterial,Mycobacteria
+10,3,Antibacterial,Mycobacteria
+10,4,Antibacterial,Gram-positive
+10,5,Antibacterial,Gram-positive
+10,6,Antibacterial,Gram-positive
+10,7,Antibacterial,Gram-positive
+10,8,Antibacterial,Gram-positive
+10,9,Antibacterial,Gram-positive
+10,10,Antibacterial,Gram-positive
+10,11,Antibacterial,Gram-positive
+10,12,Antibacterial,Gram-positive
+10,13,Antibacterial,Gram-positive
+10,14,Antibacterial,Gram-positive
+10,15,Antibacterial,Gram-negative
+10,16,Antibacterial,Gram-negative
+10,17,Antibacterial,Gram-negative
+10,18,Antibacterial,Gram-negative
+10,19,Antibacterial,Gram-negative
+10,20,Antibacterial,Gram-negative
+10,21,Antibacterial,Gram-negative
+10,22,Antibacterial,Gram-negative
+10,23,Antibacterial,Gram-negative
+10,24,Antibacterial,Gram-negative
+10,25,Antibacterial,Gram-negative
+10,26,Antibacterial,Gram-negative
+10,27,Antibacterial,Gram-negative
+10,28,Antibacterial,Gram-negative
+10,29,Antibacterial,Gram-negative
+10,30,Antibacterial,Gram-negative
+10,31,Antibacterial,Gram-negative
+10,32,Antibacterial,Gram-negative
+10,33,Antibacterial,Gram-negative
+10,34,Antibacterial,Gram-negative
+10,35,Antibacterial,Gram-negative
+10,36,Antibacterial,Gram-negative
+10,37,Antibacterial,Gram-negative
+11,0,Antibacterial,Mycobacteria
+11,1,Antibacterial,Mycobacteria
+11,2,Antibacterial,Mycobacteria
+11,3,Antibacterial,Mycobacteria
+11,4,Antibacterial,Mycobacteria
+11,5,Antibacterial,Mycobacteria
+11,6,Antibacterial,Mycobacteria
+11,7,Antibacterial,Mycobacteria
+11,8,Antibacterial,Mycobacteria
+11,9,Antibacterial,Mycobacteria
+11,10,Antibacterial,Gram-positive
+11,11,Antibacterial,Gram-positive
+11,12,Antibacterial,Gram-positive
+11,13,Antibacterial,Gram-positive
+11,14,Antibacterial,Gram-positive
+11,15,Antibacterial,Gram-negative
+11,16,Antibacterial,Gram-negative
+11,17,Antibacterial,Gram-negative
+11,18,Antibacterial,Gram-negative
+11,19,Antibacterial,Gram-negative
+11,20,Antibacterial,Gram-negative
+11,21,Antibacterial,Gram-negative
+11,22,Antibacterial,Gram-negative
+11,23,Antibacterial,Gram-negative
+11,24,Antibacterial,Gram-negative
+11,25,Antibacterial,Gram-negative
+11,26,Antibacterial,Gram-negative
+11,27,Antibacterial,Gram-negative
+11,28,Antibacterial,Gram-negative
+11,29,Antibacterial,Gram-negative
+11,30,Antibacterial,Gram-negative
+11,31,Antibacterial,Gram-negative
+11,32,Antibacterial,Gram-negative
+11,33,Antibacterial,Gram-negative
+11,34,Antibacterial,Gram-negative
+11,35,Antibacterial,Gram-negative
+11,36,Antibacterial,Gram-negative
+11,37,Antibacterial,Gram-negative
+12,0,Antibacterial,Mycobacteria
+12,1,Antibacterial,Mycobacteria
+12,2,Antibacterial,Mycobacteria
+12,3,Antibacterial,Mycobacteria
+12,4,Antibacterial,Mycobacteria
+12,5,Antibacterial,Mycobacteria
+12,6,Antibacterial,Mycobacteria
+12,7,Antibacterial,Mycobacteria
+12,8,Antibacterial,Mycobacteria
+12,9,Antibacterial,Mycobacteria
+12,10,Antibacterial,Mycobacteria
+12,11,Antibacterial,Mycobacteria
+12,12,Antibacterial,Mycobacteria
+12,13,Antibacterial,Mycobacteria
+12,14,Antibacterial,Mycobacteria
+12,15,Antibacterial,Gram-negative
+12,16,Antibacterial,Gram-negative
+12,17,Antibacterial,Gram-negative
+12,18,Antibacterial,Gram-negative
+12,19,Antibacterial,Gram-negative
+12,20,Antibacterial,Gram-negative
+12,21,Antibacterial,Gram-negative
+12,22,Antibacterial,Gram-negative
+12,23,Antibacterial,Gram-negative
+12,24,Antibacterial,Gram-negative
+12,25,Antibacterial,Gram-negative
+12,26,Antibacterial,Gram-negative
+12,27,Antibacterial,Gram-negative
+12,28,Antibacterial,Gram-negative
+12,29,Antibacterial,Gram-negative
+12,30,Antibacterial,Gram-negative
+12,31,Antibacterial,Gram-negative
+12,32,Antibacterial,Gram-negative
+12,33,Antibacterial,Gram-negative
+12,34,Antibacterial,Gram-negative
+12,35,Antibacterial,Gram-negative
+12,36,Antibacterial,Gram-negative
+12,37,Antibacterial,Gram-negative
+13,0,Antibacterial,Mycobacteria
+13,1,Antibacterial,Mycobacteria
+13,2,Antibacterial,Mycobacteria
+13,3,Antibacterial,Mycobacteria
+13,4,Antibacterial,Mycobacteria
+13,5,Antibacterial,Mycobacteria
+13,6,Antibacterial,Mycobacteria
+13,7,Antibacterial,Mycobacteria
+13,8,Antibacterial,Mycobacteria
+13,9,Antibacterial,Mycobacteria
+13,10,Antibacterial,Mycobacteria
+13,11,Antibacterial,Mycobacteria
+13,12,Antibacterial,Mycobacteria
+13,13,Antibacterial,Mycobacteria
+13,14,Antibacterial,Mycobacteria
+13,15,Antibacterial,Gram-negative
+13,16,Antibacterial,Gram-negative
+13,17,Chemical space,Natural products
+13,18,Chemical space,Natural products
+13,19,Chemical space,Ersilia reference library
+13,20,Chemical space,Ersilia reference library
+13,21,Antibacterial,Gram-negative
+13,22,Antibacterial,Gram-negative
+13,23,Antibacterial,Gram-negative
+13,24,Antibacterial,Gram-negative
+13,25,Antibacterial,Gram-negative
+13,26,Antibacterial,Gram-negative
+13,27,Antibacterial,Gram-negative
+13,28,Antibacterial,Gram-negative
+13,29,Antibacterial,Gram-negative
+13,30,Antibacterial,Gram-negative
+13,31,Antibacterial,Gram-negative
+13,32,Antibacterial,Gram-negative
+13,33,Antibacterial,Gram-negative
+13,34,Antibacterial,Gram-negative
+13,35,Antibacterial,Gram-negative
+13,36,Antibacterial,Gram-negative
+13,37,Antibacterial,Gram-negative
+14,0,Antibacterial,Mycobacteria
+14,1,Antibacterial,Mycobacteria
+14,2,Antibacterial,Mycobacteria
+14,3,Antibacterial,Mycobacteria
+14,4,Antibacterial,Mycobacteria
+14,5,Antibacterial,Mycobacteria
+14,6,Antibacterial,Mycobacteria
+14,7,Antibacterial,Mycobacteria
+14,8,Antibacterial,Mycobacteria
+14,9,Antibacterial,Mycobacteria
+14,10,Antibacterial,Mycobacteria
+14,11,Antibacterial,Mycobacteria
+14,12,Antibacterial,Mycobacteria
+14,13,Antibacterial,Mycobacteria
+14,14,Antibacterial,Mycobacteria
+14,15,Chemical space,Natural products
+14,16,Chemical space,Natural products
+14,17,Chemical space,Natural products
+14,18,Chemical space,Natural products
+14,19,Chemical space,Ersilia reference library
+14,20,Chemical space,Ersilia reference library
+14,21,Chemical space,Ersilia reference library
+14,22,Chemical space,Ersilia reference library
+14,23,Antibacterial,Gram-negative
+14,24,Antibacterial,Gram-negative
+14,25,Antibacterial,Gram-negative
+14,26,Antibacterial,Gram-negative
+14,27,Antibacterial,Gram-negative
+14,28,Antibacterial,Gram-negative
+14,29,Antibacterial,Gram-negative
+14,30,Antibacterial,Gram-negative
+14,31,Antibacterial,Gram-negative
+14,32,Antibacterial,Gram-negative
+14,33,Antibacterial,Gram-negative
+14,34,Antibacterial,Gram-negative
+14,35,Antibacterial,Gram-negative
+14,36,Antibacterial,Gram-negative
+14,37,Antibacterial,Gram-negative
+15,0,Antibacterial,Mycobacteria
+15,1,Antibacterial,Mycobacteria
+15,2,Antibacterial,Mycobacteria
+15,3,Antibacterial,Mycobacteria
+15,4,Antibacterial,Mycobacteria
+15,5,Antibacterial,Mycobacteria
+15,6,Antibacterial,Mycobacteria
+15,7,Antibacterial,Mycobacteria
+15,8,Antibacterial,Mycobacteria
+15,9,Antibacterial,Mycobacteria
+15,10,Antibacterial,Mycobacteria
+15,11,Antibacterial,Mycobacteria
+15,12,Antibacterial,Mycobacteria
+15,13,Antibacterial,Mycobacteria
+15,14,Chemical space,Natural products
+15,15,Chemical space,Natural products
+15,16,Chemical space,Natural products
+15,17,Chemical space,Natural products
+15,18,Chemical space,Natural products
+15,19,Chemical space,Ersilia reference library
+15,20,Chemical space,Ersilia reference library
+15,21,Chemical space,Ersilia reference library
+15,22,Chemical space,Ersilia reference library
+15,23,Chemical space,Ersilia reference library
+15,24,Antibacterial,Gram-negative
+15,25,Antibacterial,Gram-negative
+15,26,Antibacterial,Gram-negative
+15,27,Antibacterial,Gram-negative
+15,28,Antibacterial,Gram-negative
+15,29,Antibacterial,Gram-negative
+15,30,Antibacterial,Gram-negative
+15,31,Antibacterial,Gram-negative
+15,32,Antibacterial,Gram-negative
+15,33,Antibacterial,Gram-negative
+15,34,Antibacterial,Gram-negative
+15,35,Antibacterial,Gram-negative
+15,36,Antibacterial,Gram-negative
+15,37,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+16,0,Antibacterial,Mycobacteria
+16,1,Antibacterial,Mycobacteria
+16,2,Antibacterial,Mycobacteria
+16,3,Antibacterial,Mycobacteria
+16,4,Antibacterial,Mycobacteria
+16,5,Antibacterial,Mycobacteria
+16,6,Antibacterial,Mycobacteria
+16,7,Antibacterial,Mycobacteria
+16,8,Antibacterial,Mycobacteria
+16,9,Antibacterial,Mycobacteria
+16,10,Antibacterial,Mycobacteria
+16,11,Antibacterial,Mycobacteria
+16,12,Antibacterial,Mycobacteria
+16,13,Antibacterial,Mycobacteria
+16,14,Chemical space,Natural products
+16,15,Chemical space,Natural products
+16,16,Chemical space,Natural products
+16,17,Chemical space,Natural products
+16,18,Chemical space,Natural products
+16,19,Chemical space,Ersilia reference library
+16,20,Chemical space,Ersilia reference library
+16,21,Chemical space,Ersilia reference library
+16,22,Chemical space,Ersilia reference library
+16,23,Chemical space,Ersilia reference library
+16,24,Antibacterial,Gram-negative
+16,25,Antibacterial,Gram-negative
+16,26,Antibacterial,Gram-negative
+16,27,Antibacterial,Gram-negative
+16,28,Antibacterial,Gram-negative
+16,29,Antibacterial,Gram-negative
+16,30,Antibacterial,Gram-negative
+16,31,Antibacterial,Gram-negative
+16,32,Antibacterial,Gram-negative
+16,33,Antibacterial,Gram-negative
+16,34,Antibacterial,Gram-negative
+16,35,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+16,36,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+16,37,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+17,0,Antibacterial,Mycobacteria
+17,1,Antibacterial,Mycobacteria
+17,2,Antibacterial,Mycobacteria
+17,3,Antibacterial,Mycobacteria
+17,4,Antibacterial,Mycobacteria
+17,5,Antibacterial,Mycobacteria
+17,6,Antibacterial,Mycobacteria
+17,7,Antibacterial,Mycobacteria
+17,8,Antibacterial,Mycobacteria
+17,9,Antibacterial,Mycobacteria
+17,10,Antibacterial,Mycobacteria
+17,11,Antibacterial,Mycobacteria
+17,12,Antifungal,
+17,13,Antifungal,
+17,14,Chemical space,Natural products
+17,15,Chemical space,Natural products
+17,16,Chemical space,Natural products
+17,17,Chemical space,Natural products
+17,18,Chemical space,Natural products
+17,19,Chemical space,Ersilia reference library
+17,20,Chemical space,Ersilia reference library
+17,21,Chemical space,Ersilia reference library
+17,22,Chemical space,Ersilia reference library
+17,23,Chemical space,Ersilia reference library
+17,24,Antibacterial,Gram-negative
+17,25,Antibacterial,Gram-negative
+17,26,Antibacterial,Gram-negative
+17,27,Antibacterial,Gram-negative
+17,28,Antibacterial,Gram-negative
+17,29,Antibacterial,Gram-negative
+17,30,Antibacterial,Gram-negative
+17,31,Antibacterial,Gram-negative
+17,32,Antibacterial,Gram-negative
+17,33,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+17,34,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+17,35,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+17,36,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+17,37,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+18,0,Antibacterial,Mycobacteria
+18,1,Antibacterial,Mycobacteria
+18,2,Antibacterial,Mycobacteria
+18,3,Antibacterial,Mycobacteria
+18,4,Antibacterial,Mycobacteria
+18,5,Antibacterial,Mycobacteria
+18,6,Antibacterial,Mycobacteria
+18,7,Antibacterial,Mycobacteria
+18,8,Antibacterial,Mycobacteria
+18,9,Antibacterial,Mycobacteria
+18,10,Antifungal,
+18,11,Antifungal,
+18,12,Antifungal,
+18,13,Chemical space,Enamine Hit Locator
+18,14,Chemical space,Enamine Hit Locator
+18,15,Chemical space,Natural products
+18,16,Chemical space,Natural products
+18,17,Chemical space,Natural products
+18,18,Chemical space,Natural products
+18,19,Chemical space,Medicinal chemistry (ChEMBL)
+18,20,Chemical space,Medicinal chemistry (ChEMBL)
+18,21,Chemical space,Ersilia reference library
+18,22,Chemical space,Ersilia reference library
+18,23,Chemical space,Ersilia reference library
+18,24,Chemical space,Ersilia reference library
+18,25,Antibacterial,Gram-negative
+18,26,Antibacterial,Gram-negative
+18,27,Antibacterial,Gram-negative
+18,28,Antibacterial,Gram-negative
+18,29,Antibacterial,Gram-negative
+18,30,Antibacterial,Gram-negative
+18,31,Antibacterial,Gram-negative
+18,32,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+18,33,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+18,34,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+18,35,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+18,36,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+18,37,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+19,0,Antibacterial,Mycobacteria
+19,1,Antibacterial,Mycobacteria
+19,2,Antibacterial,Mycobacteria
+19,3,Antibacterial,Mycobacteria
+19,4,Antibacterial,Mycobacteria
+19,5,Antibacterial,Mycobacteria
+19,6,Antibacterial,Mycobacteria
+19,7,Antibacterial,Mycobacteria
+19,8,Antifungal,
+19,9,Antifungal,
+19,10,Antifungal,
+19,11,Antifungal,
+19,12,Antifungal,
+19,13,Chemical space,Enamine Hit Locator
+19,14,Chemical space,Enamine Hit Locator
+19,15,Chemical space,Enamine Hit Locator
+19,16,Chemical space,Enamine Hit Locator
+19,17,Chemical space,Enamine Hit Locator
+19,18,Chemical space,Enamine Hit Locator
+19,19,Chemical space,Medicinal chemistry (ChEMBL)
+19,20,Chemical space,Medicinal chemistry (ChEMBL)
+19,21,Chemical space,Medicinal chemistry (ChEMBL)
+19,22,Chemical space,Medicinal chemistry (ChEMBL)
+19,23,Chemical space,Medicinal chemistry (ChEMBL)
+19,24,Chemical space,Medicinal chemistry (ChEMBL)
+19,25,Antibacterial,Gram-negative
+19,26,Antibacterial,Gram-negative
+19,27,Antibacterial,Gram-negative
+19,28,Antibacterial,Gram-negative
+19,29,Antibacterial,Gram-negative
+19,30,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+19,31,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+19,32,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+19,33,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+19,34,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+19,35,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+19,36,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+19,37,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+20,0,Antiparasitic,Helminths
+20,1,Antiparasitic,Helminths
+20,2,Antibacterial,Mycobacteria
+20,3,Antibacterial,Mycobacteria
+20,4,Antibacterial,Mycobacteria
+20,5,Antibacterial,Mycobacteria
+20,6,Antifungal,
+20,7,Antifungal,
+20,8,Antifungal,
+20,9,Antifungal,
+20,10,Antifungal,
+20,11,Antifungal,
+20,12,Antifungal,
+20,13,Antifungal,
+20,14,Chemical space,Enamine Hit Locator
+20,15,Chemical space,Enamine Hit Locator
+20,16,Chemical space,Enamine Hit Locator
+20,17,Chemical space,Enamine Hit Locator
+20,18,Chemical space,Enamine Hit Locator
+20,19,Chemical space,Medicinal chemistry (ChEMBL)
+20,20,Chemical space,Medicinal chemistry (ChEMBL)
+20,21,Chemical space,Medicinal chemistry (ChEMBL)
+20,22,Chemical space,Medicinal chemistry (ChEMBL)
+20,23,Chemical space,Medicinal chemistry (ChEMBL)
+20,24,ADMET,Metabolism and clearance
+20,25,ADMET,Metabolism and clearance
+20,26,ADMET,Metabolism and clearance
+20,27,ADMET,Metabolism and clearance
+20,28,ADMET,Metabolism and clearance
+20,29,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+20,30,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+20,31,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+20,32,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+20,33,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+20,34,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+20,35,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+20,36,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+20,37,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+21,0,Antiparasitic,Helminths
+21,1,Antiparasitic,Helminths
+21,2,Antiparasitic,Helminths
+21,3,Antiparasitic,Helminths
+21,4,Antifungal,
+21,5,Antifungal,
+21,6,Antifungal,
+21,7,Antifungal,
+21,8,Antifungal,
+21,9,Antifungal,
+21,10,Antifungal,
+21,11,Antifungal,
+21,12,Antifungal,
+21,13,Antifungal,
+21,14,Chemical space,Enamine Hit Locator
+21,15,Chemical space,Enamine Hit Locator
+21,16,Chemical space,Enamine Hit Locator
+21,17,Chemical space,Enamine Hit Locator
+21,18,Chemical space,Enamine Hit Locator
+21,19,Chemical space,Medicinal chemistry (ChEMBL)
+21,20,Chemical space,Medicinal chemistry (ChEMBL)
+21,21,Chemical space,Medicinal chemistry (ChEMBL)
+21,22,Chemical space,Medicinal chemistry (ChEMBL)
+21,23,Chemical space,Medicinal chemistry (ChEMBL)
+21,24,ADMET,Metabolism and clearance
+21,25,ADMET,Metabolism and clearance
+21,26,ADMET,Metabolism and clearance
+21,27,ADMET,Metabolism and clearance
+21,28,ADMET,Metabolism and clearance
+21,29,ADMET,Metabolism and clearance
+21,30,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+21,31,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+21,32,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+21,33,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+21,34,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+21,35,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+21,36,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+21,37,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+22,0,Antiparasitic,Helminths
+22,1,Antiparasitic,Helminths
+22,2,Antiparasitic,Helminths
+22,3,Antiparasitic,Helminths
+22,4,Antiparasitic,Helminths
+22,5,Antifungal,
+22,6,Antifungal,
+22,7,Antifungal,
+22,8,Antifungal,
+22,9,Antifungal,
+22,10,Antifungal,
+22,11,Antifungal,
+22,12,Antifungal,
+22,13,Antifungal,
+22,14,Antifungal,
+22,15,Chemical space,Enamine Hit Locator
+22,16,Chemical space,Enamine Hit Locator
+22,17,Chemical space,Enamine Hit Locator
+22,18,Chemical space,Enamine Hit Locator
+22,19,Chemical space,Medicinal chemistry (ChEMBL)
+22,20,Chemical space,Medicinal chemistry (ChEMBL)
+22,21,Chemical space,Medicinal chemistry (ChEMBL)
+22,22,Chemical space,Medicinal chemistry (ChEMBL)
+22,23,ADMET,Metabolism and clearance
+22,24,ADMET,Metabolism and clearance
+22,25,ADMET,Metabolism and clearance
+22,26,ADMET,Metabolism and clearance
+22,27,ADMET,Metabolism and clearance
+22,28,ADMET,Metabolism and clearance
+22,29,ADMET,Metabolism and clearance
+22,30,ADMET,Metabolism and clearance
+22,31,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+22,32,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+22,33,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+22,34,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+22,35,Bacterial permeability and accumulation,Entry and efflux (Gram-negative)
+22,36,Bacterial permeability and accumulation,Mycobacterial permeability
+22,37,Bacterial permeability and accumulation,Mycobacterial permeability
+23,0,Antiparasitic,Helminths
+23,1,Antiparasitic,Helminths
+23,2,Antiparasitic,Helminths
+23,3,Antiparasitic,Helminths
+23,4,Antiparasitic,Helminths
+23,5,Antifungal,
+23,6,Antifungal,
+23,7,Antifungal,
+23,8,Antifungal,
+23,9,Antifungal,
+23,10,Antifungal,
+23,11,Antifungal,
+23,12,Antifungal,
+23,13,Antifungal,
+23,14,Antifungal,
+23,15,Antifungal,
+23,16,Chemical space,Enamine Hit Locator
+23,17,Chemical space,Enamine Hit Locator
+23,18,Chemical space,Enamine Hit Locator
+23,19,Chemical space,Medicinal chemistry (ChEMBL)
+23,20,Chemical space,Medicinal chemistry (ChEMBL)
+23,21,Chemical space,Medicinal chemistry (ChEMBL)
+23,22,ADMET,Metabolism and clearance
+23,23,ADMET,Metabolism and clearance
+23,24,ADMET,Metabolism and clearance
+23,25,ADMET,Metabolism and clearance
+23,26,ADMET,Metabolism and clearance
+23,27,ADMET,Metabolism and clearance
+23,28,ADMET,Metabolism and clearance
+23,29,ADMET,Metabolism and clearance
+23,30,Drug-likeness and synthesis,Synthetic accessibility
+23,31,Drug-likeness and synthesis,Synthetic accessibility
+23,32,Bacterial permeability and accumulation,Mycobacterial permeability
+23,33,Bacterial permeability and accumulation,Mycobacterial permeability
+23,34,Bacterial permeability and accumulation,Mycobacterial permeability
+23,35,Bacterial permeability and accumulation,Mycobacterial permeability
+23,36,Bacterial permeability and accumulation,Mycobacterial permeability
+23,37,Bacterial permeability and accumulation,Mycobacterial permeability
+24,0,Antiparasitic,Helminths
+24,1,Antiparasitic,Helminths
+24,2,Antiparasitic,Helminths
+24,3,Antiparasitic,Helminths
+24,4,Antiparasitic,Helminths
+24,5,Antiparasitic,Helminths
+24,6,Antifungal,
+24,7,Antifungal,
+24,8,Antifungal,
+24,9,Antifungal,
+24,10,Antifungal,
+24,11,Antifungal,
+24,12,Antifungal,
+24,13,Antifungal,
+24,14,Antifungal,
+24,15,Antifungal,
+24,16,Antifungal,
+24,17,ADMET,Toxicity
+24,18,ADMET,Toxicity
+24,19,ADMET,Toxicity
+24,20,ADMET,Toxicity
+24,21,ADMET,Toxicity
+24,22,ADMET,Metabolism and clearance
+24,23,ADMET,Metabolism and clearance
+24,24,ADMET,Metabolism and clearance
+24,25,ADMET,Metabolism and clearance
+24,26,ADMET,Metabolism and clearance
+24,27,ADMET,Metabolism and clearance
+24,28,ADMET,Metabolism and clearance
+24,29,ADMET,Metabolism and clearance
+24,30,Drug-likeness and synthesis,Synthetic accessibility
+24,31,Drug-likeness and synthesis,Synthetic accessibility
+24,32,Bacterial permeability and accumulation,Mycobacterial permeability
+24,33,Bacterial permeability and accumulation,Mycobacterial permeability
+24,34,Bacterial permeability and accumulation,Mycobacterial permeability
+24,35,Bacterial permeability and accumulation,Mycobacterial permeability
+24,36,Bacterial permeability and accumulation,Mycobacterial permeability
+24,37,Bacterial permeability and accumulation,Mycobacterial permeability
+25,0,Antiparasitic,Helminths
+25,1,Antiparasitic,Helminths
+25,2,Antiparasitic,Helminths
+25,3,Antiparasitic,Helminths
+25,4,Antiparasitic,Helminths
+25,5,Antiparasitic,Helminths
+25,6,Antifungal,
+25,7,Antifungal,
+25,8,Antifungal,
+25,9,Antifungal,
+25,10,Antifungal,
+25,11,Antifungal,
+25,12,Antifungal,
+25,13,Antifungal,
+25,14,Antifungal,
+25,15,Antifungal,
+25,16,Antifungal,
+25,17,ADMET,Toxicity
+25,18,ADMET,Toxicity
+25,19,ADMET,Toxicity
+25,20,ADMET,Toxicity
+25,21,ADMET,Toxicity
+25,22,ADMET,Toxicity
+25,23,ADMET,Metabolism and clearance
+25,24,ADMET,Metabolism and clearance
+25,25,ADMET,Metabolism and clearance
+25,26,ADMET,Metabolism and clearance
+25,27,ADMET,Metabolism and clearance
+25,28,ADMET,Metabolism and clearance
+25,29,Drug-likeness and synthesis,Synthetic accessibility
+25,30,Drug-likeness and synthesis,Synthetic accessibility
+25,31,Drug-likeness and synthesis,Synthetic accessibility
+25,32,Drug-likeness and synthesis,Synthetic accessibility
+25,33,Bacterial permeability and accumulation,Mycobacterial permeability
+25,34,Bacterial permeability and accumulation,Mycobacterial permeability
+25,35,Bacterial permeability and accumulation,Mycobacterial permeability
+25,36,Bacterial permeability and accumulation,Mycobacterial permeability
+25,37,Bacterial permeability and accumulation,Mycobacterial permeability
+26,0,Antiparasitic,Helminths
+26,1,Antiparasitic,Helminths
+26,2,Antiparasitic,Helminths
+26,3,Antiparasitic,Helminths
+26,4,Antiparasitic,Helminths
+26,5,Antiparasitic,Helminths
+26,6,Antiparasitic,Helminths
+26,7,Antifungal,
+26,8,Antifungal,
+26,9,Antifungal,
+26,10,Antifungal,
+26,11,Antifungal,
+26,12,Antifungal,
+26,13,Antifungal,
+26,14,Antifungal,
+26,15,Antifungal,
+26,16,ADMET,Toxicity
+26,17,ADMET,Toxicity
+26,18,ADMET,Toxicity
+26,19,ADMET,Toxicity
+26,20,ADMET,Toxicity
+26,21,ADMET,Toxicity
+26,22,ADMET,Toxicity
+26,23,ADMET,Toxicity
+26,24,ADMET,Metabolism and clearance
+26,25,ADMET,Metabolism and clearance
+26,26,ADMET,Metabolism and clearance
+26,27,ADMET,Metabolism and clearance
+26,28,ADMET,Metabolism and clearance
+26,29,Drug-likeness and synthesis,Synthetic accessibility
+26,30,Drug-likeness and synthesis,Synthetic accessibility
+26,31,Drug-likeness and synthesis,Synthetic accessibility
+26,32,Drug-likeness and synthesis,Synthetic accessibility
+26,33,Bacterial permeability and accumulation,Mycobacterial permeability
+26,34,Bacterial permeability and accumulation,Mycobacterial permeability
+26,35,Bacterial permeability and accumulation,Mycobacterial permeability
+26,36,Drug-likeness and synthesis,Molecular properties
+26,37,Drug-likeness and synthesis,Molecular properties
+27,0,Antiparasitic,Helminths
+27,1,Antiparasitic,Helminths
+27,2,Antiparasitic,Helminths
+27,3,Antiparasitic,Helminths
+27,4,Antiparasitic,Helminths
+27,5,Antiparasitic,Helminths
+27,6,Antiparasitic,Protozoa
+27,7,Antiparasitic,Protozoa
+27,8,Antiparasitic,Protozoa
+27,9,Antiparasitic,Protozoa
+27,10,Antiparasitic,Protozoa
+27,11,Antiparasitic,Protozoa
+27,12,Antifungal,
+27,13,Antifungal,
+27,14,Antifungal,
+27,15,Antifungal,
+27,16,ADMET,Toxicity
+27,17,ADMET,Toxicity
+27,18,ADMET,Toxicity
+27,19,ADMET,Toxicity
+27,20,ADMET,Toxicity
+27,21,ADMET,Toxicity
+27,22,ADMET,Toxicity
+27,23,ADMET,Toxicity
+27,24,ADMET,Toxicity
+27,25,ADMET,Metabolism and clearance
+27,26,ADMET,Metabolism and clearance
+27,27,ADMET,Metabolism and clearance
+27,28,Drug-likeness and synthesis,Synthetic accessibility
+27,29,Drug-likeness and synthesis,Synthetic accessibility
+27,30,Drug-likeness and synthesis,Synthetic accessibility
+27,31,Drug-likeness and synthesis,Synthetic accessibility
+27,32,Drug-likeness and synthesis,Synthetic accessibility
+27,33,Drug-likeness and synthesis,Molecular properties
+27,34,Drug-likeness and synthesis,Molecular properties
+27,35,Drug-likeness and synthesis,Molecular properties
+27,36,Drug-likeness and synthesis,Molecular properties
+27,37,Drug-likeness and synthesis,Molecular properties
+28,0,Antiparasitic,Helminths
+28,1,Antiparasitic,Helminths
+28,2,Antiparasitic,Helminths
+28,3,Antiparasitic,Helminths
+28,4,Antiparasitic,Helminths
+28,5,Antiparasitic,Helminths
+28,6,Antiparasitic,Protozoa
+28,7,Antiparasitic,Protozoa
+28,8,Antiparasitic,Protozoa
+28,9,Antiparasitic,Protozoa
+28,10,Antiparasitic,Protozoa
+28,11,Antiparasitic,Protozoa
+28,12,Antiparasitic,Protozoa
+28,13,Antiparasitic,Protozoa
+28,14,Antiparasitic,Protozoa
+28,15,Antiparasitic,Protozoa
+28,16,ADMET,Toxicity
+28,17,ADMET,Toxicity
+28,18,ADMET,Toxicity
+28,19,ADMET,Toxicity
+28,20,ADMET,Toxicity
+28,21,ADMET,Toxicity
+28,22,ADMET,Toxicity
+28,23,ADMET,Toxicity
+28,24,ADMET,Toxicity
+28,25,ADMET,Toxicity
+28,26,ADMET,Metabolism and clearance
+28,27,ADMET,Metabolism and clearance
+28,28,Drug-likeness and synthesis,Synthetic accessibility
+28,29,Drug-likeness and synthesis,Synthetic accessibility
+28,30,Drug-likeness and synthesis,Synthetic accessibility
+28,31,Drug-likeness and synthesis,Synthetic accessibility
+28,32,Drug-likeness and synthesis,Synthetic accessibility
+28,33,Drug-likeness and synthesis,Molecular properties
+28,34,Drug-likeness and synthesis,Molecular properties
+28,35,Drug-likeness and synthesis,Molecular properties
+28,36,Drug-likeness and synthesis,Molecular properties
+28,37,Drug-likeness and synthesis,Molecular properties
+29,0,Antiparasitic,Helminths
+29,1,Antiparasitic,Helminths
+29,2,Antiparasitic,Helminths
+29,3,Antiparasitic,Helminths
+29,4,Antiparasitic,Helminths
+29,5,Antiparasitic,Protozoa
+29,6,Antiparasitic,Protozoa
+29,7,Antiparasitic,Protozoa
+29,8,Antiparasitic,Protozoa
+29,9,Antiparasitic,Protozoa
+29,10,Antiparasitic,Protozoa
+29,11,Antiparasitic,Protozoa
+29,12,Antiparasitic,Protozoa
+29,13,Antiparasitic,Protozoa
+29,14,Antiparasitic,Protozoa
+29,15,Antiparasitic,Protozoa
+29,16,ADMET,Toxicity
+29,17,ADMET,Toxicity
+29,18,ADMET,Toxicity
+29,19,ADMET,Toxicity
+29,20,ADMET,Toxicity
+29,21,ADMET,Toxicity
+29,22,ADMET,Toxicity
+29,23,ADMET,Toxicity
+29,24,ADMET,Toxicity
+29,25,ADMET,"Absorption, solubility and distribution"
+29,26,ADMET,"Absorption, solubility and distribution"
+29,27,ADMET,"Absorption, solubility and distribution"
+29,28,ADMET,"Absorption, solubility and distribution"
+29,29,ADMET,"Absorption, solubility and distribution"
+29,30,Drug-likeness and synthesis,Synthetic accessibility
+29,31,Drug-likeness and synthesis,Synthetic accessibility
+29,32,Drug-likeness and synthesis,Molecular properties
+29,33,Drug-likeness and synthesis,Molecular properties
+29,34,Drug-likeness and synthesis,Molecular properties
+29,35,Drug-likeness and synthesis,Molecular properties
+29,36,Drug-likeness and synthesis,Molecular properties
+29,37,Drug-likeness and synthesis,Molecular properties
+30,0,Antiparasitic,Helminths
+30,1,Antiparasitic,Helminths
+30,2,Antiparasitic,Helminths
+30,3,Antiparasitic,Helminths
+30,4,Antiparasitic,Protozoa
+30,5,Antiparasitic,Protozoa
+30,6,Antiparasitic,Protozoa
+30,7,Antiparasitic,Protozoa
+30,8,Antiparasitic,Protozoa
+30,9,Antiparasitic,Protozoa
+30,10,Antiparasitic,Protozoa
+30,11,Antiparasitic,Protozoa
+30,12,Antiparasitic,Protozoa
+30,13,Antiparasitic,Protozoa
+30,14,Antiparasitic,Protozoa
+30,15,Antiparasitic,Protozoa
+30,16,ADMET,Toxicity
+30,17,ADMET,Toxicity
+30,18,ADMET,Toxicity
+30,19,ADMET,Toxicity
+30,20,ADMET,Toxicity
+30,21,ADMET,Toxicity
+30,22,ADMET,Toxicity
+30,23,ADMET,Toxicity
+30,24,ADMET,Toxicity
+30,25,ADMET,"Absorption, solubility and distribution"
+30,26,ADMET,"Absorption, solubility and distribution"
+30,27,ADMET,"Absorption, solubility and distribution"
+30,28,ADMET,"Absorption, solubility and distribution"
+30,29,ADMET,"Absorption, solubility and distribution"
+30,30,ADMET,"Absorption, solubility and distribution"
+30,31,ADMET,"Absorption, solubility and distribution"
+30,32,Drug-likeness and synthesis,Chemotypes and alerts
+30,33,Drug-likeness and synthesis,Molecular properties
+30,34,Drug-likeness and synthesis,Molecular properties
+30,35,Drug-likeness and synthesis,Molecular properties
+30,36,Drug-likeness and synthesis,Molecular properties
+30,37,Drug-likeness and synthesis,Molecular properties
+31,0,Antiparasitic,Helminths
+31,1,Antiparasitic,Helminths
+31,2,Antiparasitic,Helminths
+31,3,Antiparasitic,Protozoa
+31,4,Antiparasitic,Protozoa
+31,5,Antiparasitic,Protozoa
+31,6,Antiparasitic,Protozoa
+31,7,Antiparasitic,Protozoa
+31,8,Antiparasitic,Protozoa
+31,9,Antiparasitic,Protozoa
+31,10,Antiparasitic,Protozoa
+31,11,Antiparasitic,Protozoa
+31,12,Antiparasitic,Protozoa
+31,13,Antiparasitic,Protozoa
+31,14,Antiparasitic,Protozoa
+31,15,Antiparasitic,Protozoa
+31,16,Antiparasitic,Protozoa
+31,17,ADMET,Toxicity
+31,18,ADMET,Toxicity
+31,19,ADMET,Toxicity
+31,20,ADMET,Toxicity
+31,21,ADMET,Toxicity
+31,22,ADMET,Toxicity
+31,23,ADMET,Toxicity
+31,24,ADMET,"Absorption, solubility and distribution"
+31,25,ADMET,"Absorption, solubility and distribution"
+31,26,ADMET,"Absorption, solubility and distribution"
+31,27,ADMET,"Absorption, solubility and distribution"
+31,28,ADMET,"Absorption, solubility and distribution"
+31,29,ADMET,"Absorption, solubility and distribution"
+31,30,ADMET,"Absorption, solubility and distribution"
+31,31,ADMET,"Absorption, solubility and distribution"
+31,32,Drug-likeness and synthesis,Chemotypes and alerts
+31,33,Drug-likeness and synthesis,Chemotypes and alerts
+31,34,Drug-likeness and synthesis,Chemotypes and alerts
+31,35,Drug-likeness and synthesis,Chemotypes and alerts
+31,36,Drug-likeness and synthesis,Chemotypes and alerts
+31,37,Drug-likeness and synthesis,Chemotypes and alerts
+32,0,Antiparasitic,Helminths
+32,1,Antiparasitic,Helminths
+32,2,Antiparasitic,Protozoa
+32,3,Antiparasitic,Protozoa
+32,4,Antiparasitic,Protozoa
+32,5,Antiparasitic,Protozoa
+32,6,Antiparasitic,Protozoa
+32,7,Antiparasitic,Protozoa
+32,8,Antiparasitic,Protozoa
+32,9,Antiparasitic,Protozoa
+32,10,Antiparasitic,Protozoa
+32,11,Antiparasitic,Protozoa
+32,12,Antiparasitic,Protozoa
+32,13,Antiparasitic,Protozoa
+32,14,Antiparasitic,Protozoa
+32,15,Antiparasitic,Protozoa
+32,16,Antiparasitic,Protozoa
+32,17,ADMET,Toxicity
+32,18,ADMET,Toxicity
+32,19,ADMET,Toxicity
+32,20,ADMET,Toxicity
+32,21,ADMET,Toxicity
+32,22,ADMET,Toxicity
+32,23,ADMET,Toxicity
+32,24,ADMET,"Absorption, solubility and distribution"
+32,25,ADMET,"Absorption, solubility and distribution"
+32,26,ADMET,"Absorption, solubility and distribution"
+32,27,ADMET,"Absorption, solubility and distribution"
+32,28,ADMET,"Absorption, solubility and distribution"
+32,29,ADMET,"Absorption, solubility and distribution"
+32,30,ADMET,"Absorption, solubility and distribution"
+32,31,ADMET,"Absorption, solubility and distribution"
+32,32,ADMET,"Absorption, solubility and distribution"
+32,33,Drug-likeness and synthesis,Chemotypes and alerts
+32,34,Drug-likeness and synthesis,Chemotypes and alerts
+32,35,Drug-likeness and synthesis,Chemotypes and alerts
+32,36,Drug-likeness and synthesis,Chemotypes and alerts
+32,37,Drug-likeness and synthesis,Chemotypes and alerts
+33,0,Antiparasitic,Helminths
+33,1,Antiparasitic,Protozoa
+33,2,Antiparasitic,Protozoa
+33,3,Antiparasitic,Protozoa
+33,4,Antiparasitic,Protozoa
+33,5,Antiparasitic,Protozoa
+33,6,Antiparasitic,Protozoa
+33,7,Antiparasitic,Protozoa
+33,8,Antiparasitic,Protozoa
+33,9,Antiparasitic,Protozoa
+33,10,Antiparasitic,Protozoa
+33,11,Antiparasitic,Protozoa
+33,12,Antiparasitic,Protozoa
+33,13,Antiparasitic,Protozoa
+33,14,Antiparasitic,Protozoa
+33,15,Antiparasitic,Protozoa
+33,16,Antiparasitic,Protozoa
+33,17,ADMET,Toxicity
+33,18,ADMET,Toxicity
+33,19,ADMET,Toxicity
+33,20,ADMET,Toxicity
+33,21,ADMET,Toxicity
+33,22,ADMET,Toxicity
+33,23,ADMET,"Absorption, solubility and distribution"
+33,24,ADMET,"Absorption, solubility and distribution"
+33,25,ADMET,"Absorption, solubility and distribution"
+33,26,ADMET,"Absorption, solubility and distribution"
+33,27,ADMET,"Absorption, solubility and distribution"
+33,28,ADMET,"Absorption, solubility and distribution"
+33,29,ADMET,"Absorption, solubility and distribution"
+33,30,ADMET,"Absorption, solubility and distribution"
+33,31,ADMET,"Absorption, solubility and distribution"
+33,32,ADMET,"Absorption, solubility and distribution"
+33,33,Drug-likeness and synthesis,Chemotypes and alerts
+33,34,Drug-likeness and synthesis,Chemotypes and alerts
+33,35,Drug-likeness and synthesis,Chemotypes and alerts
+33,36,Antibiotic classes,Antibiotic classes
+33,37,Antibiotic classes,Antibiotic classes
+34,0,Antiparasitic,Protozoa
+34,1,Antiparasitic,Protozoa
+34,2,Antiparasitic,Protozoa
+34,3,Antiparasitic,Protozoa
+34,4,Antiparasitic,Protozoa
+34,5,Antiparasitic,Protozoa
+34,6,Antiparasitic,Protozoa
+34,7,Antiparasitic,Protozoa
+34,8,Antiparasitic,Protozoa
+34,9,Antiparasitic,Protozoa
+34,10,Antiparasitic,Protozoa
+34,11,Antiparasitic,Protozoa
+34,12,Antiparasitic,Protozoa
+34,13,Antiparasitic,Protozoa
+34,14,Antiparasitic,Protozoa
+34,15,Antiparasitic,Protozoa
+34,16,Antiparasitic,Protozoa
+34,17,Antiparasitic,Protozoa
+34,18,ADMET,Toxicity
+34,19,ADMET,Toxicity
+34,20,ADMET,Toxicity
+34,21,ADMET,Toxicity
+34,22,ADMET,Cardiotoxicity
+34,23,ADMET,"Absorption, solubility and distribution"
+34,24,ADMET,"Absorption, solubility and distribution"
+34,25,ADMET,"Absorption, solubility and distribution"
+34,26,ADMET,"Absorption, solubility and distribution"
+34,27,ADMET,"Absorption, solubility and distribution"
+34,28,ADMET,"Absorption, solubility and distribution"
+34,29,ADMET,"Absorption, solubility and distribution"
+34,30,ADMET,"Absorption, solubility and distribution"
+34,31,ADMET,"Absorption, solubility and distribution"
+34,32,ADMET,"Absorption, solubility and distribution"
+34,33,Antibiotic classes,Antibiotic classes
+34,34,Antibiotic classes,Antibiotic classes
+34,35,Antibiotic classes,Antibiotic classes
+34,36,Antibiotic classes,Antibiotic classes
+34,37,Antibiotic classes,Antibiotic classes
+35,0,Antiparasitic,Protozoa
+35,1,Antiparasitic,Protozoa
+35,2,Antiparasitic,Protozoa
+35,3,Antiparasitic,Protozoa
+35,4,Antiparasitic,Protozoa
+35,5,Antiparasitic,Protozoa
+35,6,Antiparasitic,Protozoa
+35,7,Antiparasitic,Protozoa
+35,8,Antiparasitic,Protozoa
+35,9,Antiparasitic,Protozoa
+35,10,Antiparasitic,Protozoa
+35,11,Antiparasitic,Protozoa
+35,12,Antiparasitic,Protozoa
+35,13,Antiparasitic,Protozoa
+35,14,Antiparasitic,Protozoa
+35,15,Antiparasitic,Protozoa
+35,16,Antiparasitic,Protozoa
+35,17,Antiparasitic,Protozoa
+35,18,ADMET,Cardiotoxicity
+35,19,ADMET,Cardiotoxicity
+35,20,ADMET,Cardiotoxicity
+35,21,ADMET,Cardiotoxicity
+35,22,ADMET,Cardiotoxicity
+35,23,ADMET,"Absorption, solubility and distribution"
+35,24,ADMET,"Absorption, solubility and distribution"
+35,25,ADMET,"Absorption, solubility and distribution"
+35,26,ADMET,"Absorption, solubility and distribution"
+35,27,ADMET,"Absorption, solubility and distribution"
+35,28,ADMET,"Absorption, solubility and distribution"
+35,29,ADMET,"Absorption, solubility and distribution"
+35,30,ADMET,"Absorption, solubility and distribution"
+35,31,ADMET,"Absorption, solubility and distribution"
+35,32,ADMET,"Absorption, solubility and distribution"
+35,33,Antibiotic classes,Antibiotic classes
+35,34,Antibiotic classes,Antibiotic classes
+35,35,Antibiotic classes,Antibiotic classes
+35,36,Antibiotic classes,Antibiotic classes
+35,37,Antibiotic classes,Antibiotic classes
+36,0,Antiparasitic,Protozoa
+36,1,Antiparasitic,Protozoa
+36,2,Antiparasitic,Protozoa
+36,3,Antiparasitic,Protozoa
+36,4,Antiparasitic,Protozoa
+36,5,Antiparasitic,Protozoa
+36,6,Antiparasitic,Protozoa
+36,7,Antiparasitic,Protozoa
+36,8,Antiparasitic,Protozoa
+36,9,Antiparasitic,Protozoa
+36,10,Antiparasitic,Protozoa
+36,11,Antiparasitic,Protozoa
+36,12,Antiparasitic,Protozoa
+36,13,Antiparasitic,Protozoa
+36,14,Antiparasitic,Protozoa
+36,15,Antiparasitic,Protozoa
+36,16,Antiparasitic,Protozoa
+36,17,ADMET,Cardiotoxicity
+36,18,ADMET,Cardiotoxicity
+36,19,ADMET,Cardiotoxicity
+36,20,ADMET,Cardiotoxicity
+36,21,ADMET,Cardiotoxicity
+36,22,ADMET,Cardiotoxicity
+36,23,ADMET,"Absorption, solubility and distribution"
+36,24,ADMET,"Absorption, solubility and distribution"
+36,25,ADMET,"Absorption, solubility and distribution"
+36,26,ADMET,"Absorption, solubility and distribution"
+36,27,ADMET,"Absorption, solubility and distribution"
+36,28,ADMET,"Absorption, solubility and distribution"
+36,29,ADMET,"Absorption, solubility and distribution"
+36,30,ADMET,"Absorption, solubility and distribution"
+36,31,ADMET,"Absorption, solubility and distribution"
+36,32,Antibiotic classes,Antibiotic classes
+36,33,Antibiotic classes,Antibiotic classes
+36,34,Antibiotic classes,Antibiotic classes
+36,35,Antibiotic classes,Antibiotic classes
+36,36,Antibiotic classes,Antibiotic classes
+36,37,Antibiotic classes,Antibiotic classes
+37,0,Antiparasitic,Protozoa
+37,1,Antiparasitic,Protozoa
+37,2,Antiparasitic,Protozoa
+37,3,Antiparasitic,Protozoa
+37,4,Antiparasitic,Protozoa
+37,5,Antiparasitic,Protozoa
+37,6,Antiparasitic,Protozoa
+37,7,Antiparasitic,Protozoa
+37,8,Antiparasitic,Protozoa
+37,9,Antiparasitic,Protozoa
+37,10,Antiparasitic,Protozoa
+37,11,Antiparasitic,Protozoa
+37,12,Antiparasitic,Protozoa
+37,13,Antiparasitic,Protozoa
+37,14,Antiparasitic,Protozoa
+37,15,Antiparasitic,Protozoa
+37,16,Antiparasitic,Protozoa
+37,17,ADMET,Cardiotoxicity
+37,18,ADMET,Cardiotoxicity
+37,19,ADMET,Cardiotoxicity
+37,20,ADMET,Cardiotoxicity
+37,21,ADMET,Cardiotoxicity
+37,22,ADMET,Cardiotoxicity
+37,23,ADMET,Cardiotoxicity
+37,24,ADMET,"Absorption, solubility and distribution"
+37,25,ADMET,"Absorption, solubility and distribution"
+37,26,ADMET,"Absorption, solubility and distribution"
+37,27,ADMET,"Absorption, solubility and distribution"
+37,28,ADMET,"Absorption, solubility and distribution"
+37,29,ADMET,"Absorption, solubility and distribution"
+37,30,ADMET,"Absorption, solubility and distribution"
+37,31,ADMET,"Absorption, solubility and distribution"
+37,32,Antibiotic classes,Antibiotic classes
+37,33,Antibiotic classes,Antibiotic classes
+37,34,Antibiotic classes,Antibiotic classes
+37,35,Antibiotic classes,Antibiotic classes
+37,36,Antibiotic classes,Antibiotic classes
+37,37,Antibiotic classes,Antibiotic classes

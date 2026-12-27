@@ -218,10 +218,18 @@ def draw_sheet(ax, geo, tint=None, colors=None, tiles=False, border=None):
     halo = [patheffects.withStroke(linewidth=2.2, foreground="white", alpha=0.9)]
     for nm in geo["names"]:
         if nm["kind"] == "country":
-            text = " ".join(nm["text"].upper())
-            fs = float(
-                np.clip(0.8 * nm["length"] * ppc / (len(nm["text"]) * 0.95), 4.5, 9.0)
-            )
+            sep = " "
+            text = sep.join(nm["text"].upper())
+            size = 0.8 * nm["length"] * ppc / (len(nm["text"]) * 0.95)
+            words = nm["text"].upper().split()
+            if size < 4.5 and len(words) > 1:
+                # A small country whose name does not fit on one line at the smallest size (Antibiotic classes
+                # after the 2026-12-15 weights): two letterspaced lines, so the name stays inside its territory.
+                cut = len(words) // 2
+                lines = (" ".join(words[:cut]), " ".join(words[cut:]))
+                text = "\n".join(sep.join(line) for line in lines)
+                size = 0.8 * nm["length"] * ppc / (max(map(len, lines)) * 0.95)
+            fs = float(np.clip(size, 4.5, 9.0))
             ax.text(
                 nm["x"],
                 nm["y"],
@@ -325,6 +333,9 @@ class BaseMapPlot(BasePlot):
 #: Contour hierarchy on the stretched field: thin every 2.5%, index every 10%, bold at 50%.
 CONTOUR_STEP = 0.025
 INDEX_STEP = 0.10
+#: Extra thin lines on the summits (user, 2026-12-15): every 0.005 above 0.92, so the pale top keeps its relief.
+SUMMIT_FROM = 0.92
+SUMMIT_STEP = 0.005
 
 
 def draw_terrain(ax, t, rgb, shape, flat=False, line_scale=1.0):
@@ -356,15 +367,42 @@ def draw_terrain(ax, t, rgb, shape, flat=False, line_scale=1.0):
     xs = (np.arange(nx) + 0.5) / nx * nc
     ys = (np.arange(ny) + 0.5) / ny * nr
     thin = np.arange(CONTOUR_STEP, 1.0, CONTOUR_STEP)
+    summit = [
+        v
+        for v in np.arange(SUMMIT_FROM + SUMMIT_STEP, 1.0, SUMMIT_STEP)
+        if not np.isclose(v / CONTOUR_STEP, round(v / CONTOUR_STEP))
+    ]
+    thin = np.sort(np.concatenate([thin, summit]))
     index = np.arange(INDEX_STEP, 1.0, INDEX_STEP)
     ax.contour(
-        xs, ys, t, levels=thin, colors=ATLAS_CONTOUR, linewidths=0.12 * line_scale, alpha=0.30, zorder=2
+        xs,
+        ys,
+        t,
+        levels=thin,
+        colors=ATLAS_CONTOUR,
+        linewidths=0.12 * line_scale,
+        alpha=0.30,
+        zorder=2,
     )
     ax.contour(
-        xs, ys, t, levels=index, colors=ATLAS_CONTOUR, linewidths=0.28 * line_scale, alpha=0.55, zorder=2
+        xs,
+        ys,
+        t,
+        levels=index,
+        colors=ATLAS_CONTOUR,
+        linewidths=0.28 * line_scale,
+        alpha=0.55,
+        zorder=2,
     )
     ax.contour(
-        xs, ys, t, levels=[0.5], colors=ATLAS_CONTOUR_MID, linewidths=0.55 * line_scale, alpha=0.85, zorder=2
+        xs,
+        ys,
+        t,
+        levels=[0.5],
+        colors=ATLAS_CONTOUR_MID,
+        linewidths=0.55 * line_scale,
+        alpha=0.85,
+        zorder=2,
     )
 
 

@@ -160,8 +160,14 @@ def build_geography(
         return _build_segment_geography(
             layout, grid, lattices=lattices, res=res, seed=seed
         )
-    rows = layout["row"].to_numpy()
-    cols = layout["col"].to_numpy()
+    # A layout in sub-cells (step 20 since 2026-12-15) gives row and col in cells and the sub-cell side ``size``.
+    sub = round(1.0 / layout["size"].iloc[0]) if "size" in layout else 1
+    if res % sub:
+        raise ValueError(
+            f"res ({res}) must be a multiple of the sub-cells per cell ({sub})"
+        )
+    rows = np.rint(layout["row"].to_numpy() * sub).astype(int)
+    cols = np.rint(layout["col"].to_numpy() * sub).astype(int)
     countries = layout["country"].to_numpy()
     provinces = layout["province"].fillna("").to_numpy()
     nr, nc = (grid, grid) if np.isscalar(grid) else tuple(grid)
@@ -173,15 +179,17 @@ def build_geography(
 
     # Sea first: territories are shaped on land only, so a large empty sea does not claim land pieces.
     empty = np.ones((nr, nc), bool)
-    empty[rows, cols] = False
+    empty[rows // sub, cols // sub] = False
     sea, sea_rings = build_sea(empty, res, seed=seed)
     land = ~sea
 
     def score_field(sel):
-        ind = np.zeros((nr, nc))
+        ind = np.zeros((nr * sub, nc * sub))
         ind[rows[sel], cols[sel]] = 1.0
         return gaussian_filter(
-            np.kron(ind, np.ones((res, res))), smooth * res, mode="nearest"
+            np.kron(ind, np.ones((res // sub, res // sub))),
+            smooth * res,
+            mode="nearest",
         )
 
     def wiggle():
@@ -484,11 +492,16 @@ def build_tiles(
             w = np.ones(len(ids))
         else:
             ids = sorted(set(tiles[rows]), key=index.get)
+            half = layout["size"].to_numpy()[rows] / 2 if "size" in layout else 0.5
             start = np.array(
                 [
                     [
-                        layout["col"].to_numpy()[rows[tiles[rows] == t]].mean() + 0.5,
-                        layout["row"].to_numpy()[rows[tiles[rows] == t]].mean() + 0.5,
+                        (layout["col"].to_numpy()[rows] + half)[
+                            tiles[rows] == t
+                        ].mean(),
+                        (layout["row"].to_numpy()[rows] + half)[
+                            tiles[rows] == t
+                        ].mean(),
                     ]
                     for t in ids
                 ]
@@ -1286,7 +1299,9 @@ def atlas_geography(layout, tiles, use_cache=True):
         ]
         for province, model in ATLAS_CHEM_PROVINCES
     }
-    grid = int(layout[["row", "col"]].to_numpy().max()) + 1
+    grid = int(
+        np.ceil((layout[["row", "col"]].max(axis=1) + layout.get("size", 1.0)).max())
+    )
     params = {
         "res": ATLAS_GEO_RES,
         "seed": ATLAS_GEO_SEED,

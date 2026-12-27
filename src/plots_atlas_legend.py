@@ -19,8 +19,8 @@ from plots_atlas_terrain import INK, draw_sheet, pale
 WIDTH_MM = 60.0
 HEIGHT_MM = 90.0
 PAD = 1.2
-MAP_MM = 56.5  # the miniature is a square of this side, centred
-KEY_TOP = PAD + MAP_MM + 1.8
+MAP_MM = 55.925  # the miniature is a square of this side, centred; its bottom is level with the top of the 15-map panel's third row (user, 2026-12-08)
+KEY_TOP = 59.5  # fixed, so the key still ends level with the 15-map colour key
 FRAME_LW = 0.6  # pt, the one border of the miniature
 FONT = 5.0  # pt, the house annotation size (stylia FONTSIZE_SMALL)
 NUM_FONT = 5.0  # pt, province numbers on the miniature and in the key chips
