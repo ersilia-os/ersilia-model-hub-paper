@@ -38,7 +38,7 @@ eosvc download --path output/19_endpoint_pairs
 | 3 | 07–10 score matrices and endpoint analyses, 11 confounders, 12 E. coli endpoint map, 13–16 projections, 17 eosquality |
 | 4 | 18–19 endpoint cache and pairs, 20–22 endpoints atlas, 23–24 atlas legend and compound panels |
 | Not yet placed | 25–26 MolPort compound selection, 27–29 literature compounds, 30–31 terrain models |
-| Supplementary | x01 ChEMBL curation, x02 model summary table, x03 LazyQSAR benchmark |
+| Supplementary | x01 ChEMBL curation, x02 model summary table, x03 LazyQSAR benchmark, 36 eosquality training similarity (Extended Data Fig. 5; made in [eosquality](https://github.com/ersilia-os/eosquality)) |
 
 Details per script, with the decisions behind them: [`scripts/README.md`](scripts/README.md). Figure format and layout rules: [`docs/figure_conventions.md`](docs/figure_conventions.md). Outputs land in `output/NN_<name>/` (tables, plus `png/` and `pdf/` figures).
 

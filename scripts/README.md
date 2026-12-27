@@ -5,7 +5,7 @@ layouts) live in [`docs/figure_conventions.md`](../docs/figure_conventions.md).
 
 **Order and figures (renumbered 2026-12-05 by figure; on 2026-12-06 step 14, the pathogen endpoint matrix, was retired and steps 15–25 became 14–24; on 2026-12-07 steps 05–06, the cluster predictions, were removed, their outputs moved to `data/raw/chembl_predictions/`, and steps 07–24 became 05–22):** 00 inputs · **Figure 1:** 01, 02 · **Figure 2:** 03–06
 · **Figure 3:** 07–17 · **Figure 4:** 18–22 · **Supplementary:**
-x01 (ChEMBL curation, Sup. Fig. 1), x02 (summary table), x03 (LazyQSAR benchmark).
+x01 (ChEMBL curation, Sup. Fig. 1), x02 (summary table), x03 (LazyQSAR benchmark), 36 (eosquality training similarity, Extended Data Fig. 5).
 
 **Old → new numbers (2026-12-05):** 01b→02 · 02→x01 · 03b→04 · 04→05 · 04b→06 · 05→07 · 06→08 · 07→09 · 08→10 ·
 09→11 · 10→12 · 14→13 · 15→14 · 15b→15 · 11→16 · 12→17 · 12b→18 · 13→19 · 16→20 · 16b→21 · 16c→22 · 17→23 ·
@@ -4000,6 +4000,21 @@ the same. The colour key (80 mm, centred under the pipeline; the main row was ra
 to make room) has a flat bottom and a height at each value equal to the dot diameter (now a straight wedge), true to scale; ticks at each doubling, labelled 8×, 4×, 2×, 1× (MolPort), 2×, 4×, 8×, and Lower and Higher at its ends. Top left: one
 line per step (F1 to F6, text only) and a band-width key under it, left-aligned (stubs for 10², 10⁴, 10⁶, "compounds" beside them at mid-height). Under each band, its first three model IDs, then "+n" for the rest. All text is stylia's `FONTSIZE_SMALL` (5 pt in the print format). The atlas geometry is cached in `output/34_molport_pipeline/cache/`, keyed on step 20's layout and
 tiles files, so a re-render takes seconds instead of a minute.
+
+## 36_eosquality_examples.py
+Extended Data Fig. 5 (`SupFigEosquality`): similarity of five compound libraries (1,000 molecules each: reference
+library sample, drugs, natural products, synthetic, inert) to the training sets of eos4e40, eos3804, eos42ez and
+eos7m30. a: Tanimoto similarity, raw and percentile; b: physchem similarity, raw and percentile.
+**Made in eosquality, not here (user decision 2026-12-27):** the figure is eosquality's `training` figure
+(`scripts/figures/score_distributions.py`, added in eosquality commit `c529de4`), drawn from eosquality's example scores
+(`scripts/run_all_scores.sh` there). This step runs that script from a local eosquality clone (`../eosquality`, or
+`EOSQUALITY_REPO`) and copies the PNG and PDF to `output/36_eosquality_examples/{png,pdf}/`, with the eosquality commit
+in `source.json`. The scores are fetched once inside the clone (`eosvc download --path data/examples/scores`, about
+40 MB); this repo downloads nothing. The figure keeps eosquality's own style (slide format, with panel letters),
+not this repo's figure conventions (user decision 2026-12-27).
+Not the same data as step 17: step 17 scores 10,000 library molecules against every Figure-3 model, and the
+manuscript's main-text ranges (median 5-NN Tanimoto 0.16–0.38 for the library, 0.37–0.77 within training sets)
+come from step 17.
 
 ## 29_literature_novelty_gradient.py
 Compares Hub recognition across the `gradient` tiers. **Primary readout, fixed before the
