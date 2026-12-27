@@ -3943,6 +3943,15 @@ pathogen-specific signal from compounds that score high on every model.
 **Tier contrast:** a one-sided Mann-Whitney U test (seen > new_class), reported as descriptive
 only: there are 4 seen compounds, and no significance threshold is applied.
 
+## 35_molport_selection_table.py
+Supplementary Table 2: the 494 MolPort compounds selected at the end of a branch of the step 26 tree (168 malaria, 109
+broad spectrum, 217 narrow spectrum; no overlap), with the raw values of the 107 model outputs that any step filters on
+and one 0/1 column per branch. Writes `output/35_molport_selection_table/supplementary_table_2.csv`.
+**MolPort IDs:** step 26 has no ID for 25 compounds, in chunks where standardization dropped molecules and shifted the
+rows. Each is recovered by structure (largest fragment, neutralized, canonical SMILES) among the catalogue rows it can
+come from; exactly one must match. All 494 IDs are then checked the same way against the catalogue.
+**Repeated structures:** five pairs share a standardized SMILES under two MolPort IDs; both entries are kept.
+
 ## x01_chembl_data_curation.py
 Reproduces the ChEMBL data-curation story (upstream step 27 of `chembl-antimicrobial-tasks`) as 15
 individual panels, rebuilt **entirely from the staged summary CSVs** in `data/raw/chembl_curation/`
