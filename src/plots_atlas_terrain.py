@@ -336,6 +336,10 @@ INDEX_STEP = 0.10
 #: Extra thin lines on the summits (user, 2026-12-15): every 0.005 above 0.92, so the pale top keeps its relief.
 SUMMIT_FROM = 0.92
 SUMMIT_STEP = 0.005
+# Contour lines are rasterised into the PDF at the save resolution (600 dpi; user, 2026-12-27): at 0.05-0.22 pt they are
+# thinner than a screen pixel, and PDF viewers draw such lines one pixel wide, so the ~50 levels per map darkened the
+# vector copy of the maps. Rasterised, the PDF looks like the PNG; borders, labels and keys stay vector.
+RASTER_CONTOURS = True
 
 
 def draw_terrain(ax, t, rgb, shape, flat=False, line_scale=1.0):
@@ -383,6 +387,7 @@ def draw_terrain(ax, t, rgb, shape, flat=False, line_scale=1.0):
         linewidths=0.12 * line_scale,
         alpha=0.30,
         zorder=2,
+        rasterized=RASTER_CONTOURS,
     )
     ax.contour(
         xs,
@@ -393,6 +398,7 @@ def draw_terrain(ax, t, rgb, shape, flat=False, line_scale=1.0):
         linewidths=0.28 * line_scale,
         alpha=0.55,
         zorder=2,
+        rasterized=RASTER_CONTOURS,
     )
     ax.contour(
         xs,
@@ -403,6 +409,7 @@ def draw_terrain(ax, t, rgb, shape, flat=False, line_scale=1.0):
         linewidths=0.55 * line_scale,
         alpha=0.85,
         zorder=2,
+        rasterized=RASTER_CONTOURS,
     )
 
 
