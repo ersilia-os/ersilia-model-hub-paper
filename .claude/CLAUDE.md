@@ -32,7 +32,7 @@ This is the by-default structure of the repository. Not all folders are mandator
 
 - **Feed figures from summary CSVs, not raw datasets.** A figure's data must come from a small pre-aggregated CSV; if the needed summary doesn't exist in the source repo, create it there (a small export) and stage only that via `scripts/00_download_data.py` — never copy full per-molecule datasets into this repo.
 
-- Scripts in `scripts/` must be numbered sequentially (`01_preprocess.py`, `02_train.py`, ...) and outputs in `output/` should follow the same numbering. Main-text figures come first, in figure order; scripts that only feed supplementary figures or tables take an `x` prefix (`x01_`, `x02_`, ...) after the main sequence. Exception: `35_molport_selection_table.py` (Supplementary Table 2) keeps a main number, as it is the final result of the MolPort screening (steps 25, 26 and 34).
+- Scripts in `scripts/` must be numbered sequentially (`01_preprocess.py`, `02_train.py`, ...) and outputs in `output/` should follow the same numbering. Main-text figures come first, in figure order; scripts that only feed supplementary figures or tables take an `x` prefix (`x01_`, `x02_`, ...) after the main sequence. Exception: `35_molport_selection_table.py` (Supplementary Information Table 2) keeps a main number, as it is the final result of the MolPort screening (steps 25, 26 and 34).
 
 - Do **not** create new folders at the root level outside the ones listed above.
 

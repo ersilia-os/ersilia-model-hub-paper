@@ -1,4 +1,4 @@
-"""Step 35 - Supplementary Table 2: the MolPort compounds selected at the end of a branch, with every pipeline endpoint.
+"""Step 35 - Supplementary Information Table 2: the MolPort compounds selected at the end of a branch, with every pipeline endpoint.
 
 One row per compound in a leaf of the step 26 selection tree: malaria (molport_ab), broad spectrum (molport_acdf)
 and narrow spectrum (molport_acde), in that order and in step 26 rank order. Columns: MolPort ID, standardized
@@ -21,7 +21,7 @@ config/molport_chunk_sizes.csv                                      (rows per st
 
 Outputs
 -------
-output/35_molport_selection_table/supplementary_table_2.csv
+output/35_molport_selection_table/supplementary_information_table_2.csv
 """
 
 import os
@@ -193,7 +193,7 @@ def main():
     n_empty = int(table.isna().sum().sum())
     if n_empty:
         print(f"  WARNING: {n_empty} empty cells, left as they are")
-    path = os.path.join(output_dir, "supplementary_table_2.csv")
+    path = os.path.join(output_dir, "supplementary_information_table_2.csv")
     table.to_csv(path, index=False)
     print(f"  -> {path}  ({len(table)} compounds, {len(columns)} endpoints)")
     print(table[list(BRANCHES)].sum().to_string())

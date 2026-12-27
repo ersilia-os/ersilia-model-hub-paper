@@ -3944,9 +3944,9 @@ pathogen-specific signal from compounds that score high on every model.
 only: there are 4 seen compounds, and no significance threshold is applied.
 
 ## 35_molport_selection_table.py
-Supplementary Table 2: the 494 MolPort compounds selected at the end of a branch of the step 26 tree (168 malaria, 109
+Supplementary Information Table 2: the 494 MolPort compounds selected at the end of a branch of the step 26 tree (168 malaria, 109
 broad spectrum, 217 narrow spectrum; no overlap), with the raw values of the 107 model outputs that any step filters on
-and one 0/1 column per branch. Writes `output/35_molport_selection_table/supplementary_table_2.csv`.
+and one 0/1 column per branch. Writes `output/35_molport_selection_table/supplementary_information_table_2.csv`.
 **MolPort IDs:** step 26 has no ID for 25 compounds, in chunks where standardization dropped molecules and shifted the
 rows. Each is recovered by structure (largest fragment, neutralized, canonical SMILES) among the catalogue rows it can
 come from; exactly one must match. All 494 IDs are then checked the same way against the catalogue.
