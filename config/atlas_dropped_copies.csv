@@ -1,5 +1,5 @@
-# Columns left off the endpoint atlas (user sign-off 2026-12-15; found by scripts/x04_atlas_layout_audit.py,
-# x04_pure_copies.csv): pure copies of another column of their model (the column in copy_of keeps its tile), the
+# Columns left off the endpoint atlas (user sign-off 2026-12-15; found by scripts/x09_atlas_layout_audit.py,
+# x09_pure_copies.csv): pure copies of another column of their model (the column in copy_of keeps its tile), the
 # reverse of one (eos526j:number_of_steps) and applicability-domain flags whose top compounds are arbitrary ties.
 endpoint,copy_of,abs_spearman,reason
 eos526j:number_of_precursors_in_stock,eos526j:number_of_precursors,1.0,transform of another column of the same model (|Spearman| >= 0.999)

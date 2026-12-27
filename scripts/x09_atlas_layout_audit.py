@@ -1,4 +1,4 @@
-"""Supplementary x04 — audit of the endpoint atlas layout (step 20): merges, tile sizes, arrangement, borders.
+"""Supplementary x09 — audit of the endpoint atlas layout (step 20): merges, tile sizes, arrangement, borders.
 
 Read-only check of the step 20 outputs, made to answer four questions (user, 2026-12-15):
 
@@ -12,19 +12,19 @@ Read-only check of the step 20 outputs, made to answer four questions (user, 202
 
 Models: none run here; inputs are the step 19 pair statistics and the step 20 outputs.
 
-    python x04_atlas_layout_audit.py [--layout-dir output/20_endpoint_atlas_layout] [--out-name current]
+    python x09_atlas_layout_audit.py [--layout-dir output/20_endpoint_atlas_layout] [--out-name current]
 
-Outputs (output/x04_atlas_layout_audit/<out-name>/)
-    x04_merged_tiles.csv        tile, endpoint, own province, tile province, mean and min affinity in the tile
-    x04_pure_copies.csv         copy pairs within a model, with the column proposed to keep
-    x04_tile_size_factors.csv   per column: tier weight, damping, footprint, endpoint factor, divisor, cap
-    x04_size_variance.csv       share of the variance of log weight that each factor carries
-    x04_arrangement.csv         neighbour affinity, the two shuffle nulls, robustness Jaccards
-    x04_decay.csv               mean affinity by grid distance between tile centres
-    x04_borders.csv             adjacent province pairs: touching-pair against all-pair affinity
-    x04_province_neighbours.csv per province: its most similar provinces, and whether they touch
-    x04_misplaced.csv           columns whose top partners mostly sit in another province
-    x04_summary.json            the headline numbers
+Outputs (output/x09_atlas_layout_audit/<out-name>/)
+    x09_merged_tiles.csv        tile, endpoint, own province, tile province, mean and min affinity in the tile
+    x09_pure_copies.csv         copy pairs within a model, with the column proposed to keep
+    x09_tile_size_factors.csv   per column: tier weight, damping, footprint, endpoint factor, divisor, cap
+    x09_size_variance.csv       share of the variance of log weight that each factor carries
+    x09_arrangement.csv         neighbour affinity, the two shuffle nulls, robustness Jaccards
+    x09_decay.csv               mean affinity by grid distance between tile centres
+    x09_borders.csv             adjacent province pairs: touching-pair against all-pair affinity
+    x09_province_neighbours.csv per province: its most similar provinces, and whether they touch
+    x09_misplaced.csv           columns whose top partners mostly sit in another province
+    x09_summary.json            the headline numbers
 """
 
 import argparse
@@ -73,7 +73,7 @@ args = parser.parse_args()
 
 config_dir = os.path.join(root, "..", "config")
 pairs_dir = os.path.join(root, "..", "output", "19_endpoint_pairs")
-output_dir = os.path.join(root, "..", "output", "x04_atlas_layout_audit", args.out_name)
+output_dir = os.path.join(root, "..", "output", "x09_atlas_layout_audit", args.out_name)
 os.makedirs(output_dir, exist_ok=True)
 
 TAIL_K = 10_000
@@ -505,7 +505,7 @@ def main():
     }
 
     mg = merges(members, aff, tiles)
-    mg.round(4).to_csv(os.path.join(output_dir, "x04_merged_tiles.csv"), index=False)
+    mg.round(4).to_csv(os.path.join(output_dir, "x09_merged_tiles.csv"), index=False)
     summary["multi_column_tiles"] = int(mg["tile"].nunique()) if len(mg) else 0
     summary["columns_in_multi_column_tiles"] = len(mg)
     summary["columns_moved_to_another_province"] = (
@@ -513,17 +513,17 @@ def main():
     )
 
     pc = pure_copies(members, aff, rho, tiers)
-    pc.round(5).to_csv(os.path.join(output_dir, "x04_pure_copies.csv"), index=False)
+    pc.round(5).to_csv(os.path.join(output_dir, "x09_pure_copies.csv"), index=False)
     drop = (set(pc["a"]) | set(pc["b"])) - set(pc["group_keep"]) if len(pc) else set()
     summary["pure_copy_pairs"] = len(pc)
     summary["pure_copies_to_drop"] = len(drop)
 
     sf = size_factors(members, tiers)
     sf.round(5).to_csv(
-        os.path.join(output_dir, "x04_tile_size_factors.csv"), index=False
+        os.path.join(output_dir, "x09_tile_size_factors.csv"), index=False
     )
     sv = size_variance(sf)
-    sv.round(4).to_csv(os.path.join(output_dir, "x04_size_variance.csv"), index=False)
+    sv.round(4).to_csv(os.path.join(output_dir, "x09_size_variance.csv"), index=False)
     cells = tiles.set_index("tile")["cells"]
     summary["cells_min_max"] = [int(cells.min()), int(cells.max())]
     summary["tiles_at_one_cell"] = int((cells == 1).sum())
@@ -550,7 +550,7 @@ def main():
             (obs["neighbours"] - null_prov.mean()) / null_prov.std()
         ),
     }
-    np.savetxt(os.path.join(output_dir, "x04_null_within_province.txt"), null_prov)
+    np.savetxt(os.path.join(output_dir, "x09_null_within_province.txt"), null_prov)
 
     if not args.no_reruns:
         s20 = load_step20()
@@ -574,22 +574,22 @@ def main():
             lay[~lay["tile"].str.startswith("chem:")], ta
         )["neighbours"]
     pd.DataFrame([arr]).round(4).to_csv(
-        os.path.join(output_dir, "x04_arrangement.csv"), index=False
+        os.path.join(output_dir, "x09_arrangement.csv"), index=False
     )
     summary.update(
         {k: (round(v, 4) if isinstance(v, float) else v) for k, v in arr.items()}
     )
 
     decay(centres[~centres["tile"].str.startswith("chem:")], ta).round(4).to_csv(
-        os.path.join(output_dir, "x04_decay.csv"), index=False
+        os.path.join(output_dir, "x09_decay.csv"), index=False
     )
     bd = borders(real, ta, tiles)
-    bd.round(4).to_csv(os.path.join(output_dir, "x04_borders.csv"), index=False)
+    bd.round(4).to_csv(os.path.join(output_dir, "x09_borders.csv"), index=False)
     summary["border_pairs"] = len(bd)
     summary["border_pairs_positive_lift"] = int((bd["lift"] > 0).sum())
     pn = province_neighbours(real, ta, tiles)
     pn.round(4).to_csv(
-        os.path.join(output_dir, "x04_province_neighbours.csv"), index=False
+        os.path.join(output_dir, "x09_province_neighbours.csv"), index=False
     )
     summary["most_similar_province_touches"] = int(
         pn.loc[pn["rank"] == 1, "touches"].sum()
@@ -597,12 +597,12 @@ def main():
     summary["provinces"] = int(pn["province"].nunique())
 
     mp = misplaced(members, aff)
-    mp.round(3).to_csv(os.path.join(output_dir, "x04_misplaced.csv"), index=False)
+    mp.round(3).to_csv(os.path.join(output_dir, "x09_misplaced.csv"), index=False)
     summary["misplaced_columns"] = len(mp)
     summary["misplaced_margin_over_0.1"] = (
         int((mp["margin"] > 0.1).sum()) if len(mp) else 0
     )
-    with open(os.path.join(output_dir, "x04_summary.json"), "w") as f:
+    with open(os.path.join(output_dir, "x09_summary.json"), "w") as f:
         json.dump(summary, f, indent=1)
     print(json.dumps(summary, indent=1))
 

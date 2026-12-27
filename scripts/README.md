@@ -3992,3 +3992,15 @@ identical copy named as in the paper, `supplementary_information_table_1.csv`.
 Supplementary figure: LazyQSAR v3.4.2 on 13 TDC benchmarks (AUROC and AUPR) against the best Polaris leaderboard score
 of each benchmark's official metric. Reads `data/raw/lazyqsar_benchmark/all_results.csv` and `polaris_reference.csv`
 (both staged by step 00); writes `output/x03_lazyqsar_benchmark/`.
+
+## x09_atlas_layout_audit.py
+Read-only audit of the step 20 atlas layout: which columns shared a tile and how strongly they agreed, pure copies
+within a model, every factor behind a tile's size, neighbour affinity against two shuffle nulls (all tiles, and tiles
+within their province), decay of affinity with distance, robustness to ±5% noise and to |Spearman| as the affinity,
+agreement across province borders, and columns whose top partners sit in another province.
+**Use:** it produced the pure-copies list signed off on 2026-12-15 (`config/atlas_dropped_copies.csv`) and the numbers in
+`docs/2026-12-15_atlas_layout_audit.md`. On the current layout: neighbouring tiles agree at 0.32 (0.13 for all pairs,
+0.24 shuffled within provinces); 425 columns agree more with another province than with their own, mostly biology
+against chemistry (helminth whole-organism assays pick cytotoxic compounds), not curation errors. The misplacement
+list (`x09_misplaced.csv`) is for a person to read; nothing is moved automatically.
+**Run:** `python x09_atlas_layout_audit.py --out-name <name>` (about 40 minutes; reruns the layout several times).

@@ -835,7 +835,7 @@ ATLAS_FOCUS_FACTOR = 2.0
 ATLAS_FOOTPRINT_FILE = "atlas_model_footprint.csv"
 ATLAS_ENDPOINT_FACTORS_FILE = "atlas_endpoint_factors.csv"  # per-endpoint importance, built by tools/build_atlas_endpoint_factors.py (2026-12-03)
 ATLAS_MODEL_DAMPING = 0.5
-ATLAS_FOOTPRINT_GAIN = 0.25  # retired 2026-12-16 (see ATLAS_FOCUS_FACTOR); kept for the x04 audit of earlier layouts
+ATLAS_FOOTPRINT_GAIN = 0.25  # retired 2026-12-16 (see ATLAS_FOCUS_FACTOR); kept for the x09 audit of earlier layouts
 # One tile per endpoint column (user decision 2026-12-15, docs/2026-12-15_atlas_layout_audit.md): columns are no
 # longer merged, and pure copies of another column of their model are left off (ATLAS_DROPPED_COPIES_FILE). A
 # model's summary columns (roles in ATLAS_SUMMARY_ROLES of config/atlas_tiers.csv: consensus_score, eos6m2k's
@@ -852,7 +852,7 @@ ATLAS_SUMMARY_FACTOR = 3.0
 # "keep them, just make sure that the tiles are not placed on noise").
 ATLAS_SPARSE_PSEUDOCOUNT = 1.0
 ATLAS_TILE_CAP = None  # was 0.005 while columns were merged
-# Retired 2026-12-15 as a merge cut (tiles are no longer merged); kept for the audit (scripts/x04_atlas_layout_audit.py).
+# Retired 2026-12-15 as a merge cut (tiles are no longer merged); kept for the audit (scripts/x09_atlas_layout_audit.py).
 ATLAS_REDUNDANCY_AFFINITY = 0.7
 # Scaffold grid: ATLAS_GRID x ATLAS_GRID cells, the unit of the drawn map (step 22 sizes, smoothing and hills are in
 # these cells). Step 20 lays tiles out on a finer grid, each cell split into ATLAS_GRID_SUBDIV x ATLAS_GRID_SUBDIV, so
