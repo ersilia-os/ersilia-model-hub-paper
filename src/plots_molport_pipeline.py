@@ -1,13 +1,13 @@
 """MolPort selection pipeline: blank atlas maps joined by bands, one band per filtering step.
 
 The panel is 2 x 6 cells (180 x 60 mm, the full page width under the legend and the fifteen-map panel). Each
-dataset of the step 26 selection tree is a blank 21.6 mm atlas map (the size of the maps in the fifteen-map
+dataset of the step 25 selection tree is a blank 21.6 mm atlas map (the size of the maps in the fifteen-map
 panel): country borders solid, province borders dashed. Bands join the maps, one per step, F1 to F6. A band's
 width follows the number of compounds the step keeps, on a log scale; its colour is the atlas country of the
 step's models. The top-left corner lists the models of each step.
 
-On each map, one dot per atlas tile that holds a column the pipeline filters on (step 26), placed at the tile's
-anchor (as in the step 33 circle maps). A dot's value is the dataset's log2 enrichment against MolPort: the share in
+On each map, one dot per atlas tile that holds a column the pipeline filters on (step 25), placed at the tile's
+anchor (``tile_anchors`` in src/plots_atlas_circles.py). A dot's value is the dataset's log2 enrichment against MolPort: the share in
 MolPort's top 10% for a continuous column, the flagged share for a binary filter, averaged over the tile's
 pipeline columns and capped at 8x. No direction is applied (user decision 2026-12-15): green means higher than
 MolPort, red lower, whatever the step wants. At 1x the dot is small and white; it grows towards 8x either way.
@@ -72,8 +72,8 @@ PROVINCE_DASH = (
     4.4,
 )  # in units of PROVINCE_LW (matplotlib scales dashes by line width)
 
-#: Steps in the order of scripts/26_molport_recipes.py: (dataset kept, atlas countries of the band's colour,
-#: models). The model lists mirror the step 26 rules (config/molport_endpoints.csv); update both together.
+#: Steps in the order of scripts/25_molport_selection_tree.py: (dataset kept, atlas countries of the band's colour,
+#: models). The model lists mirror the step 25 rules (config/molport_endpoints.csv); update both together.
 STEPS = {
     "F1": (
         "molport_a",
@@ -194,7 +194,7 @@ def enrichment_value(share, share_molport):
     """Map a share against MolPort's share to 0-1: 0.5 at 1x, 0 and 1 at the cap (log2 fold, symmetric).
 
     The share is the share of a dataset in MolPort's top 10% of a continuous column, or its flagged share for a
-    binary filter (step 26). Higher means enriched in the tail; no direction is applied (2026-12-15).
+    binary filter (step 25). Higher means enriched in the tail; no direction is applied (2026-12-15).
     """
     if not share_molport > 0 or np.isnan(share):
         return 0.5
@@ -231,7 +231,7 @@ def supported_share(share, n, base):
 def column_value(row, base, metric):
     """One column's value on 0-1 (0.5 = MolPort) under ``metric`` (see ``METRICS``).
 
-    ``row`` and ``base`` are rows of step 26's tree percentiles for the dataset and for MolPort.
+    ``row`` and ``base`` are rows of step 25's tree percentiles for the dataset and for MolPort.
     """
     binary = not np.isnan(row["flag_share"])
     if metric == "mean_pct":
@@ -271,13 +271,13 @@ def tile_values(percentiles, members, tiles, metric="tail_fold"):
     Each column is a log2 enrichment against MolPort (:func:`enrichment_value`), not turned by direction
     (user decision 2026-12-15): continuous columns by their share in MolPort's top 10%, binary filters by
     their flagged share. A merged
-    model with a pooled row (a column not on the atlas, such as step 26's any-class row) takes its
+    model with a pooled row (a column not on the atlas, such as step 25's any-class row) takes its
     dot from that row alone.
 
     Parameters
     ----------
     percentiles : pandas.DataFrame
-        Step 26's ``26_tree_percentiles.csv`` (dataset, column, direction, flag_share, tail_share).
+        Step 25's ``25_tree_percentiles.csv`` (dataset, column, direction, flag_share, tail_share).
     members : pandas.DataFrame
         Step 20's ``20_tile_members.csv`` (endpoint ``model:column``, tile, province).
     tiles : pandas.DataFrame
@@ -315,7 +315,7 @@ def _keyed(percentiles, members, tiles):
     return df
 
 
-#: Steps that start from each dataset (the tree of step 26): their filters are drawn in front on that map too.
+#: Steps that start from each dataset (the tree of step 25): their filters are drawn in front on that map too.
 NEXT_STEPS = {
     "molport_data": "a",
     "molport_a": "bc",
@@ -328,7 +328,7 @@ def used_keys(percentiles, members, tiles):
     """Per dataset, the dot keys holding a column that the step leading to it, or a step leaving it, filters on.
 
     The step leading to a dataset is its name's last letter (``molport_acde`` -> e); the steps leaving it are
-    ``NEXT_STEPS`` (user, 2026-12-15). Step 26 records each column's steps.
+    ``NEXT_STEPS`` (user, 2026-12-15). Step 25 records each column's steps.
 
     Returns
     -------
@@ -486,7 +486,7 @@ def _y(row):
 
 
 class MolportPipelinePlot(BasePlot):
-    """The step 26 selection tree as blank atlas maps joined by bands."""
+    """The step 25 selection tree as blank atlas maps joined by bands."""
 
     def __init__(
         self,
@@ -501,7 +501,7 @@ class MolportPipelinePlot(BasePlot):
         file_name=None,
     ):
         BasePlot.__init__(self, ax=ax, cells=cells)
-        self.name = file_name or "34_molport_pipeline"
+        self.name = file_name or "28_molport_pipeline"
         self._ticks = METRICS[metric][1]
         self.is_available = bool(geo) and all(s[0] in counts for s in STEPS.values())
         canvas = self.ax

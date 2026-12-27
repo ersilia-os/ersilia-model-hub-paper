@@ -50,20 +50,20 @@ are decisions for a human to make while looking at the table — see scripts/REA
 
 Output
 ------
-    output/26_molport_recipes/26_molport_{ab,acde,acdf}_selection.csv  the three tree leaves
-    output/26_molport_recipes/26_tree_counts.csv          size and scaffolds of every tree dataset
-    output/26_molport_recipes/26_step_{a,b,c,d,e,f}.csv   what each step's criteria admit or remove
-    output/26_molport_recipes/26_{recipe}_selection.csv   older recipes, ~100 scaffold-diverse compounds
-    output/26_molport_recipes/26_recipe_summary.csv       one row per recipe, pool sizes and medians
+    output/25_molport_selection_tree/25_molport_{ab,acde,acdf}_selection.csv  the three tree leaves
+    output/25_molport_selection_tree/25_tree_counts.csv          size and scaffolds of every tree dataset
+    output/25_molport_selection_tree/25_step_{a,b,c,d,e,f}.csv   what each step's criteria admit or remove
+    output/25_molport_selection_tree/25_{recipe}_selection.csv   older recipes, ~100 scaffold-diverse compounds
+    output/25_molport_selection_tree/25_recipe_summary.csv       one row per recipe, pool sizes and medians
 
 Usage
 -----
-    python scripts/26_molport_recipes.py                   # the tree (default)
-    python scripts/26_molport_recipes.py --recipes all     # every older recipe
-    python scripts/26_molport_recipes.py --recipes gramneg,mtb
-    python scripts/26_molport_recipes.py --pool-size 20000 --n-select 150
+    python scripts/25_molport_selection_tree.py                   # the tree (default)
+    python scripts/25_molport_selection_tree.py --recipes all     # every older recipe
+    python scripts/25_molport_selection_tree.py --recipes gramneg,mtb
+    python scripts/25_molport_selection_tree.py --pool-size 20000 --n-select 150
 
-Requires scripts/25_molport_condense.py to have run first.
+Requires scripts/24_molport_condense.py to have run first.
 """
 
 import argparse
@@ -92,7 +92,7 @@ config_dir = os.path.join(repo_root, "config")
 tmp_dir = os.path.join(repo_root, "tmp")
 condensed_dir = os.path.join(tmp_dir, MOLPORT_CONDENSED_SUBDIR)
 molport_dir = os.path.join(repo_root, "data", "raw", "molport")
-output_dir = os.path.join(repo_root, "output", "26_molport_recipes")
+output_dir = os.path.join(repo_root, "output", "25_molport_selection_tree")
 os.makedirs(output_dir, exist_ok=True)
 
 # Size of the ranked pool handed to the scaffold pick. Not a scientific cutoff: the pick walks the
@@ -266,7 +266,7 @@ TRACK21_CHEMBL_THRESHOLD = 0.5
 TRACK21_CHEMBL_MIN_ORGANISMS = 3
 
 # --- EU-OpenScreen (eos3f8h) and CO-ADD (eos3dys) predictions --------------------------------
-# Read from the condensed table (step 25, `role = external` in config/molport_endpoints.csv):
+# Read from the condensed table (step 24, `role = external` in config/molport_endpoints.csv):
 # since 2026-12-08 both models are precalculated on all 5.3M compounds (cluster, eosvc
 # data/raw/molport). Until then they were run locally on 24,567 track-pool compounds
 # (tmp/euos_coadd/); on that overlap the two agree at Spearman 1.0 on all 29 columns and give
@@ -623,13 +623,13 @@ def list_parts():
     Raises
     ------
     SystemExit
-        If step 25 has not produced any parts.
+        If step 24 has not produced any parts.
     """
     if not os.path.isdir(condensed_dir):
-        sys.exit(f"{condensed_dir} not found — run scripts/25_molport_condense.py first.")
+        sys.exit(f"{condensed_dir} not found — run scripts/24_molport_condense.py first.")
     parts = sorted(f for f in os.listdir(condensed_dir) if f.endswith(".parquet"))
     if not parts:
-        sys.exit(f"No parquet parts in {condensed_dir} — run scripts/25_molport_condense.py first.")
+        sys.exit(f"No parquet parts in {condensed_dir} — run scripts/24_molport_condense.py first.")
     return [os.path.join(condensed_dir, f) for f in parts]
 
 
@@ -1144,12 +1144,12 @@ def library_criteria(parts):
     if missing:
         sys.exit(
             f"Steps a and d need columns absent from the condensed table: {missing}. "
-            f"Re-run scripts/25_molport_condense.py with those models staged."
+            f"Re-run scripts/24_molport_condense.py with those models staged."
         )
     if not classes:
         sys.exit(
             "Step d needs the eos19mt antibiotic-class columns, which are absent from the "
-            "condensed table. Re-run scripts/25_molport_condense.py with eos19mt staged."
+            "condensed table. Re-run scripts/24_molport_condense.py with eos19mt staged."
         )
 
     df = read_columns(parts, fixed + classes)
@@ -1263,14 +1263,14 @@ def load_external(parts, columns):
     Raises
     ------
     SystemExit
-        If a column is absent (step 25 run without the `external` rows of the endpoint config).
+        If a column is absent (step 24 run without the `external` rows of the endpoint config).
     """
     available = set(pq.ParquetFile(parts[0]).schema.names)
     missing = [c for c in columns if c not in available]
     if missing:
         sys.exit(
             f"EU-OS / CO-ADD columns absent from the condensed table: {missing}. Re-run "
-            f"scripts/25_molport_condense.py with the eos3dys / eos3f8h rows of "
+            f"scripts/24_molport_condense.py with the eos3dys / eos3f8h rows of "
             f"config/{MOLPORT_ENDPOINT_CONFIG} staged."
         )
     return read_columns(parts, columns).drop(columns=["chunk", "row"])
@@ -1310,7 +1310,7 @@ def track21_entry(parts):
     if missing:
         sys.exit(
             f"Track 2.1 needs columns absent from the condensed table: {missing}. "
-            f"Re-run scripts/25_molport_condense.py with those models staged."
+            f"Re-run scripts/24_molport_condense.py with those models staged."
         )
 
     df = read_columns(parts, columns)
@@ -1405,7 +1405,7 @@ def track22_entry(parts):
     if missing:
         sys.exit(
             f"Track 2.2 needs columns absent from the condensed table: {missing}. "
-            f"Re-run scripts/25_molport_condense.py with those models staged."
+            f"Re-run scripts/24_molport_condense.py with those models staged."
         )
 
     df = read_columns(parts, columns)
@@ -1487,7 +1487,7 @@ def track21b_entry(parts):
     if missing:
         sys.exit(
             f"Track 2.1b needs columns absent from the condensed table: {missing}. "
-            f"Re-run scripts/25_molport_condense.py with those models staged."
+            f"Re-run scripts/24_molport_condense.py with those models staged."
         )
 
     df = read_columns(parts, TRACK21B_GRAMPOS)
@@ -1602,7 +1602,7 @@ def require_columns(parts, columns, step):
     if missing:
         sys.exit(
             f"{step} needs columns absent from the condensed table: {missing}. "
-            f"Re-run scripts/25_molport_condense.py with those models staged."
+            f"Re-run scripts/24_molport_condense.py with those models staged."
         )
 
 
@@ -1828,7 +1828,7 @@ def tree_columns(parts):
 def tree_column_steps(columns):
     """The steps (a to f) that filter on each tree column, as ``"e;f"``; mirrors :func:`tree_columns`.
 
-    Step 34 draws the dots of a map's own step in front (user, 2026-12-15).
+    Step 28 draws the dots of a map's own step in front (user, 2026-12-15).
     """
     groups = {
         "a": ["eos7m30_v1__molecular_weight", "eos7m30_v1__qed", "eos7m30_v1__logp",
@@ -1858,14 +1858,14 @@ def tree_column_steps(columns):
 
 
 # Binary filters of the tree: a compound is flagged when the value is > 0 (0/1 alerts, motifs and
-# classes; any AntibioticDB neighbour). Their percentiles are almost all ties, so step 34 shows the
+# classes; any AntibioticDB neighbour). Their percentiles are almost all ties, so step 28 shows the
 # flagged share instead (user decision 2026-12-08).
 TREE_FLAG_COLUMNS = {"eos2xeq_v2__has_pains", "eos2xeq_v2__has_brenk",
                      "eos2xeq_v2__is_sim_known_ab", NOVEL_BETALACTAM,
                      "eos6ojg_v1__num_sim_0_3_all"}
 TREE_FLAG_PREFIXES = ("eos19mt_v3__",)
 TREE_ANY_CLASS = "eos19mt_v3__any_class"  # pseudo-column: any of the classes fires (the step d rule)
-# Tail for the step 34 enrichment of continuous columns: the top 10% of MolPort (mid-rank percentile >= 0.90),
+# Tail for the step 28 enrichment of continuous columns: the top 10% of MolPort (mid-rank percentile >= 0.90),
 # user decision 2026-12-08.
 TREE_TAIL_PERCENTILE = 0.90
 
@@ -1877,7 +1877,7 @@ def tree_percentiles(parts, datasets, group_size=16):
     counted half; missing values stay missing), as in tools/molport_scaled_sample.py. Binary
     filters (``TREE_FLAG_COLUMNS``, the eos19mt classes) also carry the share of flagged compounds
     (value > 0), and one extra row, ``TREE_ANY_CLASS``, gives the share where any class fires.
-    Feeds the pipeline dots of step 34.
+    Feeds the pipeline dots of step 28.
 
     Parameters
     ----------
@@ -1895,7 +1895,7 @@ def tree_percentiles(parts, datasets, group_size=16):
         such as ``e;f``), mean_percentile, n,
         flag_share (missing for non-binary columns), tail_share (share in MolPort's top 10%), median_share
         (share at or above MolPort's median) and bottom_share (share in MolPort's bottom 10%); the last two feed
-        the metric comparison of step 34 (2026-12-15).
+        the metric comparison of step 28 (2026-12-15).
     """
     columns = tree_columns(parts)
     require_columns(parts, [c for c, _ in columns], "Tree percentiles")
@@ -1938,7 +1938,7 @@ def tree_percentiles(parts, datasets, group_size=16):
 
 def write_records(name, record):
     """Write one step's record to output_dir and echo it."""
-    path = os.path.join(output_dir, f"26_{name}.csv")
+    path = os.path.join(output_dir, f"25_{name}.csv")
     pd.DataFrame(record).to_csv(path, index=False)
     print(f"  -> {path}")
 
@@ -2039,11 +2039,11 @@ def run_tree(cfg, blocks, parts, clean, catalogue, abx_library, pool_size):
         scaf = "" if pd.isna(row["scaffolds"]) else f"  ({row['scaffolds']:,} scaffolds)"
         print(f"      {name:<14}{n:>10,}{scaf}")
     write_records("tree_counts", counts)
-    print("\n  mean MolPort percentile of each tree column per dataset (step 34)")
+    print("\n  mean MolPort percentile of each tree column per dataset (step 28)")
     write_records("tree_percentiles", tree_percentiles(parts, datasets))
 
     for leaf, table in leaves.items():
-        path = os.path.join(output_dir, f"26_{leaf}_selection.csv")
+        path = os.path.join(output_dir, f"25_{leaf}_selection.csv")
         table.to_csv(path, index=False)
         print(f"  -> {path}  ({len(table):,} compounds, "
               f"{int(table['scaffold_representative'].sum()):,} scaffold representatives)")
@@ -2085,7 +2085,7 @@ def novelty_mask(parts, preset):
     if missing:
         sys.exit(
             f"Novelty filter '{preset}' needs columns absent from the condensed table: {missing}. "
-            f"Re-run scripts/25_molport_condense.py with those models staged."
+            f"Re-run scripts/24_molport_condense.py with those models staged."
         )
 
     df = read_columns(parts, columns)
@@ -2417,7 +2417,7 @@ def main():
 
     if tree:
         summaries = run_tree(cfg, blocks, parts, clean, catalogue, abx_library, args.pool_size)
-        summary_path = os.path.join(output_dir, "26_tree_summary.csv")
+        summary_path = os.path.join(output_dir, "25_tree_summary.csv")
         pd.DataFrame(summaries).to_csv(summary_path, index=False)
         print(f"  -> {summary_path}")
         return
@@ -2506,23 +2506,23 @@ def main():
         )
         if selection is None:
             continue
-        out_path = os.path.join(output_dir, f"26_{recipe}_selection.csv")
+        out_path = os.path.join(output_dir, f"25_{recipe}_selection.csv")
         selection.to_csv(out_path, index=False)
         print(f"  -> {out_path}")
         summaries.append(summary)
 
     for stem, (_, _, record) in gates.items():
-        entry_path = os.path.join(output_dir, f"26_{stem}_entry.csv")
+        entry_path = os.path.join(output_dir, f"25_{stem}_entry.csv")
         pd.DataFrame(record).to_csv(entry_path, index=False)
         print(f"\n-> {entry_path}")
 
     if step1_record:
-        step1_path = os.path.join(output_dir, "26_step1_cascade.csv")
+        step1_path = os.path.join(output_dir, "25_step1_cascade.csv")
         pd.DataFrame(step1_record).to_csv(step1_path, index=False)
         print(f"\n-> {step1_path}")
 
     if summaries:
-        summary_path = os.path.join(output_dir, "26_recipe_summary.csv")
+        summary_path = os.path.join(output_dir, "25_recipe_summary.csv")
         pd.DataFrame(summaries).to_csv(summary_path, index=False)
         print(f"\n-> {summary_path}")
         table = pd.DataFrame(summaries)

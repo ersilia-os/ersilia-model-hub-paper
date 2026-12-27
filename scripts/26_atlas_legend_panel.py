@@ -6,9 +6,9 @@ a country of its own (``config/atlas_categories.csv``).
 
 Outputs
 -------
-output/23_atlas_legend_panel/png/23_atlas_legend.png
-output/23_atlas_legend_panel/pdf/23_atlas_legend.pdf
-output/23_atlas_legend_panel/figure_cells.json
+output/26_atlas_legend_panel/png/26_atlas_legend.png
+output/26_atlas_legend_panel/pdf/26_atlas_legend.pdf
+output/26_atlas_legend_panel/figure_cells.json
 """
 
 import json
@@ -29,7 +29,7 @@ atlas_dir = os.path.join(root, "..", "output", "20_endpoint_atlas_layout")
 geo_path = os.path.join(
     root, "..", "output", "22_atlas_terrain_maps", "22_geography.json"
 )
-output_dir = os.path.join(root, "..", "output", "23_atlas_legend_panel")
+output_dir = os.path.join(root, "..", "output", "26_atlas_legend_panel")
 os.makedirs(output_dir, exist_ok=True)
 
 

@@ -8,7 +8,7 @@ recipes, in different blocks, sometimes in opposite directions (an organism scor
 is scored DOWN in a selectivity recipe). One row per (recipe, block, column) expresses that; a
 pipe-joined string in a shared column does not.
 
-config/molport_endpoints.csv therefore keeps one job — deciding what step 25 downloads — and
+config/molport_endpoints.csv therefore keeps one job — deciding what step 24 downloads — and
 this file decides what each recipe scores.
 
 Organism registry
@@ -26,7 +26,7 @@ Versions
 --------
 Models are listed here without versions. Each row takes the major version of the model's release in
 the Airtable snapshot (AIRTABLE_METADATA_FILE), the same version config/molport_endpoints.csv and
-steps 25-26 use.
+steps 24-25 use.
 
 Usage
 -----
@@ -150,7 +150,7 @@ ADME = [
 
 # Default block weights. Activity carries the recipe; a gate or a liability modulates it but must
 # not outvote it. Applied AFTER each block is reduced to one value per model, so a model emitting
-# 17 columns counts once - see score_blocks() in scripts/26_molport_recipes.py.
+# 17 columns counts once - see score_blocks() in scripts/25_molport_selection_tree.py.
 WEIGHTS = {
     "activity": 1.0,
     "gate": 0.5,
@@ -430,7 +430,7 @@ RECIPES = {
 # ---------------------------------------------------------------------------
 # Each track scores exactly like its base recipe; only the label and story differ. What sets a
 # track apart is its eligibility (the "doors" a compound enters through), which is applied in
-# scripts/26_molport_recipes.py, not here. Listed in the order step 26 reports them.
+# scripts/25_molport_selection_tree.py, not here. Listed in the order step 25 reports them.
 TRACKS = {
     "track21_gramneg": dict(
         base="gramneg",

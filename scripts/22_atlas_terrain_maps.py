@@ -140,7 +140,7 @@ parser.add_argument(
     "--export-arrays",
     action="store_true",
     help="Also save the stretched field and lit colours of the selected molecules, every 2nd pixel, to "
-    "22_terrain_arrays_<mode>.npz (input of step 24's compound panel).",
+    "22_terrain_arrays_<mode>.npz (input of step 27's compound panel).",
 )
 parser.add_argument(
     "--out",

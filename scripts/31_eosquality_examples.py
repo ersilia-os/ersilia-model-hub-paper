@@ -1,4 +1,4 @@
-"""Step 36: Extended Data Fig. 5, similarity of compound libraries to model training sets.
+"""Step 31: Extended Data Fig. 5, similarity of compound libraries to model training sets.
 
 The figure is made in the eosquality repository (https://github.com/ersilia-os/eosquality), by
 ``scripts/figures/score_distributions.py`` (figure ``training``, added in eosquality commit c529de4). This step
@@ -21,9 +21,9 @@ Requirements
 
 Usage
 -----
-    python scripts/36_eosquality_examples.py
+    python scripts/31_eosquality_examples.py
 
-Outputs (output/36_eosquality_examples/)
+Outputs (output/31_eosquality_examples/)
     png/SupFigEosquality.png, pdf/SupFigEosquality.pdf
     source.json   the eosquality commit and command the figure was made with
 """
@@ -44,7 +44,7 @@ figure_script = os.path.join(
     eosquality_repo, "scripts", "figures", "score_distributions.py"
 )
 scores_dir = os.path.join(eosquality_repo, "data", "examples", "scores")
-output_dir = os.path.join(repo, "output", "36_eosquality_examples")
+output_dir = os.path.join(repo, "output", "31_eosquality_examples")
 
 FIGURE = "training"  # the figure name in score_distributions.py
 NAME = "SupFigEosquality"  # the file name in the manuscript's figures folder

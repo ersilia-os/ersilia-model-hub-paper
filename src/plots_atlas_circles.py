@@ -1,4 +1,7 @@
-"""Endpoints atlas, circle maps — one circle per tile on the white atlas geography (step 33).
+"""Endpoints atlas, circle maps — one circle per tile on the white atlas geography.
+
+Step 28 (the MolPort pipeline, Fig. 4c) uses ``tile_anchors`` from here; the circle-map drawing itself was used by
+the former step 33 (removed 2026-12-27, it fed no figure) and is kept for reuse.
 
 The sheet is the geography of the terrain maps (``draw_sheet`` with no tint: white land, borders, category
 stripes and names). Each tile with a value gets one circle placed on the tile. Colour: a cool-warm palette (cobalt, white at 0.5,

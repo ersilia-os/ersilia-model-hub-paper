@@ -1,12 +1,12 @@
-"""Step 32 — terrain maps for new compounds, with every atlas model run locally with Ersilia.
+"""Step 23 — terrain maps for new compounds, with every atlas model run locally with Ersilia.
 
 Steps 18 to 22 draw terrains for reference-library compounds, whose values come from Isaura. A new compound
 has no stored predictions, so this step runs the models behind the atlas on this machine (the images fetched
-by step 30), places every output in the reference-library distribution as step 21 does, and draws the maps
+by step 23), places every output in the reference-library distribution as step 21 does, and draws the maps
 with step 22. Three stages, run in order by default:
 
 1. ``check``: the required models are the models of the tile columns of step 20 plus the four Chemical space
-   models. Models not installed are fetched with step 30; if any is still missing, the step **stops** (user
+   models. Models not installed are fetched with step 23; if any is still missing, the step **stops** (user
    decision 2026-12-08). The installed release of each model is compared with the version of its column in
    step 18's cache; a different major version is **flagged and the model is used** (user decision 2026-12-08).
 2. ``run``: each model is served once, run on the compounds it has not scored yet in chunks of ``--chunk-size``
@@ -35,25 +35,25 @@ Inputs
     data/processed/isaura_endpoint_cache/                                 (step 18)
     data/processed/isaura_preds_ref_library/<chem model>_<vN>.csv         (step 00; library projections)
 
-Outputs (output/32_terrain_new_compounds/<run>/)
+Outputs (output/23_terrain_new_compounds/<run>/)
 -------
     inputs/compounds.csv                      every compound of the run, in the order they were added
     preds/<model>.csv                         live Ersilia output per model: compound_id, input, outputs
     _models.tsv                               per model: installed release, DockerHub latest, cache version, flag
     _failures.log                             append-only
-    32_column_check.csv                       per tile column: found in the live output or not
+    23_column_check.csv                       per tile column: found in the live output or not
     21_molecules.csv, 21_percentiles.csv, 21_column_values.csv, 21_column_percentiles.csv   (step 21 format)
     maps/                                     step 22 output: 22_terrain_percentile_<compound_id>.png, and
-                                              22_terrain_arrays_percentile.npz (read by step 24)
+                                              22_terrain_arrays_percentile.npz (read by step 27)
 
 Usage
 -----
-    python scripts/32_terrain_new_compounds.py --input my_compounds.csv --run my_set
-    python scripts/32_terrain_new_compounds.py --input my_compounds.csv --run my_set --stage check
-    python scripts/32_terrain_new_compounds.py --input more_compounds.csv --run my_set   # adds to the run
-    python scripts/32_terrain_new_compounds.py --input big.csv --run big --chunk-size 500
-    python scripts/32_terrain_new_compounds.py --input my_compounds.csv --run my_set --workers 4
-    python scripts/32_terrain_new_compounds.py --input c.csv --run trial --models eos11sm eos1klk --partial
+    python scripts/23_terrain_new_compounds.py --input my_compounds.csv --run my_set
+    python scripts/23_terrain_new_compounds.py --input my_compounds.csv --run my_set --stage check
+    python scripts/23_terrain_new_compounds.py --input more_compounds.csv --run my_set   # adds to the run
+    python scripts/23_terrain_new_compounds.py --input big.csv --run big --chunk-size 500
+    python scripts/23_terrain_new_compounds.py --input my_compounds.csv --run my_set --workers 4
+    python scripts/23_terrain_new_compounds.py --input c.csv --run trial --models eos11sm eos1klk --partial
 """
 
 import argparse
@@ -100,9 +100,9 @@ atlas_dir = os.path.join(root, "..", "output", "20_endpoint_atlas_layout")
 som_dir = os.path.join(root, "..", "output", "21_molecule_atlas_maps")
 cache_dir = os.path.join(root, "..", "data", "processed", ISAURA_ENDPOINT_CACHE_SUBDIR)
 pred_dir = os.path.join(root, "..", "data", "processed", ISAURA_PREDS_SUBDIR)
-fetch_script = os.path.join(root, "30_terrain_models_fetch.sh")
+fetch_script = os.path.join(root, "23_terrain_new_compounds_fetch.sh")
 terrain_script = os.path.join(root, "22_atlas_terrain_maps.py")
-output_root = os.path.join(root, "..", "output", "32_terrain_new_compounds")
+output_root = os.path.join(root, "..", "output", "23_terrain_new_compounds")
 os.makedirs(output_root, exist_ok=True)
 
 # Compounds per `ersilia run` call. Not a data decision: it only sets how much work a failed or interrupted
@@ -188,11 +188,11 @@ def prepare_inputs(input_csv: str, inputs_dir: str) -> pd.DataFrame:
 
 
 def stage_check(models: list[str], run_dir: str) -> None:
-    """Install missing models with step 30 (stop if any stays missing); flag version differences."""
+    """Install missing models with step 23 (stop if any stays missing); flag version differences."""
     missing = [m for m in models if not is_installed(m)]
     if missing:
         log(
-            f"{len(missing)} models not installed, fetching with step 30: {' '.join(missing)}"
+            f"{len(missing)} models not installed, fetching with step 23: {' '.join(missing)}"
         )
         subprocess.run(
             ["bash", fetch_script],
@@ -203,7 +203,7 @@ def stage_check(models: list[str], run_dir: str) -> None:
         if missing:
             sys.exit(
                 f"STOP: {len(missing)} required models are still not installed: {' '.join(missing)}\n"
-                "See output/30_terrain_models/_failures.log. No map is drawn without them."
+                "See output/23_terrain_new_compounds_fetch/_failures.log. No map is drawn without them."
             )
     log(f"all {len(models)} required models are installed")
 
@@ -274,7 +274,7 @@ def stage_run(
     ``chunk_size``; each chunk is one ``ersilia run`` under the same serve and is appended to
     ``preds/<model>.csv`` as soon as it is checked, so an interruption or a failed chunk loses only that
     chunk. With ``workers`` > 1, that many models are served and run at the same time, each worker in its
-    own Ersilia session (``step32_w<k>``); serves are started one at a time. Each worker writes only its own
+    own Ersilia session (``step23_w<k>``); serves are started one at a time. Each worker writes only its own
     models' files. Stops at the end if any chunk failed (re-running retries only what is missing).
     """
     preds_dir = os.path.join(run_dir, "preds")
@@ -283,7 +283,7 @@ def stage_run(
     os.makedirs(partial_dir, exist_ok=True)
     sessions = queue.Queue()
     for k in range(1, workers + 1):
-        sessions.put(f"step32_w{k}" if workers > 1 else None)
+        sessions.put(f"step23_w{k}" if workers > 1 else None)
     serve_lock = threading.Lock() if workers > 1 else None
     log_lock = threading.Lock()
     fail_lock = threading.Lock()
@@ -400,7 +400,7 @@ def stage_map(
             {"endpoint": e, "status": status, "n_missing": int(values[e].isna().sum())}
         )
     check = pd.DataFrame(check)
-    check.to_csv(os.path.join(run_dir, "32_column_check.csv"), index=False)
+    check.to_csv(os.path.join(run_dir, "23_column_check.csv"), index=False)
     gone = check[check["status"] == "column_missing"]
     if len(gone):
         log(
@@ -479,7 +479,7 @@ def stage_map(
             "--all",
             "--mode",
             "percentile",
-            "--export-arrays",  # 22_terrain_arrays_percentile.npz: step 24 reads a run's maps from it
+            "--export-arrays",  # 22_terrain_arrays_percentile.npz: step 27 reads a run's maps from it
         ],
         check=False,
     )
@@ -496,7 +496,7 @@ def main() -> None:
     parser.add_argument(
         "--run",
         required=True,
-        help="Run name: the output folder under output/32_terrain_new_compounds/.",
+        help="Run name: the output folder under output/23_terrain_new_compounds/.",
     )
     parser.add_argument(
         "--stage", choices=["check", "run", "map", "all"], default="all"
