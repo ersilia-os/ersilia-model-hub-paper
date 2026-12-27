@@ -3969,7 +3969,8 @@ and molecule-level panels — their values are not written to the summary CSVs.
 Supplementary table: one row per retained ChEMBL/PubChem sub-model of the 15 pathogen models (193 rows): training
 compounds before and after added negatives, actives, ratios, cross-validation AUROC (random and scaffold split), and the
 public output column of each sub-model, mapped through the model's `reports.csv` (stage 4 of step 00). Reads only
-staged files; writes `output/x02_pathogen_model_summary_table/pathogen_model_summary_table.csv`.
+staged files; writes `output/x02_pathogen_model_summary_table/pathogen_model_summary_table.csv` and an
+identical copy named as in the paper, `supplementary_information_table_1.csv`.
 
 ## x03_lazyqsar_benchmark.py
 Supplementary figure: LazyQSAR v3.4.2 on 13 TDC benchmarks (AUROC and AUPR) against the best Polaris leaderboard score

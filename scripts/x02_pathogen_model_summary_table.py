@@ -40,6 +40,8 @@ Usage:
 
 Outputs:
     output/x02_pathogen_model_summary_table/pathogen_model_summary_table.csv
+    output/x02_pathogen_model_summary_table/supplementary_information_table_1.csv
+        (the same table, under its name in the paper)
 """
 
 import os
@@ -111,4 +113,6 @@ if n_missing_scaffold:
 
 out_path = os.path.join(output_dir, "pathogen_model_summary_table.csv")
 table.to_csv(out_path, index=False)
+# Same table under its name in the paper.
+table.to_csv(os.path.join(output_dir, "supplementary_information_table_1.csv"), index=False)
 print(f"Saved: {out_path}  ({len(table)} rows across {table['pathogen'].nunique()} pathogens)")
