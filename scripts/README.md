@@ -4041,6 +4041,10 @@ come from; exactly one must match. All 494 IDs are then checked the same way aga
 their outputs. Eight are in the table (74 columns); step 35 writes them as v1 even if step 26 has the earlier label.
 **Repeated structures:** five pairs share a standardized SMILES under two MolPort IDs; both entries are kept.
 
+## 37_figure4_composition.py
+Puts Figure 4 together from its three vector panels: a, the endpoint atlas legend (step 23); b, the 15 compound level maps (step 24); c, the MolPort pipeline (step 34). The panels stay vector (the level maps' colour field and contours are raster inside, at 600 dpi). Writes `pdf/Figure4.pdf`, an identical `pdf/Figure4.ai` and a 600 dpi `png/Figure4.png`.
+**Letters:** bold lowercase Arial at 8 pt (Nature style), in a 4 mm band above each row so none sits on a map; the page is 180 × 158 mm (user decision 2026-12-27). This is the one figure lettered in code rather than in Illustrator. **Dependency:** PyMuPDF (AGPL licence; user choice 2026-12-27). Run it after steps 23, 24 and 34.
+
 ## x01_chembl_data_curation.py
 Reproduces the ChEMBL data-curation story (upstream step 27 of `chembl-antimicrobial-tasks`) as 15
 individual panels, rebuilt **entirely from the staged summary CSVs** in `data/raw/chembl_curation/`
