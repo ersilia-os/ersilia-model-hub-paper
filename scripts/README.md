@@ -30,6 +30,30 @@ date to today and re-run.
 `eos1klk` among them; all Representation models). All go to one folder, `data/processed/isaura_preds_ref_library/`, as
 `{model_id}_{vMajor}.csv`. The major version always comes from the snapshot
 (`airtable_utils.prediction_version`), never pinned by hand (2026-11-30).
+**Model version reset (2026-12-19):** the Model Hub reset 87 models to `v1.0.0` by relabelling their stored
+outputs, not by recomputing them (list: `config/model_version_reset_20261217.csv`). `tools/relabel_reset_v1.py`
+did the same here. It set the snapshot's `Release` (and Apptainer URL) of those 87 rows to v1 without
+taking a new snapshot, and renamed their isaura CSVs, endpoint-cache folders, run_columns and MolPort files.
+It also relabelled the version cells in the endpoint cache, two MolPort configs and the outputs of steps 17, 21
+and x07. The eosquality zips were fetched again as v1. No number changed. Exceptions, where the paper's data comes from older v1 code
+than the new v1.0.0:
+- `eos39dp`: data from v1.0.2. v1.0.0 gives the same values but no longer outputs `ob_05`, and its
+  rc_01/rc_05/rc_1 descriptions now read "at or above" instead of "below". `ob_05` stays in the atlas (user
+  decision). The local run_columns keeps the v1.0.2 list (18 columns), because step 18 needs it to match the
+  data file.
+- `eos2egp`: data from v1.0.2. v1.0.0 renamed 26 chelator columns, with the same SMARTS patterns and so the same
+  values. The atlas uses only `n_hits` and `catechol_ether`, whose names did not change. The local run_columns
+  keeps the v1.0.2 names to match the data file.
+- `eos8fth`: data from v1.1.0. v1.0.0 only corrects descriptions; its run_columns here is the v1.0.0 file.
+  Isaura no longer holds eos8fth, so a fresh step 00 cannot fetch `eos8fth_v1.csv` (eosvc does not hold
+  the isaura CSVs).
+The `_versions.tsv` logs of steps 27 and 30, and older dated notes in this README, keep the versions that
+were actually run.
+Step 18 trusts a local CSV only if it is newer than the model's last change in Isaura. The reset's copies
+(2026-12-17 to 12-19) are newer than every local CSV, so step 18 ignores Isaura changes inside
+`VERSION_RESET_WINDOW` for these models and keeps eos8fth, which the reset removed from Isaura (user
+decision 2026-12-19). The status is `ok (version reset)`. Any later change in Isaura still marks the CSV as
+stale.
 **Pathogen models' reports.csv (stage 4, since 2026-12-05):** `model/checkpoints/reports.csv` of each model in
 `config/pathogens_of_interest.csv`, at the snapshot release, as
 `data/raw/chembl_model_reports/hub_reports/{model_id}_{release}_reports.csv`. It is the only link between a
@@ -1345,6 +1369,19 @@ name against its own step number. Fixed to `f"12_{method}_top{top_n}_physchem"` 
 
 ## 09_bioactivity_endpoints.py
 
+**Ties at the top-1,000 cutoff (2026-12-17, user-directed).** Steps 09–12 take each endpoint's top
+1,000 compounds with one rule, `eval_correlations.topn_indices`: every compound above the 1,000th value
+enters, and the places left are filled from the compounds tied at that value in a random order seeded by
+`RANDOM_SEED` and the endpoint name (as step 19 does). Before, the choice among ties was whatever
+`np.argpartition` returned, and it differed between machines (step 12's E. coli overlaps moved by 1–5
+compounds between two computers). Of the 315 selected endpoints, 124 need a choice among ties, but only 6
+take 10 or more of their 1,000 from ties: `eos7s53:ds_prob_active` takes all 1,000 (3,703 compounds share
+its top value), `eos60mw:leishmania_mlp` 223 and `eos60mw:leishmania_rf` 120, then `eos4an7`
+(`chembl_dose_response_chembl3137666`, 29), `eos9eyo` (`chembl_dose_response_0`, 13) and `eos5eya`
+(`consensus_score`, 10). The switch moved step 09's overlaps by up to 17 compounds and BEDROC by up
+to 0.04, step 11's predictor metrics by up to 0.023 and step 10's AUROC cells by up to 0.0014. Steps
+13–16 use pandas `nlargest`, which keeps the first tied compound in library order and was already the same on every machine.
+
 ### Part 1 — per-pathogen top-1000 Jaccard
 
 Asks whether endpoints of the SAME pathogen pick out the same compounds more than endpoints of
@@ -2240,14 +2277,24 @@ activity figure. It was also the only ChEMBL pathogen model not fully selected (
 | `eos43d6` antimicrobial-activity-mtuberculosis | 35 | **35/35** | Now consistent with every other pathogen model, which are all 100% selected. |
 | `eos9ivc` anti-mtb-seattle | 3 | **3/3** | Whole-cell MIC50/MIC90/WCS endpoints. |
 | `eos46ev` chemtb | 1 | **1/1** | Whole-cell activity probability. |
-| `eos7kpb` h3d-virtual-screening-cascade-light | 2 | **1/2** — `mtb_norm` only | The normalised column is kept, the raw `mtb` dropped. |
+| `eos7kpb` h3d-virtual-screening-cascade-light | 2 | **1/2** — `mtb` only | The raw column is kept, the normalised `mtb_norm` dropped (switched 2026-12-14, see below). |
 | `eos24jm` qcrb-tb | 1 | **0/1** | **Target-based** (QcrB inhibition), not whole-cell activity — a different claim from every other endpoint in the block. |
 
-**`eos7kpb` now uses opposite conventions across organisms, and this is unresolved.** For MTB the
-normalised column is selected and the raw one is not; for *P. falciparum* the raw `pf_k1` and `pf_nf54`
-are selected and their `_norm` twins are not. Same model, same config, two rules. Either the MTB rows or
-the *P. falciparum* rows should change so the model is read one way — flagged, not silently fixed, since
-which convention is right is a scientific call.
+The same rule excludes `eos9n1s` (hemozoin-inhibition-physchem, *P. falciparum*, `tmm_proba`, 0/1): hemozoin
+inhibition is a single mechanism of action, not whole-cell activity against the parasite (user-confirmed
+2026-12-14).
+
+**`eos7kpb` reads the raw columns for every organism (resolved 2026-12-14, user-directed).** Until then MTB
+used the normalised column (`mtb_norm`) while *P. falciparum* used the raw `pf_k1` and `pf_nf54`. MTB was
+switched to the raw `mtb`, so the model is read one way. The choice has no effect on the results in
+practice: on the 1,355,109-compound reference library each raw column and its `_norm` twin have Spearman
+1.0 and the same top 1,000 compounds (checked for `mtb`, `pf_k1` and `pf_nf54`); they differ only in how
+many values are tied (e.g. 67,434 tied values for `mtb` against 77,066 for `mtb_norm`), which does not reach
+the top 1,000. MTB was the one switched because it is a single row (against two for *P. falciparum*) and
+because `config/atlas_tiers.csv` already treats the raw columns as the endpoint (tier 1) and the `_norm`
+columns as duplicates (tier 3). The atlas (steps 18–22) does not read the selection, so it is unaffected;
+`config/atlas_endpoint_factors.csv` still labels `mtb_norm` "curated" from when it was built, and was left as is so
+the atlas does not change.
 
 **Permeability endpoints stay `No`, and that is not an MTB-specific decision.** MTB's 9 permeability
 endpoints (`eos1lb5` x6, `eos3ujl`, `eos5jv3`, `eos8d8a`) are excluded under the config-wide rule that
@@ -2392,7 +2439,7 @@ It reads **only step 07's parquet**, so it needs neither step 08 (antibiotic mat
 (Jaccard cache).
 
 **Cutoff:** `N` = `ACTIVITY_BINARIZE_TOP_N` = 1,000 of 1,355,109 compounds, the same as step 09.
-The shared counts are checked against `eval_correlations.topn_overlap_matrix` (identical).
+The shared counts are checked against `eval_correlations.topn_overlap_matrix` (identical; both use `topn_indices`, seeded ties since 2026-12-17, see step 09).
 **Dot colour:** (colour bar "Abx-like fraction", fixed 0 to 1 in 0.1 bins, ticks at 0, 0.5 and 1) share of the endpoint's top 1,000 flagged by `eos2xeq` `is_sim_known_ab` (the flag
 is `selected = No` in the endpoint selection but is kept in the step 07 parquet), in 0.1 bins.
 **Markers (user-directed, 2026-12-02):** every dot carries a small black filled marker at its centre, one shape per model, handed out in the legend order (most endpoints first; `_MODEL_MARKERS`). The first five are the user's list, the last three my choice: star `eos5eya`, triangle `eos3dys`, circle `eos5nqn`, filled plus `eos6m2k`, filled X `eos1soi`, diamond `eos3f8h`, square `eos4e40`, 4-point star `eos8bpb`. All are 2.0 pt (`_MARKER_PT`; the smallest dot is about 2.6 pt across), so shapes differ in visual weight; the legend markers are larger. The cross on the `eos5eya` consensus dot was removed.
@@ -2404,9 +2451,11 @@ line, 62 pairs; more than 500 (`ECOLI_MAP_EDGE_STRONG_MIN`) a darker, slightly h
 That is 73 of the 300 endpoint pairs. A faint third tier above 150 (48 more pairs) was drawn until the same
 day and removed. Two random sets of 1,000 share about 0.7 by chance. The lines are gentle arcs, as if drawn by
 hand: each is a quadratic curve bowed to a random side by a random amount (`ECOLI_MAP_EDGE_BOW`, drawn with
-`RANDOM_SEED`, so the figure is the same on every run). A line never passes over a dot it does not join: if
-the first arc would, wider arcs on either side are tried (up to 0.8 of the line's length) and a line with no
-clear arc is left out (see the layout note below for the current count). The layout still uses every pair.
+`RANDOM_SEED`, so the figure is the same on every run). A line avoids every dot it does not join: if the
+first arc would pass over one, wider arcs on either side are tried (up to 0.8 of the line's length). A line
+with no clear arc is still drawn (user-directed, 2026-12-15; it was left out before), as the arc that runs
+under the other dots the least, so it can look as if it ends at a dot it only crosses; the script prints
+how many (7 at the last run). The layout uses every pair.
 **Ties:** a top-1000 set is not unique when compounds tie with its last member; the script prints
 those endpoints (six `eos5eya` endpoints, 1 to 5 compounds each at the last run) and does not
 resolve them.
@@ -2415,8 +2464,12 @@ the PCoA start is `12_ecoli_endpoint_map_metric`.** Earlier the same day the met
 to PCoA. Metric MDS (SMACOF) refines the PCoA solution by minimising the stress directly (deterministic, no random
 start). It fits better: stress 0.34 against 0.38 for PCoA (after the best uniform scale), Spearman rho -0.57
 against -0.52. The Figure 3 PCoA map is turned by 45 degrees (user-directed, 2026-12-06; a layout is only defined up to rotation, distances do not change). The script asks for `view_pad` 0.672, `view_shift` (0.07, 0.148); if a dot would then come within 1.5 pt of a legend or leave the axes, the plot fits the least zoom-out, and at that zoom the nearest shift, that keeps every dot clear, and logs "view refitted ..." (last run: `view_pad` 0.762, `view_shift` (0.26, 0.14)). The metric map asks for (0.92, (0.30, 0.10), no rotation) and was refitted to 0.960, (0.38, 0.04). Both layouts are in
-`12_ecoli_endpoint_summary.csv`. PCoA packs most dots into a tight cluster, so at the last run 6 of the 73 grey
-lines had no arc that clears the other dots and were left out; the script prints the count for the PCoA map.
+`12_ecoli_endpoint_summary.csv`. PCoA packs most dots into a tight cluster, so at the last run 7 of the 73 grey
+lines had no arc that clears the other dots; the script prints the count for the PCoA map.
+**Orientation (user-directed, 2026-12-15):** the sign of a PCoA axis is arbitrary, and it flipped when step 07 was
+regenerated on 2026-12-09 (8 pairs changed by 1 shared compound, a tie effect, and both axes mirrored).
+`classical_mds` now turns each axis so its largest-magnitude coordinate is negative, which is the orientation of
+the 2026-12-07 figure, so the map keeps its orientation between runs.
 **Models legend (user-directed, 2026-12-02):** the model labels on the map were removed and the models legend is
 back, at the top left: one marker per model (the same shape as inside its dots) with its number of endpoints in brackets (every dot of the model, so 13 for `eos5eya`, which includes the consensus), sorted from most to fewest, ties alphabetical. Every ring is black (user-directed, 2026-12-02; the purple model tones were removed). The fitted view
 keeps the dots clear of the legend text. The label placement code
@@ -2672,18 +2725,21 @@ so Penams is 10).
 **Transparent background (2026-12-07, user-directed):** every step 15 file (single motifs and the row) is
 saved with a transparent background: PNGs carry an alpha channel, PDFs have no page fill and hold each
 structure as an image with an alpha mask (`BasePlot.transparent`, read on the fixed-page save path).
-**Top-10 row (2026-12-07, user-directed):** `15_motif_row_top10`, one horizontal row of 100 x 15 mm (at most
+**Motif row (2026-12-07, user-directed; changed 2026-12-16):** `15_motif_row` (was `15_motif_row_top10`), one horizontal row of 100 x 15 mm (at most
 100 mm long and 15 mm tall) under step 14's bubble grid, in step 14's column order. **Selection:** the
 10 classes with the most filled red bubbles in step 14 (odds ratio > 1 and p < 0.05, over the 15
 pathogens): β-lactams (all) 10, Cephalosporins 9, Fluoroquinolones 8, Quinolines 11, Quinolones 8,
 Polyketides II 6, Carbapenems 5, Depsipeptides 5; four classes tie for the last two places at 4
 (Aminoglycosides, Ansamycins/macrolides, Penicillins, Polyketides I) and the user chose Aminoglycosides and
-Penicillins. Each motif is turned (0-165° in 15° steps; atom labels stay upright) to the angle that
-lets the whole row be drawn largest (`plan_row`): all at one shared scale (73% of the single files),
+Penicillins. **Changed 2026-12-16 (user-directed):** Aminoglycosides out; Quaternary ammonium and Pyridinium in,
+the classes behind the *C. albicans* and *S. mansoni* bubbles, which the manuscript names (quaternary ammonium:
+75 and 12 compounds in the top 1,000, p = 6e-120 and 6e-11; pyridinium: 4 and 1, p = 1e-9 and 0.015). 11 motifs, so
+the row is no longer the top 10 by count. Each motif is turned (0-165° in 15° steps; atom labels stay upright) to the angle that
+lets the whole row be drawn largest (`plan_row`): all at one shared scale (72% of the single files; 73% with the earlier 10),
 at least 1 mm apart, centred on one line, the first and last at the page edges.
-**Bubble figure with the motifs (2026-12-07, user-directed):** `15_abx_enrichment_bubbles_motifs` (100.0 x 75.7
+**Bubble figure with the motifs (2026-12-07, user-directed):** `15_abx_enrichment_bubbles_motifs` (100.0 x 75.6
 mm) is step 14's bubble figure, unchanged (rebuilt from step 14's saved odds-ratio and p-value tables), with
-the top-10 row centred on the whole bubble page (pathogen names to colour-bar label), so it overhangs both ends equally, and a 4 mm band between them
+the motif row centred on the whole bubble page (pathogen names to colour-bar label), so it overhangs both ends equally, and a 4 mm band between them
 (`LINK_BAND_MM`; 8 mm before, shortened for shorter lines); the motifs sit on the band's top edge (bottom-aligned). Each motif is joined from its bottom centre to the top of its class column by figure 19's
 leader line (thin silver cubic S-curve, `LEADER_WIDTH` 0.4 pt); motifs and columns share one order, so no
 two lines cross.
@@ -3989,9 +4045,75 @@ staged files; writes `output/x02_pathogen_model_summary_table/pathogen_model_sum
 identical copy named as in the paper, `supplementary_information_table_1.csv`.
 
 ## x03_lazyqsar_benchmark.py
-Supplementary figure: LazyQSAR v3.4.2 on 13 TDC benchmarks (AUROC and AUPR) against the best Polaris leaderboard score
-of each benchmark's official metric. Reads `data/raw/lazyqsar_benchmark/all_results.csv` and `polaris_reference.csv`
-(both staged by step 00); writes `output/x03_lazyqsar_benchmark/`.
+Supplementary figure on LazyQSAR, in three panels. **a:** the method scheme in the look of the Ersilia Model Hub
+infographic: light grey tiles, one stylia npg colour per step with a numbered square and an underlined title, italic
+names on thin tree lines, and the flow (training data, Fit, Packed model, Predict, compound library) drawn as coloured
+pipes ending in a funnel of selected compounds. Its content (fit: describe, select, learn, combine; predict: score) and
+the RDKit molecule drawing come from `make_figure.py` in `dante:/aloy/home/acomajuncosa/Ersilia/lazy-qsar/figure/`;
+it was restyled on 2026-12-07/09 and the original drawing was dropped. **b, c:** LazyQSAR v3.9.0 on 13 TDC benchmarks
+(AUROC, AUPR) against the best Polaris leaderboard score of each benchmark's official metric. Reads
+`data/raw/lazyqsar_benchmark/all_results.csv` and `polaris_reference.csv` (both staged by step 00); writes
+`Figure_SX.svg`, `.pdf` and `.png` to `output/x03_lazyqsar_benchmark/`.
+**Colours:** each step in a has its own npg colour (data lime, describe turquoise, select amber, learn cobalt, combine
+orchid, model tangerine, score crimson). b and c use the npg colours a does not (RF silver, LazyQSAR fast periwinkle,
+slow fuchsia), softened to 70% colour so the bars sit back from the scheme.
+**Layout:** the scheme and the matplotlib panels are both 180 mm wide; they are stacked as SVG and converted with
+`rsvg-convert` (conda-forge `librsvg`), so the PDF stays vector. The scheme is scaled so its content spans the plot
+frames of b and c (10.3–178.2 mm); b+c are as tall as a (61.8 mm), and the figure is 180 × 130.6 mm. It needs
+`Arial.ttf` and `Arial Bold.ttf` in `~/.fonts` or `~/.local/share/fonts` (not in the repo). Panel letters and the
+combined layout depart from `docs/figure_conventions.md` on purpose.
+**Version:** `LAZYQSAR_VERSION` in `src/default.py` sets the results folder step 00 downloads
+(`ersilia-ml-benchmark/output/lazyqsar/{version}/` in `eosvc-public`). It is `v3.9.0`, the run on
+the Polaris data (`data_source = polaris`), published on 2026-12-07; it replaced `v3.4.2` on the same day. The
+`v3.9.0-eosbench` run (same benchmarks, `data_source = eosbench`) is not used. The Polaris reference lines are unchanged:
+the pinned `defaults.py` best scores equal the rank-1 scores of v3.9.0's `leaderboard_reference.csv`.
+
+
+## x06_representation_neighbours.py
+For a fixed sample of reference-library compounds, finds each Representation model's nearest neighbours over the full
+library (1,355,109 compounds), streaming the precalculations from Isaura without writing them to disk. Feeds x07.
+**Sample:** 10,000 query compounds (`X06_N_QUERIES`), drawn once with `RANDOM_SEED` (42) and shared by every model; the
+query itself is never its own neighbour.
+**Depth:** the top 10,000 neighbours are stored per query (`X06_K_NEIGHBOURS`), so x07 can compare models at 10, 100,
+1,000 and 10,000 without rerunning x06.
+**Distance:** set per model in `config/representation_metrics.csv`: Tanimoto for fingerprints and counts, cosine for
+learned embeddings, and Euclidean distance on z-scored values (`euclidean_z`) for descriptors on mixed scales. The
+z-scaling is fitted on the query sample. For count and float fingerprints (e.g. eos24ci, eos5guo, eos7jur) Tanimoto is
+the continuous form q·x / (|q|² + |x|² − q·x), equal to the usual Tanimoto on bits. Reviewed on 2026-12-11 (user
+decision): Tanimoto kept for these, cosine kept for the wide-range embeddings (eos4ex3, eos6tg8, eos80k1, eos817d),
+and z-scaling kept for eos8a4x, although one of its RDKit columns reaches 1.9e11: an extreme query value shrinks that
+column, and library compounds with extreme values end up far from every query.
+**Missing values:** a library compound with any non-finite output is never a neighbour; a query with one gets an empty
+list. Both are counted in the model's QC file, not dropped.
+**Known gap:** eos59rr fails because Isaura stores its columns with mixed types; left for later.
+
+## x07_representation_overlap.py
+Compares Representation models by how many of each query's nearest neighbours (from x06) they share, and draws the
+supplementary figure. **a:** pairwise heatmap of the average shared neighbours; **b:** each model's spread of a's
+values; **c:** per-query shared neighbours between the binary Morgan fingerprint (eos4wt0) and every other model;
+**d:** t-SNE map of the models.
+**Models:** Representation > Featurization only (`SUBTASKS`; 47 models). The 7 Projection models stay in the cached
+pair table but are left out of the figure.
+**Depth:** the figure uses the top 1,000 neighbours (`FIG_K`; user decision 2026-12-11, was 10,000). The exploratory
+per-k panels (`X07_K_LEVELS`) are drawn only with `--exploratory`.
+**Row order of a and b:** average-linkage clustering on -log10(shared fraction) with optimal leaf ordering, then
+ladderised (smaller branch first) so the outliers sit at the top.
+**Map:** t-SNE on the same distance, perplexity 10 (`TSNE_PERPLEXITY`), seed 42; chosen on 2026-12-11 over MDS and
+other methods and seeds. The four Biology signal levels are merged into one colour in the figure only; the config keeps
+them. Shaded regions (3D, physicochemistry, Chemical Checker) and the ID call-outs were chosen by the user.
+## x04_endpoint_analysis.py
+Supplementary endpoint-analysis figure (work in progress). Panel a spans the full width in the top half; on its left is the Figure 1 b subtask waffle, drawn by the same class (`TaskSubtaskWafflePlot`) at the same size from step 01's `subtask_counts.csv`, with its legend shifted left to line up with the grid (x04 only). Just right of the waffle, a column as tall as the grid shows 2 Activity prediction, 2 Property prediction and 2 Projection squares (the subtasks step 18 covers), evenly spaced, with a vertical ellipsis between groups for the models not drawn. Each column square is linked by a thin line to an outlined waffle square of the same subtask (the first two of each in fill order), to show the models come from the waffle. The rest of panel a is blank for now. Panel a ends where its content ends; below it, panels b–i form a 2 x 4 grid of equal cells. **b:** models with 1, 2–10 and more than 10 endpoints (bins chosen by the user); **c:** endpoints by declared type (run_columns `integer` / `float`); both stacked by subtask (Activity prediction, Property prediction, Projection) over step 18's endpoints marked `use` (2,159 endpoints of 136 models). **d:** endpoints by share of unique values among the compounds they score (>99, 90–99, 1–90, <1%); **e:** endpoints by share of empty values over the 1,355,109-compound library (none, or some: 0 and >0%); both stacked by subtask, bins chosen by the user. **f:** distribution of Spearman over all 2.29M endpoint pairs of step 19, split into pairs within one model (purple line) and across models (pale fill), each as a share of its own pairs, shown from −0.5 to 1 (user choice), cached in `x04_correlation_histogram.csv`. **g:** Spearman against Pearson for every pair, 2D histogram (80 x 80 bins, log colour), cached in `x04_spearman_pearson_2d.csv`; the two rank-correlate at 0.96 (shown as ρ on the panel). The small panels are 60% of the height they could fill, and the saved figure is cropped under the last row (210 × 114.2 mm); the frames of b and f start at the waffle's left edge, and every letter sits as far left of its frame as "a" does of the waffle. **h:** distribution of the top-1k hit overlap, split into same-model and different-model pairs (each as a share of its pairs, log scale), with a dashed line labelled "Chance" at the overlap expected by chance (1,000 / 1,355,109 ≈ 0.0007), (step 19's share of one endpoint's top-1,000 compounds also in the other's top 1,000) over the same pairs, x from 0 to 1 and counts on a log scale; cached in `x04_overlap_histogram.csv`. **i:** Spearman against top-1k hit overlap for every pair, as a 2D histogram (log colour scale) on a split y axis: overlap 0–0.1 takes the lower half, 0.1–0.5 and 0.5–1 a quarter each (user choice), with finer bins below 0.1; cached in `x04_spearman_overlap_2d.csv`. Over all pairs the two measures rank-correlate at 0.42 (shown as ρ on the panel). Panels f–i have a light grid under the data, as b–e. **Atlas:** at panel a's right edge, step 22's atlas coloured as on its base map in Figure 4 (each province's category colour from step 20's layout, faded with `plots_atlas_terrain.pale`), country borders black and province borders grey, a square as tall as the embedding rows; four country names (Antibacterial, ADMET, Antiparasitic, Chemical space) in plain 6 pt Arial (as the rest of panel a), at the centre of each country (they may cross into neighbours); no markers or caption for now. Between the two curves and the atlas, an abstract, roughly square hexagon map (one grey hexagon per endpoint; the edge between neighbours is purple by an illustrative hit overlap, darkest for the marked pairs and drawn on top) where each marked pair sits on two neighbouring outlined hexagons, with a small arrow right above each icon pointing at its partner, and with "Endpoints whose top hits overlap end up close together" under it (the atlas places tiles by top-10,000 hit overlap, not by correlation); a curved arrow leads from the Hit overlap plot onto the hexagons and a straight one from the map to the atlas. The atlas has no caption. Requires step 01. **Size:** A4 width × half A4 height (210 × 148.5 mm). Panel letters are lowercase bold Arial; like x03, it is a composite figure with letters, a departure from `docs/figure_conventions.md`. **Correlations:** right of the embedding rows, a half matrix turned 45° and attached to the rows, from a pale purple tint (0) to purple (1). Its values are illustrative (the rows are placeholders): 15% of pairs high (0.7–1), the rest low (0–0.12), seeded; four endpoints are marked with symbols just right of their strips (A2-ep1 star, Pj2-ep1 circle, A1-ep2 plus, P1-ep3 cross; chosen for looks), and their two pairs (star–circle, plus–cross) get the deepest values; both pairs' cells are outlined in black, labelled * (star–circle) and ** (plus–cross), and reached by thin dashed diagonal guide lines from their two rows. The same symbol pairs sit side by side on the hexagon map and on the atlas. Right of it, two small placeholder curves titled "Correlation" and "Hit overlap" (no axes but the baseline); two dashed lines on each, labelled * and **, mark where the two pairs fall (illustrative positions). Requires step 18.
+
+## x05_endpoint_analysis.py
+Supplementary figure (A4 width, about 182 × 151 mm): how molecular weight and logP relate to the ChEMBL antimicrobial models' scores (a, b) and to every Model Hub annotation model (c, d). Reads step 18's endpoint cache and step 19's `endpoint_pairs_slim.csv.gz`, writes three small summaries (`x05_property_bins.csv`, `x05_library_histograms.csv`, `x05_model_correlations.csv`) once and draws only from them; `--refresh` recomputes them. MW is eos3b5e `mol_weight`; logP is eos7m30 `logp` (RDKit Crippen).
+**a, b:** one panel per ChEMBL pathogen model (2 × 8, alphabetical), plus the reference-library distribution in the top-right slot. Per score bin, median (dot, area by compounds on a log scale, 10³–10⁶) and 5th–95th percentile (line); ρ is the Spearman of score and property over all 1,355,109 compounds. **Score bins:** the LazyQSAR rank markers 0.25, 0.5, 0.65 (decision cutoff, beats 99% of the 50K reference) and 0.75 (user choice, scheme B). The 12 models with a consensus score use it; the three without (*Campylobacter*, *H. pylori*, *N. gonorrhoeae*) use their only column, `chembl_dose_response_0` (asterisk).
+**c, d:** each model's strongest Spearman with MW (c) or logP (d), the column with the largest |ρ|, sign kept (the signed maximum hid strong negative models); dark grey line = mean over its columns; bars coloured by subtask, sorted; dashed grey lines at |ρ| = 0.5 (user choice); circles mark the ChEMBL models. **Models (user decisions):** projection models left out; the ChEMBL models count as single-column (consensus only, as in a, b); the owner of the panel's reference column is left out (c: eos3b5e; d: eos7m30) and the other reference owner is kept with that column only (c: eos7m30 as logP; d: eos3b5e as MW), so no bar is an artificial ρ = 1 self-match. 128 models in each panel. Labelled bars are set in `HIGHLIGHTS`.
+
+## x08_reference_tsne_grid.py
+Extended Data Fig. 3: the eos1klk t-SNE map of the reference library repeated in a 2 x 4 grid (`X08_GRID`; 2 x 5 until synthetic accessibility and hERG were dropped, user decision 2026-12-15), in the style of step 13's projection grids (no frame or axes). Only t-SNE is drawn (`X08_METHODS`; user decision 2026-12-15). Square panels, 2.5 mm apart horizontally (reduced from 10 mm, then 5 mm, on 2026-12-15 to make the figure more compact), with a 6.5 mm band above each row for its two-line titles (model id, then what is shown; user decision 2026-12-15); page laid out by hand at 180 mm wide.
+**Background:** 25,000 compounds (`X08_N_COMPOUNDS`; user decision 2026-12-15) drawn at random with `RANDOM_SEED` (42) from the 1,355,109-compound library (`projection_sample.csv`; `--refresh` redraws it and the highlights), in silver. Dot size follows local density (Gaussian KDE on the 2D coordinates, Scott's bandwidth; 0.3 to 2.5 pt², bigger where denser).
+**Highlights (`X08_HIGHLIGHTS`):** every panel shows a subset of the **full library** on top of the background, at a fixed 4 pt² (`HIGHLIGHT_SIZE`; step 13 uses 2.5). Subsets of the six density panels are coloured by their own relative density exactly as step 13 draws its top compounds (`density_scatter`, densest on top), with a small vertical "Relative density" key where the first two columns of both rows meet (user decisions 2026-12-15). **Top row:** the top 1,000 library compounds (highest values) by eos3b5e MW (`mol_weight`), eos7m30 LogP (`logp`) and eos11sm antibiotic-likeness (`abx_score`), then three eos19mt antibiotic class groups (`X08_CLASS_GROUPS`), each in its own house hue (sulfonamides green, β-lactams orange, macrolactones gold; `X08_CLASS_HUES`) shaded by the group's own relative density, light tint to darkened hue (darker = denser), each labelled in the panel with a curved line to its densest point (`X08_CLASS_LABEL_XY`): groups that make up dense areas of the eos11sm top 1,000 (user decision 2026-12-15). **Bottom row:** the top 1,000 by eos42ez `cytotoxicity_hepg2`, eos7ye0 `promiscuous` (frequent hitter) and eos7m30 QED (`qed`), then a plain map with six example compounds marked with black dots and named (`X08_EXAMPLES`): Linezolid (QED 0.89, 95.7th percentile, inside the dense QED area), Sulfamethoxazole (in the eos11sm top 1,000, inside the sulfonamide area), Imipenem (eos19mt β-lactam, at the densest point of that group, a penicillin and carbapenem cluster), Brefeldin A (eos19mt macrolactone, near that group's densest point; chosen over 6-deoxyerythronolide B and Latrunculin B), Bosutinib (in the eos42ez top 1,000, at the densest HepG2 cytotoxicity point, a kinase inhibitor cluster) and Thiram (eos7ye0 promiscuous 1.000, in the drawn top 1,000, a textbook reactive nuisance compound, though outside the densest frequent-hitter area; chosen over Sotrastaurin, which sits in that area but is a selective PKC inhibitor), matched to DrugBank by InChIKey connectivity (panel order revised 2026-12-15). The same map outlines, with a faint fill, where the eos42ez top 1,000 (crimson, "Cyt."), the eos7m30 QED top 1,000 (turquoise, "QED"), the sulfonamides (green, "Sulf."), the β-lactams (orange, "β-Lact.") and the macrolactones (gold, "Macrol.") are densest: the contour at 35% of each subset's peak Gaussian KDE density (`X08_OUTLINE_LEVEL`, `X08_OUTLINES`; the β-lactam KDE uses 1.5 × Scott's bandwidth so its two dense spots form one region; user decision 2026-12-15 after previews at 10, 25 and 50%). **Class groups:** every library compound flagged `b_lactams_all` (733) and `ansamycins_rifamycins_macrolides` (582; the same compounds as `polyketides_type_1`), labelled "Macrolactones": the library stops at 700 Da, so it holds no clinical macrolide antibiotic (erythromycin, azithromycin, clarithromycin, rifamycins); 571 of the 582 have a macrocyclic lactone (12+ atom ring), 5 more a lactone and a lactam, 74 a desosamine-like sugar (user decision 2026-12-15); quinolones were dropped (user decision 2026-12-15); sulfonamides are too many to draw (76,518), so 1,000 are drawn at random (`RANDOM_SEED`). No compound is in two groups. **Ties:** a top-N keeps every compound above the N-th score and fills the remaining places at random (`RANDOM_SEED`) from the tie at that score (`n_tied` in `highlights.csv`). eos7ye0 reports 3 decimals and 2,705 library compounds score 1.000, so its 1,000 are a random draw from those 2,705; eos3b5e has 3 compounds tied at the 1,000th MW; the other panels have no tie at the boundary.
+**Coordinates:** precalculated `tsne_x` / `tsne_y` of eos1klk, Isaura version v3 (`X08_MODEL`, `X08_VERSION`); no projection is refitted. Window [-1.1, 1.1] on both axes (narrowed from [-1.15, 1.15] on 2026-12-15 to make the maps bigger; step 13 uses [-1, 1], which would hide sampled t-SNE points; the sample and every highlighted compound lie within ±1.085).
 
 ## x09_atlas_layout_audit.py
 Read-only audit of the step 20 atlas layout: which columns shared a tile and how strongly they agreed, pure copies

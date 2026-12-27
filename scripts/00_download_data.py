@@ -80,8 +80,9 @@ from default import (
     EXTRA_ISAURA_MODELS,
     HUB_REPORTS_SUBDIR,
     HUB_REPORTS_URL,
-    MLB_DEFAULTS_URL,
     ISAURA_PREDS_SUBDIR,
+    LAZYQSAR_VERSION,
+    MLB_DEFAULTS_URL,
     REFERENCE_LIBRARY_URL,
     RUN_COLUMNS_HEADER,
     RUN_COLUMNS_URL,
@@ -267,9 +268,9 @@ COMPANION_SOURCES = [
         "include": lambda f: f in CURATION_GENERAL_FILES,
     },
     {
-        "description": "LazyQSAR v3.4.2 benchmark results",
+        "description": f"LazyQSAR {LAZYQSAR_VERSION} benchmark results",
         "repo": "ersilia-ml-benchmark",
-        "src_dir": "output/lazyqsar/v3.4.2",
+        "src_dir": f"output/lazyqsar/{LAZYQSAR_VERSION}",
         "dst_dir": os.path.join(raw_dir, "lazyqsar_benchmark"),
         "include": lambda f: f == "all_results.csv",
     },
@@ -637,6 +638,11 @@ def isaura_models(meta: pd.DataFrame) -> list[tuple[str, str | None]]:
     return models
 
 
+# NOTE: eos7ye0_v1.csv (ChemFH) was not fetched from Isaura: it was staged by hand on 2026-12-15 as
+# eos7ye0_v3.csv from a zip of 136 per-chunk prediction files (eos7ye0_v3_000.csv ... _135.csv) joined
+# in chunk order (1,355,109 rows, same key and input order as the other Isaura files, no empty values),
+# and renamed to v1 by the 2026-12-19 version reset (tools/relabel_reset_v1.py). Because the file is on
+# disk, this stage skips it; Isaura serves eos7ye0 v1 since the reset, so deleting it re-fetches it.
 def stage_isaura(models: list[tuple[str, str | None]]) -> None:
     """Stage 5: fetch reference-library predictions for each model not already on disk."""
     if download_from_isaura is None:

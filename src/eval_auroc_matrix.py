@@ -32,7 +32,7 @@ import pandas as pd
 from default import (ACTIVITY_BINARIZE_TOP_N, AUROC_MATRIX_BLOCKS, MERGED_PREDICTOR_GROUPS,
                      ORGANISM_CLASS_ORDER, ORGANISM_MERGE_AGG, ORGANISM_MERGE_METHOD,
                      PREDICTOR_MERGE_AGG)
-from eval_correlations import scale_matrix
+from eval_correlations import scale_matrix, topn_indices
 from eval_predictor_performance import (auroc_from_ranks, classify_predictor,
                                         pathogen_subset_endpoints, predictor_index,
                                         selected_targets)
@@ -292,12 +292,15 @@ def _apply_row_mask(block, row_mask, source):
     return block[row_mask].reset_index(drop=True)
 
 
-def _top_indices(values, top_n=ACTIVITY_BINARIZE_TOP_N):
-    """Row positions of the ``top_n`` highest values; NaN can never enter the positive class."""
-    v = np.where(np.isnan(values), -np.inf, values)
-    if top_n > len(v):
-        raise ValueError(f"top_n={top_n} exceeds the {len(v)} rows available.")
-    return np.sort(np.argpartition(-v, top_n - 1)[:top_n])
+def _top_indices(values, name, top_n=ACTIVITY_BINARIZE_TOP_N):
+    """Row positions of the ``top_n`` highest values; NaN can never enter the positive class.
+
+    :func:`eval_correlations.topn_indices`: ties at the cutoff are broken by a random order seeded
+    with ``RANDOM_SEED`` and ``name`` (2026-12-17), so the set is the same on every machine.
+    """
+    if top_n > len(values):
+        raise ValueError(f"top_n={top_n} exceeds the {len(values)} rows available.")
+    return topn_indices(values, top_n, name)
 
 
 def predictor_order(blocks=AUROC_MATRIX_BLOCKS):
@@ -378,7 +381,7 @@ def aggregated_matrix(scores, organisms, cols, property_csvs,
     from scipy.stats import rankdata
 
     order = organisms["organism"].tolist()
-    tops = {o: _top_indices(scores[o].to_numpy(dtype=float), top_n) for o in order}
+    tops = {o: _top_indices(scores[o].to_numpy(dtype=float), o, top_n) for o in order}
     n_total = len(scores)
 
     # --- Bioactivity block: each organism's aggregate as a predictor ---
@@ -413,7 +416,7 @@ def aggregated_matrix(scores, organisms, cols, property_csvs,
             if return_top_indices:
                 # Same computation predictor_tops would do on this column — taken here, while the
                 # block is already in memory, rather than re-reading property_csvs for it.
-                predictor_top_indices[predictor] = _top_indices(v, top_n)
+                predictor_top_indices[predictor] = _top_indices(v, predictor, top_n)
             n_nan = int(np.isnan(v).sum())
             n_used, remap = n_total, None
             if n_nan:  # pairwise-complete, as in step 11
@@ -453,7 +456,7 @@ def predictor_tops(cols, property_csvs, cutoffs=(ACTIVITY_BINARIZE_TOP_N,), row_
     Takes a LIST of cutoffs and reads each property CSV exactly once, computing every cutoff from
     the column already in memory. The overlap view is drawn at three cutoffs, and the property CSVs
     total several GB — calling this once per cutoff would triple the step's I/O for no new data,
-    since ``_top_indices`` is a cheap ``argpartition`` over an array that has already been read.
+    since ``_top_indices`` is a cheap partial selection over an array that has already been read.
 
     Every predictor uses the plain highest-value :func:`_top_indices`: since 2026-09-02 the only
     property predictors are the merged cytotox/abx rank-sums (physchem, the one family that needed a
@@ -471,7 +474,7 @@ def predictor_tops(cols, property_csvs, cutoffs=(ACTIVITY_BINARIZE_TOP_N,), row_
         for predictor in group["predictor"]:
             v = block[predictor].to_numpy(dtype=float)
             for n in cutoffs:
-                out[n][predictor] = _top_indices(v, n)
+                out[n][predictor] = _top_indices(v, predictor, n)
         del block
     return out
 
@@ -499,7 +502,7 @@ def overlap_matrix(scores, organisms, cols, property_csvs,
     n_total = len(scores)
     if predictor_top_indices is None:
         predictor_top_indices = predictor_tops(cols, property_csvs, (top_n,), row_mask)[top_n]
-    tops = {o: set(_top_indices(scores[o].to_numpy(dtype=float), top_n)) for o in order}
+    tops = {o: set(_top_indices(scores[o].to_numpy(dtype=float), o, top_n)) for o in order}
     tops.update({p: set(v) for p, v in predictor_top_indices.items()})
 
     column_keys = order + cols["predictor"].tolist()

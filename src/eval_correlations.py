@@ -29,6 +29,7 @@ Depends only on pandas / numpy — no project eval primitives, because the data 
 """
 
 import glob
+import hashlib
 import os
 import re
 
@@ -323,11 +324,49 @@ def row_normalize(matrix, norm):
 # --------------------------------------------------------------------------- #
 # Top-N overlap                                                                #
 # --------------------------------------------------------------------------- #
+def topn_indices(values, n, name):
+    """Row positions of the ``n`` highest finite values, ties at the cutoff broken at random.
+
+    The one top-``n`` rule of steps 09–12 (2026-12-17, user-directed). Every compound above the
+    ``n``-th value enters; the places left are filled from the compounds tied AT that value, in a
+    random order seeded by ``RANDOM_SEED`` and ``name``, as step 19 does. So the set is the same on
+    every machine and run, and does not depend on which other columns are loaded. Before, the
+    choice among ties was whatever ``np.argpartition`` returned, which differed between machines.
+
+    Parameters
+    ----------
+    values : numpy.ndarray
+        One column of scores. Non-finite values (NaN, inf) never enter the set.
+    n : int
+        Size of the top set. A column with fewer than ``n`` finite values gives all of them.
+    name : str
+        Column name; seeds the tie order.
+
+    Returns
+    -------
+    numpy.ndarray
+        Sorted row positions (int64).
+    """
+    values = np.asarray(values)
+    where = np.flatnonzero(np.isfinite(values))
+    k = min(n, where.shape[0])
+    if k == 0:
+        return where[:0].astype(np.int64)
+    sub = values[where]
+    threshold = sub[np.argpartition(-sub, k - 1)[k - 1]]
+    above = where[sub > threshold]
+    tied = where[sub == threshold]
+    seed = int.from_bytes(hashlib.sha1(str(name).encode()).digest()[:8], "big")
+    rng = np.random.default_rng([RANDOM_SEED, seed])
+    picked = tied[rng.permutation(tied.shape[0])[: k - above.shape[0]]]
+    return np.sort(np.concatenate([above, picked])).astype(np.int64)
+
+
 def topn_jaccard_matrix(matrix, n, verbose=False):
     """Pairwise Jaccard overlap of each column's top-``n`` compounds — full-library scale.
 
-    The membership mask is filled one column at a time with ``np.argpartition`` (an O(rows) partial
-    selection) on a float32 view, rather than materialising a float64 copy plus a complete
+    The membership mask is filled one column at a time with :func:`topn_indices` (an O(rows)
+    partial selection, ties at the cutoff broken by a seeded random order) on a float32 view, rather than materialising a float64 copy plus a complete
     ``np.argsort`` of every column. At 1.35M x 260 that is ~1.8 GB peak versus ~9 GB.
 
     This is the plain top-vs-top Jaccard the name says: no maximisation over bottom-``n`` or
@@ -343,17 +382,7 @@ def topn_jaccard_matrix(matrix, n, verbose=False):
     n = min(n, n_rows)
     mask = np.zeros(values.shape, dtype=bool)
     for j in range(values.shape[1]):
-        col = values[:, j]
-        finite = np.isfinite(col)
-        if finite.all():
-            idx = np.argpartition(-col, n - 1)[:n]
-        else:
-            # Restrict to finite entries first, then map back to original row positions.
-            where = np.flatnonzero(finite)
-            sub = col[where]
-            k = min(n, sub.shape[0])
-            idx = where[np.argpartition(-sub, k - 1)[:k]] if k else where[:0]
-        mask[idx, j] = True
+        mask[topn_indices(values[:, j], n, nodes[j]), j] = True
         if verbose and (j + 1) % 50 == 0:
             print(f"  [topn-jaccard] top-{n} mask: {j + 1}/{values.shape[1]} columns")
 
@@ -372,8 +401,8 @@ def topn_jaccard_matrix(matrix, n, verbose=False):
 def topn_overlap_matrix(matrix, n, verbose=False):
     """Pairwise RAW top-``n`` intersection COUNT between columns (not Jaccard).
 
-    Same top-``n`` membership masks as :func:`topn_jaccard_matrix` — same ``np.argpartition``
-    algorithm, same NaN-aware "fewer than n finite values -> smaller set" handling — but returns
+    Same top-``n`` membership masks as :func:`topn_jaccard_matrix` — same :func:`topn_indices`
+    rule, same NaN-aware "fewer than n finite values -> smaller set" handling — but returns
     the raw intersection count ``inter`` directly rather than the union-normalized ratio. When both
     columns have >= ``n`` finite values (true everywhere this is used so far), both top-``n`` sets
     have exactly ``n`` members, so ``jaccard = inter / (2n - inter)`` is a monotone re-expression of
@@ -392,16 +421,7 @@ def topn_overlap_matrix(matrix, n, verbose=False):
     n = min(n, n_rows)
     mask = np.zeros(values.shape, dtype=bool)
     for j in range(values.shape[1]):
-        col = values[:, j]
-        finite = np.isfinite(col)
-        if finite.all():
-            idx = np.argpartition(-col, n - 1)[:n]
-        else:
-            where = np.flatnonzero(finite)
-            sub = col[where]
-            k = min(n, sub.shape[0])
-            idx = where[np.argpartition(-sub, k - 1)[:k]] if k else where[:0]
-        mask[idx, j] = True
+        mask[topn_indices(values[:, j], n, nodes[j]), j] = True
         if verbose and (j + 1) % 50 == 0:
             print(f"  [topn-overlap] top-{n} mask: {j + 1}/{values.shape[1]} columns")
 

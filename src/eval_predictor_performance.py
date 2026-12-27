@@ -59,6 +59,7 @@ import pyarrow.parquet as pq
 from default import (ACTIVITY_BINARIZE_TOP_N, COADD_MODEL_ID, CONSENSUS_COLUMN,
                      CURATED_PREDICTORS, PREDICTOR_CHANCE_LEVEL,
                      PREDICTOR_FAMILIES, PREDICTOR_METRICS)
+from eval_correlations import topn_indices
 from metrics import BEDROC_ALPHA
 
 #: Parquet columns read at once when reducing targets to their top-N indices. 20 columns of 1.35M
@@ -121,8 +122,8 @@ def target_top_indices(parquet_path, targets, top_n=ACTIVITY_BINARIZE_TOP_N, bat
     """``{target: int64[top_n]}`` of ROW POSITIONS of each target's ``top_n`` highest scores.
 
     Reads the step-07 matrix in column batches and reduces each column immediately, so only ~1 MB of
-    indices survives rather than a 1.35M x 315 float matrix (~3.4 GB). ``np.argpartition`` is used
-    rather than a full sort: only membership of the top-N matters, not the order within it.
+    indices survives rather than a 1.35M x 315 float matrix (~3.4 GB). A partial selection
+    (:func:`eval_correlations.topn_indices`) is used rather than a full sort: only membership of the top-N matters, not the order within it.
 
     Row POSITIONS (not keys) are returned because every source is verified to share one key order,
     which makes the whole step positional and index-free.
@@ -148,9 +149,9 @@ def target_top_indices(parquet_path, targets, top_n=ACTIVITY_BINARIZE_TOP_N, bat
             # ineligible for the positive class; it stays in the negative class rather than being
             # removed from the library. User-directed (see the note below). NaN would otherwise
             # sort HIGH under argpartition and silently become a positive.
-            v = np.where(np.isnan(v), -np.inf, v)
-            idx = np.argpartition(-v, top_n - 1)[:top_n]
-            out[col] = np.sort(idx)
+            # Ties at the cutoff: a random order seeded by RANDOM_SEED and the column name
+            # (eval_correlations.topn_indices, 2026-12-17), the same on every machine.
+            out[col] = topn_indices(np.where(np.isnan(v), -np.inf, v), top_n, col)
         del df
         print(f"  [targets] {min(i + batch, len(names))}/{len(names)} reduced to top {top_n}")
 

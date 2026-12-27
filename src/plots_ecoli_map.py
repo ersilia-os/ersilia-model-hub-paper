@@ -183,14 +183,18 @@ def fill_scale():
     return cmap, mcolors.BoundaryNorm(bounds, cmap.N), bounds
 
 
-def _hand_drawn(a, b, rng, others, radii, points=60):
+def _hand_drawn(a, b, rng, others, radii, points=60, best_effort=False):
     """A gentle arc from a to b that passes over no other dot, or ``None`` if there is none.
+
+    With ``best_effort`` a line with no clear curve is not left out: the curve that runs under the
+    other dots the least (summed overlap depth) is returned instead. The caller counts those lines
+    from the ``None`` it would otherwise get.
 
     A quadratic Bezier curve whose control point is the midpoint moved sideways. The side and the
     amount of the first try come from ``rng``, so a line differs from its neighbours but the figure is
     the same on every run. If that curve touches another dot (``others``, centres, with their
     ``radii`` in the same units, plus ``_EDGE_CLEARANCE``), larger bows on either side are tried, up to
-    ``_EDGE_MAX_BOW``; a line with no clear curve is left out.
+    ``_EDGE_MAX_BOW``; without ``best_effort`` a line with no clear curve is left out.
     """
     a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
     low, high = ECOLI_MAP_EDGE_BOW
@@ -214,7 +218,15 @@ def _hand_drawn(a, b, rng, others, radii, points=60):
         c = curve(bow)
         if clear(c):
             return c[:, 0], c[:, 1]
-    return None
+    if not best_effort:
+        return None
+
+    def overlap(c):
+        d = np.linalg.norm(c[None, :, :] - others[:, None, :], axis=2).min(axis=1)
+        return float(np.clip(radii + _EDGE_CLEARANCE - d, 0, None).sum())
+
+    c = min((curve(bow) for bow in tries), key=overlap)
+    return c[:, 0], c[:, 1]
 
 
 def _text_color(box_color):
@@ -347,7 +359,8 @@ class EcoliEndpointMapPlot(_TightSaveMixin, BasePlot):
             vals = shared.to_numpy(dtype=float)
             rng = np.random.default_rng(RANDOM_SEED)
             radii = np.sqrt(sizes) / 2 * unit_per_pt  # data units
-            self.n_skipped = 0
+            self.n_skipped = 0  # lines left out: none since lines are always drawn
+            self.n_forced = 0  # lines drawn over another dot because no arc was clear
             for i in range(n):
                 for j in range(i + 1, n):
                     if vals[i, j] > edge_min:
@@ -355,8 +368,14 @@ class EcoliEndpointMapPlot(_TightSaveMixin, BasePlot):
                         keep &= np.arange(n) != j
                         line = _hand_drawn(xy[i], xy[j], rng, xy[keep], radii[keep])
                         if line is None:
-                            self.n_skipped += 1
-                            continue
+                            # No clear arc: draw the one that runs under the fewest dots rather than
+                            # leaving the pair out (user-directed, 2026-12-15). Its own generator keeps
+                            # the arcs of every other line the same as before.
+                            self.n_forced += 1
+                            line = _hand_drawn(
+                                xy[i], xy[j], np.random.default_rng(RANDOM_SEED + i * n + j),
+                                xy[keep], radii[keep], best_effort=True,
+                            )
                         tier = int(vals[i, j] > ECOLI_MAP_EDGE_STRONG_MIN)
                         style = (_EDGE_STYLE, _EDGE_STRONG_STYLE)[tier]
                         ax.plot(*line, **style, zorder=1 + 0.5 * tier)

@@ -166,7 +166,7 @@ plot = EcoliEndpointMapPlot(xy, labels, fraction, training,
                             shared=shared,
                             edge_min=ECOLI_MAP_EDGE_MIN)
 plot.save(output_dir)
-print(f"[ecoli-map] {plot.n_edges} grey lines between endpoints sharing more than {ECOLI_MAP_EDGE_MIN} compounds; {plot.n_skipped} left out (no arc clears the other dots); by tier: {plot.n_tiers[0]} light grey, {plot.n_tiers[1]} above {ECOLI_MAP_EDGE_STRONG_MIN} (dark grey)")
+print(f"[ecoli-map] {plot.n_edges} grey lines between endpoints sharing more than {ECOLI_MAP_EDGE_MIN} compounds; {plot.n_forced} of them pass under another dot (no arc clears the other dots); by tier: {plot.n_tiers[0]} light grey, {plot.n_tiers[1]} above {ECOLI_MAP_EDGE_STRONG_MIN} (dark grey)")
 metric_plot = EcoliEndpointMapPlot(metric_xy, labels, fraction, training,
                                  name="12_ecoli_endpoint_map_metric",
                                  view_pad=0.92, view_shift=(0.30, 0.10),
