@@ -1,26 +1,39 @@
-"""Supplementary figure: endpoint analysis (work in progress).
+"""Supplementary figure: endpoint analysis.
 
-Three panels:
+Nine panels:
 
-    a   full width, top half of the figure. On its left, the Figure 1 b subtask waffle, drawn by the
-        same class (``plots_metadata.TaskSubtaskWafflePlot``) at the same size (grid 43.3 mm wide,
-        2.4 mm squares) from step 01's ``subtask_counts.csv``. The rest of the panel is blank for now.
-    b   bottom left  (half width), grey placeholder
-    c   bottom right (half width), grey placeholder
+    a      full width: a scheme from the models to the atlas. The Figure 1 b subtask waffle, drawn by
+           the same class (``plots_metadata.TaskSubtaskWafflePlot``) at the same size (grid 43.3 mm
+           wide, 2.4 mm squares) from step 01's ``subtask_counts.csv``; example endpoints over the
+           reference library, their correlations and hit overlaps (illustrative values); and step
+           22's atlas
+    b      models by number of endpoints
+    c-e    endpoints by declared type, share of unique values and share of empty values
+    f, g   Spearman correlation of every endpoint pair, and Spearman against Pearson
+    h, i   top-1k hit overlap of every endpoint pair, and Spearman against it
 
-The figure is the width of an A4 page (210 mm) and half its height (148.5 mm). Panel letters are
+Panels b-i form a 2 x 4 grid under panel a. The figure is as wide as an A4 page (210 mm); its canvas
+is half an A4 page high (148.5 mm) and is cropped under the last row when saved. Panel letters are
 lowercase bold Arial at stylia's large font size. Like x03, this is a composite figure with panel
 letters, a deliberate departure from the one-panel-per-file rule in ``docs/figure_conventions.md``.
 
 Arial is read from ``Arial.ttf`` and ``Arial Bold.ttf`` in ~/.fonts or ~/.local/share/fonts (not in
 the repo: Arial is not an open font).
 
-Requires step 01 (``python 01_ersilia_metadata.py``) for ``output/01_models_metadata/``.
+Requires step 00 (reference library) and the outputs of steps 01 (subtask counts), 18
+(``endpoints_all.csv``), 19 (``endpoint_pairs_all.csv.gz``), 20 (atlas layout) and 22 (atlas regions).
+
+Panels f-i are drawn from the four summary CSVs below, which are reused if they exist: delete them
+after step 19 changes, or the panels keep showing the old pairs.
 
 Outputs
 -------
     output/x04_endpoint_analysis/png/x04_endpoint_analysis.png   (600 dpi)
     output/x04_endpoint_analysis/pdf/x04_endpoint_analysis.pdf   (vector, fonts embedded)
+    output/x04_endpoint_analysis/x04_correlation_histogram.csv   (panel f)
+    output/x04_endpoint_analysis/x04_spearman_pearson_2d.csv     (panel g)
+    output/x04_endpoint_analysis/x04_overlap_histogram.csv       (panel h)
+    output/x04_endpoint_analysis/x04_spearman_overlap_2d.csv     (panel i)
 """
 
 import functools
@@ -1145,7 +1158,7 @@ def main() -> None:
     fig.set_layout_engine("none")  # fixed margins below; stylia turns on tight_layout
     gs.update(left=0.05, right=0.98, top=0.95, bottom=0.04, hspace=0.18, wspace=0.12)
 
-    ax_a.set_axis_off()  # blank for now, apart from the waffle
+    ax_a.set_axis_off()  # panel a is drawn on its own Axes, on top of this one
     waffle = add_waffle(fig, ax_a.get_position())
 
     # Panel a ends where its content ends (the waffle legend); b and c take the rest of the height.
